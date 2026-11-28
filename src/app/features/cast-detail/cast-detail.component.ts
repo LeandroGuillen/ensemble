@@ -257,7 +257,7 @@ export class CastDetailComponent implements OnInit, OnDestroy {
   getAvailableCharacters(): Character[] {
     const selectedIds = this.castForm.get("characterIds")?.value || [];
     const availableCharacters = this.characters.filter(
-      (char) => !selectedIds.includes(char.id)
+      (char) => !selectedIds.includes(char.id) && (!this.isNewCast || (!char.lore && !char.draft))
     );
 
     return this.sortByCategory(availableCharacters);
