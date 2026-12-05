@@ -48,11 +48,3 @@ export function isFolderBasedCharacterPath(relativePath: string): boolean {
   return parseCharacterMainFileLocation(relativePath) !== null;
 }
 
-export function characterFolderRelativePath(relativePath: string): string | null {
-  const location = parseCharacterMainFileLocation(relativePath);
-  if (!location) return null;
-  return location.draft
-    ? `${CHARACTER_DRAFTS_FOLDER}/${location.folderName}`
-    : location.folderName;
-}
-

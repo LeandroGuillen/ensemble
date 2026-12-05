@@ -31,17 +31,14 @@ export class CellEditorPopoverComponent implements AfterViewInit {
   @Input() paletteColors: string[] = [];
   @Input() saveShortcutModifierLabel = 'Ctrl';
   @Input() showEmojiPicker = false;
-  @Input() confirmDelete = false;
   @Input() canDelete = false;
 
   @Output() valueChange = new EventEmitter<string>();
   @Output() iconChange = new EventEmitter<string>();
   @Output() colorChange = new EventEmitter<string>();
   @Output() showEmojiPickerChange = new EventEmitter<boolean>();
-  @Output() confirmDeleteChange = new EventEmitter<boolean>();
   @Output() save = new EventEmitter<void>();
   @Output() cancel = new EventEmitter<void>();
-  @Output() requestDelete = new EventEmitter<void>();
   @Output() confirmDeleteAction = new EventEmitter<void>();
 
   @ViewChild('cellEditTextarea') cellEditTextarea?: ElementRef<HTMLTextAreaElement>;

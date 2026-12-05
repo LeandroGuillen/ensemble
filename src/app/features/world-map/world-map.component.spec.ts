@@ -1144,7 +1144,7 @@ describe('WorldMapComponent', () => {
     locations$.next([loc('a', 'A'), loc('b', 'B')]);
     setState({ pins: [{ locationId: 'a', x: 0, y: 0 }, { locationId: 'b', x: 100, y: 0 }], roads: [], notes: '' });
     await render();
-    component.toggleRoadMode();
+    component.roadMode = true;
     await component.activatePin(component.placed[0]);
     await component.activatePin(component.placed[1]);
     expect((worldMap.apply.calls.mostRecent().args[0] as WorldMap).roads).toEqual([{ from: 'a', to: 'b' }]);

@@ -157,11 +157,6 @@ export class ChronicleViewComponent implements OnInit {
 
   // ------------------------------------------------------------ derived view state
 
-  get calendarLabel(): string {
-    const cal = this.ctx?.calendar;
-    return cal?.name ? `${cal.name}${cal.suffix ? ` (${cal.suffix})` : ''}` : 'Calendar';
-  }
-
   get chronicleExists(): boolean {
     return !!this.ctx?.chronicle?.exists;
   }
@@ -411,10 +406,6 @@ export class ChronicleViewComponent implements OnInit {
     const host = this.stream?.nativeElement;
     const el = host?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
     if (host && el) host.scrollTo({ top: Math.max(0, el.offsetTop - 120), behavior: 'smooth' });
-  }
-
-  rangeLabel(group: EraGroup): string {
-    return group.range || '—';
   }
 
   // ------------------------------------------------------------ editing

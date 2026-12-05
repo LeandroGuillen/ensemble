@@ -43,10 +43,6 @@ export class GeneratePortraitDialogComponent implements OnChanges {
     }
   }
 
-  get selectedImageWorkflow(): ImageWorkflow | undefined {
-    return this.imageWorkflows.find((workflow) => workflow.id === this.selectedImageWorkflowId);
-  }
-
   onBackdropClick(): void {
     this.close();
   }

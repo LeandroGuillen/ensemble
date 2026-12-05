@@ -212,17 +212,6 @@ export class HouseService {
     return house;
   }
 
-  setMembership(houseId: string, characterId: string, member: boolean): Promise<void> {
-    const projectPath = this.projects.getCurrentProject()?.path;
-    return this.serial(async () => {
-      if (!projectPath || projectPath !== this.projectPath || projectPath !== this.projects.getCurrentProject()?.path) throw new Error('The project changed.');
-      const house = this.getById(houseId);
-      if (!house) throw new Error('This House no longer exists.');
-      const characterIds = member ? [...new Set([...house.characterIds, characterId])] : house.characterIds.filter(id => id !== characterId);
-      await this.update(houseId, { ...house, characterIds }, house.raw);
-    });
-  }
-
   deleteHouse(id: string, expectedRaw: string): Promise<void> {
     const projectPath = this.projects.getCurrentProject()?.path;
     return this.serial(async () => {

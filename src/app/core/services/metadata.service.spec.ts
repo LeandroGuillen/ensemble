@@ -7,7 +7,6 @@ import { CastService } from './cast.service';
 import { LoggingService } from './logging.service';
 import { NotificationService } from './notification.service';
 import { Project, ProjectMetadata } from '../interfaces/project.interface';
-import { Character, CharacterFormData } from '../interfaces/character.interface';
 import { bookPageSuffix } from '../utils/book-display.utils';
 
 describe('MetadataService', () => {
@@ -79,7 +78,7 @@ describe('MetadataService', () => {
       const added = await service.addCategory({ name: 'Main Character', color });
 
       expect(added.id).not.toBe('main-character');
-      expect(service.getCategoryById('main-character')?.name).toBe('Lead');
+      expect(service.getCategories().find((category) => category.id === 'main-character')?.name).toBe('Lead');
       expect(service.getSettings()?.defaultCategory).toBe('main-character');
       expect(electronService.writeFileAtomic).not.toHaveBeenCalled();
       await expectAsync(service.addCategory({ name: 'lead', color }))
@@ -91,7 +90,7 @@ describe('MetadataService', () => {
       const added = await service.addTag({ name: 'Magic User', color });
 
       expect(added.id).not.toBe('magic-user');
-      expect(service.getTagById('magic-user')?.name).toBe('Mage');
+      expect(service.getTags().find((tag) => tag.id === 'magic-user')?.name).toBe('Mage');
       expect(electronService.writeFileAtomic).not.toHaveBeenCalled();
       await expectAsync(service.updateTag(added.id, { name: 'MAGE' }))
         .toBeRejectedWithError(/Tag.*Mage.*already exists/);
@@ -260,17 +259,6 @@ describe('MetadataService', () => {
       expect(categories[0].id).toBe('main-character');
     });
 
-    it('should get category by ID', () => {
-      const category = service.getCategoryById('main-character');
-      expect(category).toBeTruthy();
-      expect(category?.name).toBe('Main Character');
-    });
-
-    it('should return undefined for non-existent category', () => {
-      const category = service.getCategoryById('non-existent');
-      expect(category).toBeUndefined();
-    });
-
     it('should add a new category', async () => {
       const newCategory = await service.addCategory({
         name: 'Supporting Character',
@@ -344,17 +332,6 @@ describe('MetadataService', () => {
       const tags = service.getTags();
       expect(tags.length).toBeGreaterThan(0);
       expect(tags[0].id).toBe('magic-user');
-    });
-
-    it('should get tag by ID', () => {
-      const tag = service.getTagById('magic-user');
-      expect(tag).toBeTruthy();
-      expect(tag?.name).toBe('Magic User');
-    });
-
-    it('should return undefined for non-existent tag', () => {
-      const tag = service.getTagById('non-existent');
-      expect(tag).toBeUndefined();
     });
 
     it('should add a new tag', async () => {
@@ -846,88 +823,6 @@ describe('MetadataService', () => {
       await expectAsync(service.updateSettings({
         defaultCategory: 'non-existent'
       })).toBeRejected();
-    });
-  });
-
-  describe('Validation Methods', () => {
-    beforeEach(() => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-    });
-
-    it('should validate character against metadata', () => {
-      const character: Character = {
-        id: '_char-1.md',
-        name: 'Test Character',
-        category: 'main-character',
-        tags: ['magic-user'],
-        books: [],
-        prompts: [],
-        content: '',
-        created: new Date(),
-        modified: new Date(),
-        relativePath: '_char-1.md',
-        filePath: '/path/to/char/_char-1.md',
-      };
-
-      const result = service.validateCharacterAgainstMetadata(character);
-      expect(result.isValid).toBe(true);
-    });
-
-    it('should return invalid when category does not exist', () => {
-      const character: Character = {
-        id: '_char-1.md',
-        name: 'Test Character',
-        category: 'non-existent',
-        tags: [],
-        books: [],
-        prompts: [],
-        content: '',
-        created: new Date(),
-        modified: new Date(),
-        relativePath: '_char-1.md',
-        filePath: '/path/to/char/_char-1.md',
-      };
-
-      const result = service.validateCharacterAgainstMetadata(character);
-      expect(result.isValid).toBe(false);
-    });
-
-    it('should validate character form data against metadata', () => {
-      const formData: CharacterFormData = {
-        name: 'Test Character',
-        category: 'main-character',
-        tags: ['magic-user'],
-        books: [],
-        prompts: [],
-        content: ''
-      };
-
-      const result = service.validateCharacterFormDataAgainstMetadata(formData);
-      expect(result.isValid).toBe(true);
-    });
-
-    it('should return invalid when no metadata is loaded', () => {
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(null);
-
-      const character: Character = {
-        id: '_char-1.md',
-        name: 'Test Character',
-        category: 'main-character',
-        tags: [],
-        books: [],
-        prompts: [],
-        content: '',
-        created: new Date(),
-        modified: new Date(),
-        relativePath: '_char-1.md',
-        filePath: '/path/to/char/_char-1.md',
-      };
-
-      const result = service.validateCharacterAgainstMetadata(character);
-      expect(result.isValid).toBe(false);
-      expect(result.errors[0].code).toBe('NO_METADATA');
     });
   });
 });

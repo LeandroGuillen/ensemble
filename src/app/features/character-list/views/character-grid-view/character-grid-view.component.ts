@@ -78,10 +78,6 @@ export class CharacterGridViewComponent {
     return this.thumbnailDataUrls.get(character.id) || null;
   }
 
-  getCharacterLink(character: Character): string[] {
-    return ['/character', encodeURIComponent(character.id)];
-  }
-
   onCharacterClick(character: Character): void {
     if (this.dragInProgress) {
       return;

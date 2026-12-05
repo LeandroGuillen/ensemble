@@ -41,10 +41,6 @@ export class BackstageComponent implements OnInit {
   nameLists: NameList[] = [];
   isLoading = false;
 
-  // Focused editing mode state
-  focusedItemType: "concept" | "nameList" | null = null;
-  focusedItemIndex: number | null = null;
-  focusedNameIndex: number | null = null;
   selectedItemIndex: number | null = null; // For keyboard navigation in overview mode
 
   // Selection state for master-detail view
@@ -105,8 +101,6 @@ export class BackstageComponent implements OnInit {
           this.editingCommentIndex = null;
           this.selectedNameIndex = null;
           this.editingNameListIndex = null;
-          this.focusedItemType = null;
-          this.focusedItemIndex = null;
           this.applyFilter();
         } else {
           this.mode = nextMode;
@@ -679,31 +673,6 @@ export class BackstageComponent implements OnInit {
     }
   }
 
-  // Focused editing mode methods
-  enterFocusMode(type: "concept" | "nameList", index: number): void {
-    this.focusedItemType = type;
-    this.focusedItemIndex = index;
-    this.focusedNameIndex = null;
-    this.selectedItemIndex = null;
-  }
-
-  exitFocusMode(): void {
-    this.focusedItemType = null;
-    this.focusedItemIndex = null;
-    this.focusedNameIndex = null;
-  }
-
-  isFocused(type: "concept" | "nameList", index: number): boolean {
-    return this.focusedItemType === type && this.focusedItemIndex === index;
-  }
-
-  isItemDimmed(type: "concept" | "nameList", index: number): boolean {
-    return (
-      this.focusedItemType !== null &&
-      !(this.focusedItemType === type && this.focusedItemIndex === index)
-    );
-  }
-
   // Keyboard navigation
   @HostListener("keydown", ["$event"])
   handleKeyDown(event: KeyboardEvent): void {
@@ -842,11 +811,6 @@ export class BackstageComponent implements OnInit {
 
     // Don't handle if user is typing in an input/textarea (except for name navigation above)
     if (isInput && !(this.mode === "nameLists" && (event.key === "ArrowUp" || event.key === "ArrowDown") && !isInEditableInput)) {
-      // Allow Escape to exit focus mode even when typing
-      if (event.key === "Escape" && this.focusedItemType !== null) {
-        event.preventDefault();
-        this.exitFocusMode();
-      }
       return;
     }
 
@@ -872,13 +836,7 @@ export class BackstageComponent implements OnInit {
       }
     }
 
-    // Overview mode navigation
-    if (this.focusedItemType === null) {
-      this.handleOverviewNavigation(event);
-    } else {
-      // Focused mode navigation
-      this.handleFocusedNavigation(event);
-    }
+    this.handleOverviewNavigation(event);
   }
 
   private handleOverviewNavigation(event: KeyboardEvent): void {
@@ -963,38 +921,6 @@ export class BackstageComponent implements OnInit {
         }
         break;
     }
-  }
-
-  private handleFocusedNavigation(event: KeyboardEvent): void {
-    if (this.focusedItemType === null || this.focusedItemIndex === null) {
-      return;
-    }
-
-    switch (event.key) {
-      case "Escape":
-        event.preventDefault();
-        this.exitFocusMode();
-        break;
-      case "ArrowUp":
-      case "ArrowDown":
-      case "PageUp":
-      case "PageDown":
-        // These will be handled by the focused component
-        // We just prevent default to avoid scrolling the page
-        if (this.focusedItemType === "nameList") {
-          // Let the name list component handle it
-          return;
-        }
-        break;
-    }
-  }
-
-  onConceptFocus(index: number): void {
-    this.enterFocusMode("concept", index);
-  }
-
-  onNameListFocus(index: number): void {
-    this.enterFocusMode("nameList", index);
   }
 
   async openConceptsInEditor(): Promise<void> {

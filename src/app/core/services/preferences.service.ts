@@ -26,36 +26,12 @@ export class PreferencesService {
     return saved ? (parseInt(saved) as 1 | 2) : 2;
   }
 
-  setColumns(columns: 1 | 2): void {
-    localStorage.setItem('characterColumns', columns.toString());
-  }
-
   getSortBy(): 'name' | 'category' {
     return (localStorage.getItem('characterSortBy') as any) || 'name';
   }
 
-  setSortBy(sortBy: 'name' | 'category'): void {
-    localStorage.setItem('characterSortBy', sortBy);
-  }
-
-  getSortDirection(): 'asc' | 'desc' {
-    return (localStorage.getItem('characterSortDirection') as any) || 'asc';
-  }
-
-  getGroupBy(): 'none' | 'category' | 'tag' | 'cast' | 'book' {
-    return (localStorage.getItem('characterGroupBy') as any) || 'none';
-  }
-
-  setGroupBy(groupBy: 'none' | 'category' | 'tag' | 'cast' | 'book'): void {
-    localStorage.setItem('characterGroupBy', groupBy);
-  }
-
   setSearchTerm(term: string): void {
     localStorage.setItem('characterSearchTerm', term);
-  }
-
-  getSelectedCategory(): string {
-    return localStorage.getItem('characterSelectedCategory') || '';
   }
 
   getGalleryThumbnailSize(): 'big' | 'medium' | 'small' {
@@ -64,17 +40,6 @@ export class PreferencesService {
 
   setGalleryThumbnailSize(size: 'big' | 'medium' | 'small'): void {
     localStorage.setItem('galleryThumbnailSize', size);
-  }
-
-  // Generic get/set with type safety
-  get<T>(key: string, defaultValue: T): T {
-    const saved = localStorage.getItem(key);
-    if (!saved) return defaultValue;
-    try {
-      return JSON.parse(saved) as T;
-    } catch {
-      return saved as any;
-    }
   }
 
   /** Book page: which side the plan outline sits on. */
@@ -100,17 +65,5 @@ export class PreferencesService {
 
   setPlanOutlineSide(side: 'left' | 'right'): void {
     localStorage.setItem('planOutlineSide', side);
-  }
-
-  set<T>(key: string, value: T): void {
-    localStorage.setItem(key, JSON.stringify(value));
-  }
-
-  remove(key: string): void {
-    localStorage.removeItem(key);
-  }
-
-  clear(): void {
-    localStorage.clear();
   }
 }

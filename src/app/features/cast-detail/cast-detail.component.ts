@@ -24,7 +24,6 @@ import {
   MetadataHelperService,
 } from "../../core/services";
 import { pathJoin } from "../../core/utils/path.utils";
-import { contrastTextColor } from "../../core/utils/color-contrast.utils";
 import { aliasesMatchSearch } from "../../core/utils/character-alias.utils";
 import { CastEditorSessionService } from '../../core/services/cast-editor-session.service';
 import { PinboardViewComponent } from '../pinboard-view/pinboard-view.component';
@@ -384,11 +383,6 @@ export class CastDetailComponent implements OnInit, OnDestroy {
 
   getCategoryColor(categoryId: string): string {
     return this.metadataHelper.getCategoryColor(categoryId);
-  }
-
-  // Get appropriate text color (black or white) based on background brightness
-  getCategoryTextColor(categoryId: string): string {
-    return contrastTextColor(this.getCategoryColor(categoryId));
   }
 
   private updateViewFromRoute(): void {

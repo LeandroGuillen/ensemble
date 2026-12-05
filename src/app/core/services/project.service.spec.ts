@@ -119,7 +119,6 @@ describe('ProjectService', () => {
         expect(project?.readOnly).toBeTrue();
         expect(project?.metadata.settings.characterStyles?.length).toBeGreaterThan(0);
         await service.saveLastRoute('/world-map');
-        await service.saveFilterExpandedState(true);
         await service.saveLastCharacterListStyle('default');
         await service.savePlotBoardZoom(2);
         await service.saveLastPlotboardPath('story.pinboard.md');

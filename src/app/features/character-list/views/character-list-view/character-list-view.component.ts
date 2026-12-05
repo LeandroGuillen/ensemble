@@ -122,10 +122,6 @@ export class CharacterListViewComponent implements OnInit {
     );
   }
 
-  getCharacterLink(character: Character): string[] {
-    return ['/character', encodeURIComponent(character.id)];
-  }
-
   getDisplayCategoryId(character: Character): string {
     return resolveEffectiveCategory(character, this.categoryContextBookId);
   }
@@ -172,10 +168,6 @@ export class CharacterListViewComponent implements OnInit {
       return;
     }
     this.characterClick.emit(character);
-  }
-
-  onCharacterSelectionToggle(characterId: string): void {
-    this.characterSelectionToggle.emit(characterId);
   }
 
   onImageError(event: Event): void {

@@ -2,7 +2,6 @@ import { Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, combineLatest, map, Observable } from 'rxjs';
 import { Character, CharacterFormData, CharacterFrontmatter, CharacterPrompt } from '../interfaces/character.interface';
-import { Category } from '../interfaces/project.interface';
 import { parseMarkdown, generateMarkdown } from '../utils/markdown.utils';
 import { asciiSlugify } from '../utils/slug.utils';
 import { generateId } from '../utils/id.utils';
@@ -101,14 +100,6 @@ export class CharacterService {
     this.fileWatcherService.fileChanges$.pipe(takeUntilDestroyed()).subscribe((event) => {
       this.handleFileChange(event);
     });
-  }
-
-  /**
-   * Gets a Category object by its ID from project metadata
-   */
-  getCategoryById(categoryId: string): Category | undefined {
-    const project = this.projectService.getCurrentProject();
-    return project?.metadata?.categories?.find((c) => c.id === categoryId);
   }
 
   getCharacters(): Observable<Character[]> {

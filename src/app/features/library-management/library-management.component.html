@@ -391,9 +391,7 @@
             >
               <app-book-item
                 [book]="book"
-                [isSelected]="selectedBook?.id === book.id"
                 [isDragging]="isBookDragging(book)"
-                [dragIndex]="i"
                 (bookClick)="onBookClick($event)"
                 (dragStart)="onBookDragStart($event, book)"
                 (dragEndEvent)="onBookDragEnd()"

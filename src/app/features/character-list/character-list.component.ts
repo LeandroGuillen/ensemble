@@ -26,7 +26,6 @@ import {
   resolveEffectiveTags,
 } from '../../core/utils/character-category.utils';
 import { generateId } from '../../core/utils/id.utils';
-import { contrastTextColor } from '../../core/utils/color-contrast.utils';
 import { aliasesMatchSearch } from '../../core/utils/character-alias.utils';
 import { getCharacterDisplayName } from '../../core/utils/character-display.utils';
 import {
@@ -779,10 +778,6 @@ export class CharacterListComponent implements OnInit {
     element.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
-  getCharacterClass(index: number): string {
-    return this.selectedCharacterIndex === index ? 'selected' : '';
-  }
-
   async loadCharacters(): Promise<void> {
     if (!this.currentProject) return;
 
@@ -812,46 +807,6 @@ export class CharacterListComponent implements OnInit {
     } catch (error) {
       this.toasts.showError(`Failed to refresh characters: ${error}`);
       this.logger.error('Failed to refresh characters:', error);
-    } finally {
-      this.isLoading = false;
-    }
-  }
-
-  async scanForCharacters(): Promise<void> {
-    if (!this.currentProject) return;
-
-    try {
-      this.isLoading = true;
-      await this.characterService.scanForExistingCharacters();
-
-      // Scan completed successfully
-    } catch (error) {
-      this.toasts.showError(`Failed to scan for characters: ${error}`);
-      this.logger.error('Failed to scan for characters:', error);
-    } finally {
-      this.isLoading = false;
-    }
-  }
-
-  async testLoadSpecificFile(): Promise<void> {
-    if (!this.currentProject) return;
-
-    // Prompt user for filename
-    const filename = prompt('Enter the exact filename of a character file (e.g., "my-character.md"):');
-    if (!filename) return;
-
-    try {
-      this.isLoading = true;
-      const character = await this.characterService.loadSpecificCharacterFile(filename);
-
-      if (character) {
-        this.notificationService.showSuccess(`Successfully loaded character: ${character.name}`);
-      } else {
-        this.notificationService.showError(`File not found or failed to load: ${filename}`);
-      }
-    } catch (error) {
-      this.toasts.showError(`Failed to load specific file: ${error}`);
-      this.logger.error('Failed to load specific file:', error);
     } finally {
       this.isLoading = false;
     }
@@ -928,30 +883,12 @@ export class CharacterListComponent implements OnInit {
     this.applyFilters();
   }
 
-  onTagToggle(tagId: string): void {
-    const index = this.selectedTags.indexOf(tagId);
-    if (index > -1) {
-      this.selectedTags.splice(index, 1);
-    } else {
-      this.selectedTags.push(tagId);
-    }
-    // Save selected tags to localStorage
-    localStorage.setItem('characterSelectedTags', JSON.stringify(this.selectedTags));
-    this.applyFilters();
-  }
-
   onHouseChange(houseId: string): void { this.selectedHouse = houseId; this.applyFilters(); }
 
   onCastChange(): void {
     // Save selected cast to localStorage
     localStorage.setItem('characterSelectedCast', this.selectedCast);
     this.applyFilters();
-  }
-
-  // Cast dropdown event handler
-  onCastDropdownChange(castId: string): void {
-    this.selectedCast = castId;
-    this.onCastChange();
   }
 
   /** True while the list shows only the sidebar's current (first pinned) book. */
@@ -1009,12 +946,6 @@ export class CharacterListComponent implements OnInit {
       localStorage.removeItem('characterPovOnly');
     }
     this.applyFilters();
-  }
-
-  async onFilterExpandedChange(expanded: boolean): Promise<void> {
-    this.filterExpanded = expanded;
-    // Save to project settings in ensemble.json
-    await this.projectService.saveFilterExpandedState(expanded);
   }
 
   /** Below this width the filter panel floats over the list instead of taking a column. */
@@ -1105,12 +1036,6 @@ export class CharacterListComponent implements OnInit {
     this.recomputePovBadgeState();
     this.syncCacheFromService();
     void this.loadThumbnailDataUrls(this.allCharacters);
-    this.applyFilters();
-  }
-
-  clearSearchTerm(): void {
-    this.searchTerm = '';
-    localStorage.removeItem('characterSearchTerm');
     this.applyFilters();
   }
 
@@ -1256,19 +1181,6 @@ export class CharacterListComponent implements OnInit {
   }
 
 
-  getBookCharacterCount(bookId: string): number {
-    // Get all characters (not just filtered ones) to show total count
-    return this.allCharacters.filter((character) => character.books && character.books.includes(bookId)).length;
-  }
-
-  getBookCharacterCounts(): Map<string, number> {
-    const counts = new Map<string, number>();
-    for (const book of this.books) {
-      counts.set(book.id, this.getBookCharacterCount(book.id));
-    }
-    return counts;
-  }
-
   // Wrapper methods for child view components
   // These delegate to MetadataHelperService
   getCategoryName(categoryId: string): string {
@@ -1346,62 +1258,8 @@ export class CharacterListComponent implements OnInit {
     this.cdr.detectChanges();
   }
 
-getFilterSummary(): string {
-    const filters: string[] = [];
-
-    if (this.searchTerm) {
-      filters.push(`search: "${this.searchTerm}"`);
-    }
-
-    if (this.hasDisabledCategories()) {
-      filters.push(
-        `${this.disabledCategoryIds.length} categor${this.disabledCategoryIds.length === 1 ? 'y' : 'ies'} hidden`
-      );
-    }
-
-    if (this.selectedTags.length > 0) {
-      const tagNames = this.selectedTags.map((tagId) => this.metadataHelper.getTagName(tagId));
-      filters.push(`tags: ${tagNames.join(', ')}`);
-    }
-
-    if (this.selectedHouse) filters.push(`house: ${this.houses.find(house => house.id === this.selectedHouse)?.name || "House"}`);
-
-    if (this.selectedCast) {
-      const cast = this.casts.find((c) => c.id === this.selectedCast);
-      if (cast) {
-        filters.push(`cast: ${cast.name}`);
-      }
-    }
-
-    if (this.selectedBook) {
-      const bookName = this.metadataHelper.getBookName(this.selectedBook);
-      filters.push(`book: ${bookName}`);
-    }
-
-    if (this.selectedPictureFilter === 'with') {
-      filters.push('with pictures');
-    } else if (this.selectedPictureFilter === 'without') {
-      filters.push('without pictures');
-    }
-
-    if (this.selectedPromptFilter === 'with') {
-      filters.push('with prompts');
-    } else if (this.selectedPromptFilter === 'without') {
-      filters.push('without prompts');
-    }
-
-    return filters.length > 0 ? `Filtered by ${filters.join(', ')}` : '';
-  }
-
   hasDisabledCategories(): boolean {
     return this.disabledCategoryIds.length > 0;
-  }
-
-  onImageError(event: Event): void {
-    const img = event.target as HTMLImageElement;
-    if (img) {
-      img.style.display = 'none';
-    }
   }
 
   toggleViewMode(): void {
@@ -1457,10 +1315,6 @@ getFilterSummary(): string {
     } else {
       this.selectedCharacterIds.push(characterId);
     }
-  }
-
-  isCharacterSelected(characterId: string): boolean {
-    return this.selectedCharacterIds.includes(characterId);
   }
 
   showCastNameFormDialog(): void {
@@ -2070,13 +1924,5 @@ getFilterSummary(): string {
     if (this.activeDropCategoryId === categoryId) {
       this.activeDropCategoryId = null;
     }
-  }
-
-  /**
-   * Calculate the relative luminance of a color to determine if we should use
-   * white or black text for contrast.
-   */
-  getContrastTextColor(backgroundColor: string): string {
-    return contrastTextColor(backgroundColor);
   }
 }

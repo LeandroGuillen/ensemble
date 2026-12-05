@@ -22,12 +22,9 @@ describe('ThreadToolbarComponent keyboard and delete', () => {
     expect(labels).toEqual(['Color for thread The failing light', 'Link a character to The failing light', 'Delete thread The failing light']);
 
     const requested: string[] = [];
-    const deleted: string[] = [];
     component.deleteRequested.subscribe(id => requested.push(id));
-    component.confirmDelete.subscribe(id => deleted.push(id));
     (root.querySelector('[aria-label="Delete thread The failing light"]') as HTMLButtonElement).click();
     expect(requested).toEqual(['t1']);
-    expect(deleted).toEqual([]);
   });
 
   it('stays visible while focus moves inside it and hides after focus leaves', async () => {

@@ -80,7 +80,6 @@ export class StoryTimeComponent implements OnInit, OnChanges, AfterViewInit {
   whenDraft = '';
 
   readonly left = LEFT;
-  readonly axisHeight = AXIS_H;
   blocks: Block[] = [];
   lanes: LaneRow[] = [];
   ticks: AxisTick[] = [];

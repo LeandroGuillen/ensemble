@@ -74,11 +74,6 @@
   &.road-mode .pin {
     cursor: crosshair;
   }
-
-  &.drop-active {
-    outline: 2px dashed var(--color-accent-primary);
-    outline-offset: -6px;
-  }
 }
 
 .grid-line {
@@ -295,7 +290,6 @@
   .map-stage {
     min-height: 60vh;
   }
-
 }
 
 .location-drawer {
@@ -313,8 +307,6 @@
   .location-drawer { position: absolute; top: 0; bottom: 16px; right: 16px; width: min(450px, calc(100% - 32px)); z-index: 3; }
   .details-left .location-drawer { left: 16px; right: auto; }
 }
-
-
 
 .marker-switch {
   display: inline-flex; padding: 3px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-secondary);
@@ -450,7 +442,6 @@
 @media (max-width: 500px) { .map-search { order: 1; flex-basis: 100%; max-width: none; } .toolbar-divider { display: none; } .membership-location small { display: none; } }
 .map-options:not([open]) > .map-options-panel { display: none; }
 
-
 .pin-context-menu {
   display: flex;
   flex-direction: column;
@@ -480,7 +471,6 @@
   span { min-width: 0; overflow-wrap: anywhere; }
 }
 
-
 @container worldmap (max-width: 850px) {
   .locations-trigger {
     width: 36px;
@@ -497,7 +487,6 @@
   .map-options { position: static; }
   .map-options-panel { left: 12px; right: auto; top: 100%; width: min(270px, calc(100% - 24px)); }
 }
-
 
 .map-inline-action {
   display: none;

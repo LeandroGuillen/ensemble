@@ -90,10 +90,6 @@ describe('BookPlanService', () => {
     expect(electron.writeFileAtomic).not.toHaveBeenCalled();
   });
 
-  it('lists only books with a plan file', () => {
-    expect(service.booksWithPlans().map((b) => b.id)).toEqual(['n26']);
-  });
-
   it('opens a plan, parses it and finds drafted chapters', async () => {
     const state = await service.open('n26');
     expect(electron.readFile).toHaveBeenCalledWith(PLAN_PATH);

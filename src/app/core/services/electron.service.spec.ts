@@ -114,11 +114,6 @@ describe('ElectronService trash wrappers', () => {
     expect(ipcRenderer.invoke).toHaveBeenCalledWith(IpcChannels.trashRestore, 'tok-1');
   });
 
-  it('commitTrash invokes trash-commit', async () => {
-    await service.commitTrash('tok-2');
-    expect(ipcRenderer.invoke).toHaveBeenCalledWith(IpcChannels.trashCommit, 'tok-2');
-  });
-
   it('onTrashCommitFailed listens on trash-commit-failed', () => {
     const cb = jasmine.createSpy('cb');
     service.onTrashCommitFailed(cb);

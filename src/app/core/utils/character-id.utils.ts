@@ -6,12 +6,6 @@ export function normalizeCharacterRelativePath(relativePath: string): string {
   return relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
 }
 
-/** True when an id still looks like a character file path (`_name.md` or `dir/_name.md`). */
-export function isLegacyCharacterPathId(id: string): boolean {
-  const normalized = normalizeCharacterRelativePath(id);
-  return /(^|\/)_[^/]+\.md$/i.test(normalized);
-}
-
 export function remapCharacterId(id: string, idMap: ReadonlyMap<string, string>): string {
   return idMap.get(id) ?? idMap.get(normalizeCharacterRelativePath(id)) ?? id;
 }

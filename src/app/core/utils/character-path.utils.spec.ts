@@ -1,6 +1,5 @@
 import {
   CHARACTER_DRAFTS_FOLDER,
-  characterFolderRelativePath,
   parseCharacterMainFileLocation,
 } from './character-path.utils';
 
@@ -20,12 +19,5 @@ describe('character path utilities', () => {
     expect(parseCharacterMainFileLocation('roger-rabbit/notes.md')).toBeNull();
     expect(parseCharacterMainFileLocation('casts/heroes/heroes.md')).toBeNull();
     expect(parseCharacterMainFileLocation('loose.md')).toBeNull();
-  });
-
-  it('returns the directory relative to the configured characters folder', () => {
-    expect(characterFolderRelativePath('roger-rabbit/roger-rabbit.md')).toBe('roger-rabbit');
-    expect(characterFolderRelativePath('@drafts/unnamed-a/unnamed-a.md')).toBe(
-      '@drafts/unnamed-a'
-    );
   });
 });

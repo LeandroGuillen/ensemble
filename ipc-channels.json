@@ -42,7 +42,6 @@
 
   "trashStage": "trash-stage",
   "trashRestore": "trash-restore",
-  "trashCommit": "trash-commit",
   "trashCommitFailed": "trash-commit-failed",
 
   "backupCreate": "backup-create",

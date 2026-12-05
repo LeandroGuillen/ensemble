@@ -101,9 +101,6 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
   showRowIconPicker: number | null = null;
 
   confirmRemoveCharacter: { threadId: string; characterId: string } | null = null;
-  confirmDeleteThreadId: string | null = null;
-  confirmDeleteRowIndex: number | null = null;
-  confirmDeleteCell = false;
 
   paletteColors: string[] = [];
   thumbnailCache: Map<string, string> = new Map();
@@ -139,7 +136,7 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private readonly onBoardContentScroll = (): void => {
     this.ngZone.run(() =>
-      this.threadToolbar.refreshActiveLayout(this.confirmDeleteThreadId, this.showThreadColorPicker)
+      this.threadToolbar.refreshActiveLayout(this.showThreadColorPicker)
     );
   };
 
@@ -261,12 +258,12 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   onThreadNameRowLeave(threadId: string): void {
-    this.threadToolbar.onNameRowLeave(threadId, this.confirmDeleteThreadId, this.showThreadColorPicker);
+    this.threadToolbar.onNameRowLeave(threadId, this.showThreadColorPicker);
   }
 
   @HostListener('window:resize')
   onWindowResizeForThreadToolbar(): void {
-    this.threadToolbar.refreshActiveLayout(this.confirmDeleteThreadId, this.showThreadColorPicker);
+    this.threadToolbar.refreshActiveLayout(this.showThreadColorPicker);
   }
 
   onPathsChange(paths: string[]): void {
@@ -462,13 +459,6 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
   onDocumentClick(event: MouseEvent): void {
     const target = event.target as HTMLElement;
 
-    if (this.confirmDeleteThreadId !== null && !target.closest('.confirm-delete-btn, .btn-danger, [appConfirmButton]')) {
-      this.confirmDeleteThreadId = null;
-    }
-    if (this.confirmDeleteRowIndex !== null && !target.closest('.confirm-delete-btn, .btn-danger, [appConfirmButton]')) {
-      this.confirmDeleteRowIndex = null;
-    }
-
     if (this.editingCell && !target.closest('.cell-edit-popover, .event-box, .empty-cell-target')) {
       this.finishEditCell();
     }
@@ -505,14 +495,8 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.queueSave();
   }
 
-  requestDeleteThread(threadId: string): void {
-    if (this.readOnly) return;
-    this.confirmDeleteThreadId = threadId || null;
-  }
-
   confirmDeleteThread(threadId: string): void {
     if (this.readOnly) return;
-    this.confirmDeleteThreadId = null;
     this.board.threads = this.board.threads.filter((t) => t.id !== threadId);
     for (const rowKey of Object.keys(this.board.cells)) {
       delete this.board.cells[rowKey][threadId];
@@ -640,18 +624,8 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.queueSave();
   }
 
-  requestDeleteRow(rowIndex: number): void {
-    if (this.readOnly) return;
-    this.confirmDeleteRowIndex = rowIndex;
-  }
-
-  onRowDeleteArmed(rowIndex: number, armed: boolean): void {
-    this.confirmDeleteRowIndex = armed ? rowIndex : null;
-  }
-
   confirmDeleteRow(rowIndex: number): void {
     if (this.readOnly) return;
-    this.confirmDeleteRowIndex = null;
     this.board.rows = this.board.rows.filter((_, i) => i !== rowIndex);
     const newCells: Record<string, Record<string, string>> = {};
     const newMeta: Record<string, Record<string, PlotCellMeta>> = {};
@@ -772,7 +746,6 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
     this.editingCellIcon = meta?.icon ?? '';
     this.editingCellColor = meta?.color ?? '';
     this.showEmojiPicker = false;
-    this.confirmDeleteCell = false;
   }
 
   finishEditCell(): void {
@@ -805,7 +778,6 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
 
     this.editingCell = null;
     this.showEmojiPicker = false;
-    this.confirmDeleteCell = false;
     this.queueSave();
     this.focusBoardGridForKeyboard();
   }
@@ -813,17 +785,11 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
   cancelEditCell(): void {
     this.editingCell = null;
     this.showEmojiPicker = false;
-    this.confirmDeleteCell = false;
     this.focusBoardGridForKeyboard();
   }
 
   isEditingCell(rowIndex: number, threadId: string): boolean {
     return this.editingCell?.row === rowIndex && this.editingCell?.threadId === threadId;
-  }
-
-  requestDeleteCell(): void {
-    if (this.readOnly) return;
-    this.confirmDeleteCell = true;
   }
 
   confirmDeleteCellAction(): void {
@@ -841,7 +807,6 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
 
     this.editingCell = null;
     this.showEmojiPicker = false;
-    this.confirmDeleteCell = false;
     this.queueSave();
     this.focusBoardGridForKeyboard();
   }
@@ -1012,7 +977,6 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
     const moved = this.reorder.moveRow(this.board, result.from, result.to, {
       keyboardFocusRow: this.keyboardFocusCell?.row ?? null,
       editingRowName: this.editingRowName,
-      confirmDeleteRowIndex: this.confirmDeleteRowIndex,
       showRowIconPicker: this.showRowIconPicker,
     });
     this.board = moved.board;
@@ -1023,7 +987,6 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
       }
     }
     this.editingRowName = moved.ui.editingRowName;
-    this.confirmDeleteRowIndex = moved.ui.confirmDeleteRowIndex;
     this.showRowIconPicker = moved.ui.showRowIconPicker;
     this.queueSave();
   }

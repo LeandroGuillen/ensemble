@@ -179,7 +179,6 @@
         [class.road-mode]="roadMode"
         [class.placing]="!!placementLocation || !!areaLocation"
         [class.drawing-area]="!!areaLocation"
-        [class.drop-active]="dropActive"
         role="application"
         aria-roledescription="map"
         aria-label="World map. Drag pins to move them, drag the background to pan, scroll to zoom."
@@ -188,9 +187,6 @@
         (pointerup)="onCanvasPointerUp($event)"
         (pointercancel)="onCanvasPointerCancel($event)"
         (wheel)="onWheel($event)"
-        (dragover)="onCanvasDragOver($event)"
-        (dragleave)="onCanvasDragLeave()"
-        (drop)="onCanvasDrop($event)"
         (dblclick)="onCanvasDoubleClick($event)"
         (contextmenu)="onCanvasContextMenu($event)"
       >

@@ -16,9 +16,7 @@ import {
 })
 export class BookItemComponent {
   @Input() book!: Book;
-  @Input() isSelected = false;
   @Input() isDragging = false;
-  @Input() dragIndex!: number;
   @Output() bookClick = new EventEmitter<Book>();
   @Output() dragStart = new EventEmitter<DragEvent>();
   @Output() dragEndEvent = new EventEmitter<void>();
@@ -50,18 +48,6 @@ export class BookItemComponent {
 
   getBookColor(): string {
     return this.book.color || "#3498db";
-  }
-
-  getStatusLabel(): string {
-    if (!this.book.status) return "";
-    const statusMap: { [key: string]: string } = {
-      draft: "Draft",
-      "in-progress": "In Progress",
-      complete: "Complete",
-      published: "Published",
-      "on-hold": "On Hold",
-    };
-    return statusMap[this.book.status] || this.book.status;
   }
 
   getBookGradient(): string {

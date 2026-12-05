@@ -154,11 +154,6 @@ export class BookPlanService {
     return this.stateSubject.value;
   }
 
-  /** Books that have a plan file configured. */
-  booksWithPlans(): Book[] {
-    return this.projectService.getBooks().filter((book) => !!book.plan?.path?.trim());
-  }
-
   /**
    * Load a book's plan. Pending edits of a previously open plan are saved first.
    * Returns the current state when that plan is already open, unless `force` is set.

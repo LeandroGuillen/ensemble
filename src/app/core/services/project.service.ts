@@ -758,25 +758,6 @@ export class ProjectService {
     return route;
   }
 
-  /**
-   * Saves the character list filter panel expanded state to lastSession
-   */
-  async saveFilterExpandedState(expanded: boolean): Promise<void> {
-    const project = this.currentProjectSubject.value;
-    if (!project) {
-      return; // Don't throw error if no project is loaded
-    }
-
-    const ls = this.ensureLastSession(project.metadata);
-    if (ls.lastCharacterListFilterExpanded === expanded) {
-      return;
-    }
-
-    ls.lastCharacterListFilterExpanded = expanded;
-    if (!project.readOnly) await this.saveMetadata(project.path, project.metadata);
-    // Don't emit a new project update to avoid triggering unnecessary re-renders
-  }
-
   getCharacterStyles(): CharacterStyle[] {
     const project = this.currentProjectSubject.value;
     const styles = project?.metadata.settings?.characterStyles;

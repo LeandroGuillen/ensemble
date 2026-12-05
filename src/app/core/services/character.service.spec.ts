@@ -1631,27 +1631,6 @@ describe('CharacterService', () => {
     });
   });
 
-  describe('getCategoryById', () => {
-    it('should return category by id', () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-
-      const category = service.getCategoryById('main-character');
-      expect(category).toBeTruthy();
-      expect(category?.name).toBe('Main Character');
-    });
-
-    it('should return undefined for non-existent category', () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-
-      const category = service.getCategoryById('non-existent');
-      expect(category).toBeUndefined();
-    });
-  });
-
   describe('forceReloadCharacters', () => {
     it('should reload characters from disk', async () => {
       const project = createValidProject();

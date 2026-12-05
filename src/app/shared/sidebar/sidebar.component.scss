@@ -814,14 +814,6 @@ $transition-timing: cubic-bezier(0.16, 1, 0.3, 1);
       flex-shrink: 0;
     }
 
-    .footer-label {
-      font-size: 0.8125rem;
-      font-weight: 500;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
     &:hover {
       background: var(--color-bg-tertiary);
       color: var(--color-text-primary);
@@ -887,10 +879,6 @@ $transition-timing: cubic-bezier(0.16, 1, 0.3, 1);
       background: currentColor;
       border-radius: inherit;
     }
-  }
-
-  .footer-spacer {
-    flex: 1;
   }
 }
 

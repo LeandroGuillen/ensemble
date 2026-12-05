@@ -1,15 +1,12 @@
 import { Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject } from 'rxjs';
-import { Character, CharacterFormData } from '../interfaces/character.interface';
 import { Book, Cast, Category, ProjectMetadata, ProjectSettings, Saga, Series, Tag } from '../interfaces/project.interface';
 import {
   BookPovRemoval,
   BookPovSnapshot,
   ReferenceRestoreResult,
 } from '../interfaces/reference-snapshot.interface';
-import { ValidationResult } from '../interfaces/validation.interface';
-import { CharacterValidator } from '../validators/character.validator';
 import { ProjectValidator } from '../validators/project.validator';
 import { pathBasename, pathJoin } from '../utils/path.utils';
 import { slugify } from '../utils/slug.utils';
@@ -167,14 +164,6 @@ export class MetadataService {
   }
 
   /**
-   * Gets a category by ID
-   */
-  getCategoryById(id: string): Category | undefined {
-    const categories = this.getCategories();
-    return categories.find((cat) => cat.id === id);
-  }
-
-  /**
    * Adds a new category
    */
   async addCategory(categoryData: Omit<Category, 'id'>): Promise<Category> {
@@ -284,14 +273,6 @@ export class MetadataService {
   getTags(): Tag[] {
     const metadata = this.metadataSubject.value;
     return metadata?.tags || [];
-  }
-
-  /**
-   * Gets a tag by ID
-   */
-  getTagById(id: string): Tag | undefined {
-    const tags = this.getTags();
-    return tags.find((tag) => tag.id === id);
   }
 
   /**
@@ -1194,157 +1175,6 @@ export class MetadataService {
 
     await this.saveMetadata(updatedMetadata);
     return updatedSettings;
-  }
-
-  // Validation Methods
-
-  /**
-   * Validates character data against current metadata
-   */
-  validateCharacterAgainstMetadata(character: Character): ValidationResult {
-    const metadata = this.metadataSubject.value;
-    if (!metadata) {
-      return {
-        isValid: false,
-        errors: [
-          {
-            field: 'metadata',
-            message: 'No metadata loaded',
-            code: 'NO_METADATA',
-          },
-        ],
-      };
-    }
-
-    return CharacterValidator.validateAgainstMetadata(character, metadata);
-  }
-
-  /**
-   * Validates character form data against current metadata
-   */
-  validateCharacterFormDataAgainstMetadata(formData: CharacterFormData): ValidationResult {
-    const metadata = this.metadataSubject.value;
-    if (!metadata) {
-      return {
-        isValid: false,
-        errors: [
-          {
-            field: 'metadata',
-            message: 'No metadata loaded',
-            code: 'NO_METADATA',
-          },
-        ],
-      };
-    }
-
-    const errors = [];
-
-    // Validate category exists in metadata
-    if (formData.category) {
-      const categoryExists = metadata.categories.some((cat) => cat.id === formData.category);
-      if (!categoryExists) {
-        errors.push({
-          field: 'category',
-          message: `Category '${formData.category}' does not exist in project metadata`,
-          code: 'INVALID_REFERENCE',
-        });
-      }
-    }
-
-    // Validate tags exist in metadata
-    if (Array.isArray(formData.tags)) {
-      formData.tags.forEach((tagId) => {
-        const tagExists = metadata.tags.some((tag) => tag.id === tagId);
-        if (!tagExists) {
-          errors.push({
-            field: 'tags',
-            message: `Tag '${tagId}' does not exist in project metadata`,
-            code: 'INVALID_REFERENCE',
-          });
-        }
-      });
-    }
-
-    // Validate books exist in metadata
-    if (Array.isArray(formData.books)) {
-      formData.books.forEach((bookId) => {
-        const bookExists = metadata.books && metadata.books.some((book) => book.id === bookId);
-        if (!bookExists) {
-          errors.push({
-            field: 'books',
-            message: `Book '${bookId}' does not exist in project metadata`,
-            code: 'INVALID_REFERENCE',
-          });
-        }
-      });
-    }
-
-    // Validate book category overrides
-    if (formData.bookCategories && typeof formData.bookCategories === 'object') {
-      const bookIds = new Set((metadata.books || []).map((book) => book.id));
-      const categoryIds = new Set(metadata.categories.map((cat) => cat.id));
-      const assignedBooks = new Set(formData.books || []);
-
-      for (const [bookId, categoryId] of Object.entries(formData.bookCategories)) {
-        if (!bookIds.has(bookId)) {
-          errors.push({
-            field: 'bookCategories',
-            message: `Book '${bookId}' does not exist in project metadata`,
-            code: 'INVALID_REFERENCE',
-          });
-        } else if (!assignedBooks.has(bookId)) {
-          errors.push({
-            field: 'bookCategories',
-            message: `Book category override for '${bookId}' is not in the character's books list`,
-            code: 'INVALID_REFERENCE',
-          });
-        }
-        if (!categoryIds.has(categoryId)) {
-          errors.push({
-            field: 'bookCategories',
-            message: `Category '${categoryId}' for book '${bookId}' does not exist in project metadata`,
-            code: 'INVALID_REFERENCE',
-          });
-        }
-      }
-    }
-
-    // Validate book tag overrides
-    if (formData.bookTags && typeof formData.bookTags === 'object') {
-      const bookIds = new Set((metadata.books || []).map((book) => book.id));
-      const tagIds = new Set(metadata.tags.map((tag) => tag.id));
-      const assignedBooks = new Set(formData.books || []);
-
-      for (const [bookId, tags] of Object.entries(formData.bookTags)) {
-        if (!bookIds.has(bookId)) {
-          errors.push({
-            field: 'bookTags',
-            message: `Book '${bookId}' does not exist in project metadata`,
-            code: 'INVALID_REFERENCE',
-          });
-        } else if (!assignedBooks.has(bookId)) {
-          errors.push({
-            field: 'bookTags',
-            message: `Book tag override for '${bookId}' is not in the character's books list`,
-            code: 'INVALID_REFERENCE',
-          });
-        }
-        for (const tagId of tags) {
-          if (!tagIds.has(tagId)) {
-            errors.push({
-              field: 'bookTags',
-              message: `Tag '${tagId}' for book '${bookId}' does not exist in project metadata`,
-              code: 'INVALID_REFERENCE',
-            });
-          }
-        }
-      }
-    }
-
-    return {
-      isValid: errors.length === 0,
-      errors,
-    };
   }
 
   // Utility Methods

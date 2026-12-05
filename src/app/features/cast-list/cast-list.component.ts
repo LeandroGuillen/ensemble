@@ -310,11 +310,6 @@ export class CastListComponent implements OnInit {
       .filter((url) => url);
   }
 
-  getCharacterName(characterId: string): string {
-    const character = this.characters.find((char) => char.id === characterId);
-    return character?.name || characterId;
-  }
-
   getCategoryName(categoryId: string): string {
     return this.metadataHelper.getCategoryName(categoryId);
   }

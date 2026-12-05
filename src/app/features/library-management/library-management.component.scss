@@ -51,15 +51,6 @@
   margin-bottom: var(--spacing-2xl);
 }
 
-// Books Library Layout
-.books-library {
-  background: var(--color-bg-secondary);
-  border-radius: var(--radius-xl);
-  padding: var(--spacing-xl);
-  box-shadow: var(--shadow-card);
-  border: 1px solid var(--color-border);
-}
-
 .bookshelf {
   --shelf-gap: var(--spacing-lg);
   display: flex;
@@ -180,8 +171,7 @@
   color: var(--color-text-muted);
 }
 
-.series-actions,
-.saga-actions {
+.series-actions {
   display: flex;
   gap: 2px;
   flex-shrink: 0;
@@ -589,8 +579,6 @@
 .book-row.dragging {
   opacity: 0.5;
 }
-
-
 
 // Simple series/saga modals
 .simple-overlay {

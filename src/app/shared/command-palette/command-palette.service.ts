@@ -81,14 +81,6 @@ export class CommandPaletteService {
     }
   }
 
-  /** Replace the entire durable command list. Prefer {@link replaceGroup} for page-scoped updates. */
-  registerCommands(commands: Command[]): void {
-    this.durableCommands = [...commands];
-    if (!this.transientActive) {
-      this.publishDurable();
-    }
-  }
-
   /**
    * Replace all commands in a group, preserving every other group and this group's slot.
    * Safe to call while prompt/pick is open — updates the durable list only.

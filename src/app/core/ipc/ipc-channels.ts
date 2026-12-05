@@ -56,7 +56,6 @@ export interface IpcChannels {
 
   readonly trashStage: string;
   readonly trashRestore: string;
-  readonly trashCommit: string;
   readonly trashCommitFailed: string;
 
   readonly backupCreate: string;

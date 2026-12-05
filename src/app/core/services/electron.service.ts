@@ -200,11 +200,6 @@ export class ElectronService {
     return this.invoke(IpcChannels.trashRestore, OFFLINE, token);
   }
 
-  /** Commit a staged trash entry to the OS trash immediately. */
-  async commitTrash(token: string): Promise<{ success: boolean; error?: string }> {
-    return this.invoke(IpcChannels.trashCommit, OFFLINE, token);
-  }
-
   /** Listen for trash-commit-failed events from main. */
   onTrashCommitFailed(
     callback: (

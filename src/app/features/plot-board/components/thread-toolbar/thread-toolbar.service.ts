@@ -28,12 +28,8 @@ export class ThreadToolbarService {
     this.layout(threadId, anchor);
   }
 
-  onNameRowLeave(
-    threadId: string,
-    confirmDeleteThreadId: string | null,
-    showThreadColorPicker: string | null
-  ): void {
-    if (confirmDeleteThreadId === threadId || showThreadColorPicker === threadId) {
+  onNameRowLeave(threadId: string, showThreadColorPicker: string | null): void {
+    if (showThreadColorPicker === threadId) {
       return;
     }
     this.leaveTimer = setTimeout(() => {
@@ -55,24 +51,16 @@ export class ThreadToolbarService {
     }
   }
 
-  onToolbarMouseLeave(
-    threadId: string,
-    confirmDeleteThreadId: string | null,
-    showThreadColorPicker: string | null
-  ): void {
+  onToolbarMouseLeave(threadId: string, showThreadColorPicker: string | null): void {
     this.pointerInsideToolbar = false;
-    if (confirmDeleteThreadId === threadId || showThreadColorPicker === threadId) {
+    if (showThreadColorPicker === threadId) {
       return;
     }
-    this.onNameRowLeave(threadId, confirmDeleteThreadId, showThreadColorPicker);
+    this.onNameRowLeave(threadId, showThreadColorPicker);
   }
 
-  isVisible(threadId: string, confirmDeleteThreadId: string | null, showThreadColorPicker: string | null): boolean {
-    return (
-      this.activeThreadId === threadId ||
-      confirmDeleteThreadId === threadId ||
-      showThreadColorPicker === threadId
-    );
+  isVisible(threadId: string, showThreadColorPicker: string | null): boolean {
+    return this.activeThreadId === threadId || showThreadColorPicker === threadId;
   }
 
   getTop(threadId: string): number {
@@ -83,11 +71,8 @@ export class ThreadToolbarService {
     return this.fixedPos[threadId]?.left ?? 0;
   }
 
-  refreshActiveLayout(
-    confirmDeleteThreadId: string | null,
-    showThreadColorPicker: string | null
-  ): void {
-    const id = this.activeThreadId ?? confirmDeleteThreadId ?? showThreadColorPicker;
+  refreshActiveLayout(showThreadColorPicker: string | null): void {
+    const id = this.activeThreadId ?? showThreadColorPicker;
     if (!id) return;
     const anchor = this.anchorById.get(id);
     if (anchor) {

@@ -1187,50 +1187,6 @@ export class CharacterDetailComponent
     }
   }
 
-  onTagChange(tagId: string, checked: boolean): void {
-    const currentTags = this.characterForm.get("tags")?.value || [];
-    let updatedTags: string[];
-
-    if (checked) {
-      updatedTags = [...currentTags, tagId];
-    } else {
-      updatedTags = currentTags.filter((id: string) => id !== tagId);
-    }
-
-    this.characterForm.patchValue({ tags: updatedTags });
-    this.characterForm.markAsDirty();
-  }
-
-  isTagSelected(tagId: string): boolean {
-    const selectedTags = this.characterForm.get("tags")?.value || [];
-    return selectedTags.includes(tagId);
-  }
-
-  onBookChange(bookId: string, checked: boolean): void {
-    const currentBooks = this.characterForm.get("books")?.value || [];
-    let updatedBooks: string[];
-
-    if (checked) {
-      updatedBooks = [...currentBooks, bookId];
-    } else {
-      updatedBooks = currentBooks.filter((id: string) => id !== bookId);
-    }
-
-    this.characterForm.patchValue({ books: updatedBooks });
-    this.characterForm.markAsDirty();
-  }
-
-  isBookSelected(bookId: string): boolean {
-    const selectedBooks = this.characterForm.get("books")?.value || [];
-    return selectedBooks.includes(bookId);
-  }
-
-  onBooksSelectionChange(selectedIds: string[]): void {
-    this.characterForm.patchValue({ books: selectedIds });
-    this.pruneBookCategories(selectedIds);
-    this.characterForm.markAsDirty();
-  }
-
   onBookCategoryOverrideChange(bookId: string, categoryId: string): void {
     if (!categoryId) {
       delete this.bookCategoriesMap[bookId];
@@ -1307,10 +1263,6 @@ export class CharacterDetailComponent
     for (const name of fields) {
       this.fieldErrors[name] = this.computeFieldError(name);
     }
-  }
-
-  getFieldError(fieldName: string): string | null {
-    return this.fieldErrors[fieldName] ?? this.computeFieldError(fieldName);
   }
 
   private computeFieldError(fieldName: string): string | null {
@@ -1499,13 +1451,6 @@ export class CharacterDetailComponent
     }
   }
 
-  onTagCheckboxChange(event: Event, tagId: string): void {
-    const checkbox = event.target as HTMLInputElement;
-    if (checkbox) {
-      this.onTagChange(tagId, checkbox.checked);
-    }
-  }
-
   onCategorySelect(categoryId: string): void {
     const categoryControl = this.characterForm.get('category');
     if (categoryControl) {
@@ -1516,16 +1461,6 @@ export class CharacterDetailComponent
 
   getSelectedCategory(): string {
     return this.characterForm.get('category')?.value || '';
-  }
-
-  onTagToggle(tagId: string): void {
-    const isSelected = this.isTagSelected(tagId);
-    this.onTagChange(tagId, !isSelected);
-  }
-
-  onBookToggle(bookId: string): void {
-    const isSelected = this.isBookSelected(bookId);
-    this.onBookChange(bookId, !isSelected);
   }
 
   private markFormGroupTouched(formGroup: FormGroup): void {
@@ -1710,10 +1645,6 @@ export class CharacterDetailComponent
   onImagePickerExplorerError(message: string): void {
     this.notificationService.showError(message);
     this.cdr.markForCheck();
-  }
-
-  handlePickerNavigationAway(): boolean {
-    return this.imagePickerService.handleNavigationAway();
   }
 
   removeThumbnail(styleId?: string): void {

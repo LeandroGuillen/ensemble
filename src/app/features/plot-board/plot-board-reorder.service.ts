@@ -15,14 +15,6 @@ export interface PlotBoardDragOverTarget {
 export interface RowReorderUiState {
   keyboardFocusRow: number | null;
   editingRowName: number | null;
-  confirmDeleteRowIndex: number | null;
-  showRowIconPicker: number | null;
-}
-
-export interface RowReorderUiResult {
-  keyboardFocusRow: number | null;
-  editingRowName: number | null;
-  confirmDeleteRowIndex: number | null;
   showRowIconPicker: number | null;
 }
 
@@ -168,7 +160,7 @@ export class PlotBoardReorderService {
   }
 
   /** Reorder rows and remap `cells` / `cellMeta` row keys. */
-  moveRow(board: PlotBoard, from: number, to: number, ui: RowReorderUiState): { board: PlotBoard; ui: RowReorderUiResult } {
+  moveRow(board: PlotBoard, from: number, to: number, ui: RowReorderUiState): { board: PlotBoard; ui: RowReorderUiState } {
     const n = board.rows.length;
     if (from < 0 || from >= n || to < 0 || to >= n || from === to) {
       return {
@@ -176,7 +168,6 @@ export class PlotBoardReorderService {
         ui: {
           keyboardFocusRow: ui.keyboardFocusRow,
           editingRowName: ui.editingRowName,
-          confirmDeleteRowIndex: ui.confirmDeleteRowIndex,
           showRowIconPicker: ui.showRowIconPicker,
         },
       };
@@ -206,7 +197,6 @@ export class PlotBoardReorderService {
       ui: {
         keyboardFocusRow: remapIdx(ui.keyboardFocusRow),
         editingRowName: remapIdx(ui.editingRowName),
-        confirmDeleteRowIndex: remapIdx(ui.confirmDeleteRowIndex),
         showRowIconPicker: remapIdx(ui.showRowIconPicker),
       },
     };

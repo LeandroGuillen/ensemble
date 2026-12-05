@@ -16,15 +16,12 @@ export class ThreadToolbarComponent {
 
   @Input({ required: true }) threads: PlotThread[] = [];
   @Input() paletteColors: string[] = [];
-  @Input() confirmDeleteThreadId: string | null = null;
   @Input() showThreadColorPicker: string | null = null;
 
   @Output() toggleColorPicker = new EventEmitter<string>();
   @Output() selectColor = new EventEmitter<{ threadId: string; color: string }>();
   @Output() clearColor = new EventEmitter<string>();
   @Output() addCharacter = new EventEmitter<string>();
-  @Output() requestDelete = new EventEmitter<string>();
-  @Output() confirmDelete = new EventEmitter<string>();
   /** Delete pressed: the board asks with the shared confirmation dialog. */
   @Output() deleteRequested = new EventEmitter<string>();
 
@@ -33,11 +30,11 @@ export class ThreadToolbarComponent {
   }
 
   onToolbarMouseLeave(threadId: string): void {
-    this.toolbar.onToolbarMouseLeave(threadId, this.confirmDeleteThreadId, this.showThreadColorPicker);
+    this.toolbar.onToolbarMouseLeave(threadId, this.showThreadColorPicker);
   }
 
   isVisible(threadId: string): boolean {
-    return this.toolbar.isVisible(threadId, this.confirmDeleteThreadId, this.showThreadColorPicker);
+    return this.toolbar.isVisible(threadId, this.showThreadColorPicker);
   }
 
   onToggleColorPicker(threadId: string, event: Event): void {
@@ -57,14 +54,6 @@ export class ThreadToolbarComponent {
   onAddCharacter(threadId: string, event: Event): void {
     event.stopPropagation();
     this.addCharacter.emit(threadId);
-  }
-
-  onDeleteArmed(threadId: string, armed: boolean): void {
-    if (armed) {
-      this.requestDelete.emit(threadId);
-    } else if (this.confirmDeleteThreadId === threadId) {
-      this.requestDelete.emit('');
-    }
   }
 
   onDeleteClick(threadId: string, event: Event): void {
@@ -87,10 +76,5 @@ export class ThreadToolbarComponent {
     event.stopPropagation();
     const name = document.querySelector<HTMLElement>(`.thread-name[data-thread-id="${CSS.escape(threadId)}"]`);
     name?.focus();
-  }
-
-  onConfirmDelete(threadId: string, event: Event): void {
-    event.stopPropagation();
-    this.confirmDelete.emit(threadId);
   }
 }

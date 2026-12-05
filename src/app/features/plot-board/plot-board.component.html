@@ -348,11 +348,9 @@
                       [paletteColors]="paletteColors"
                       [saveShortcutModifierLabel]="cellSaveShortcutModifierLabel"
                       [(showEmojiPicker)]="showEmojiPicker"
-                      [(confirmDelete)]="confirmDeleteCell"
                       [canDelete]="!!(getCellValue(rowIdx, thread.id) || getCellMeta(rowIdx, thread.id)?.icon)"
                       (save)="finishEditCell()"
                       (cancel)="cancelEditCell()"
-                      (requestDelete)="requestDeleteCell()"
                       (confirmDeleteAction)="confirmDeleteCellAction()"
                     />
                   }
@@ -376,14 +374,11 @@
     <app-thread-toolbar
       [threads]="board.threads"
       [paletteColors]="paletteColors"
-      [confirmDeleteThreadId]="confirmDeleteThreadId"
       [showThreadColorPicker]="showThreadColorPicker"
       (toggleColorPicker)="onToggleThreadColorPicker($event)"
       (selectColor)="onSelectThreadColor($event)"
       (clearColor)="onClearThreadColor($event)"
       (addCharacter)="addCharacterToThread($event)"
-      (requestDelete)="requestDeleteThread($event)"
-      (confirmDelete)="confirmDeleteThread($event)"
       (deleteRequested)="askDeleteThread($event)"
     />
   }

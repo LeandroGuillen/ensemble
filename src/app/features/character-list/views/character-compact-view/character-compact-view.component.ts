@@ -51,10 +51,6 @@ export class CharacterCompactViewComponent {
     );
   }
 
-  getCharacterLink(character: Character): string[] {
-    return ['/character', encodeURIComponent(character.id)];
-  }
-
   getDisplayCategoryId(character: Character): string {
     return resolveEffectiveCategory(character, this.categoryContextBookId);
   }
@@ -101,10 +97,6 @@ export class CharacterCompactViewComponent {
       return;
     }
     this.characterClick.emit(character);
-  }
-
-  onCharacterSelectionToggle(characterId: string): void {
-    this.characterSelectionToggle.emit(characterId);
   }
 
   onImageError(event: Event): void {

@@ -118,36 +118,10 @@
   }
 }
 
-// Error Banner
-.error-content {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.error-icon {
-  font-size: 1.125rem;
-}
-
 .error-message {
   flex: 1;
   color: var(--color-error);
   font-size: 0.9375rem;
-}
-
-.error-close {
-  background: none;
-  border: none;
-  color: var(--color-error);
-  font-size: 1.375rem;
-  cursor: pointer;
-  padding: 0 var(--spacing-xs);
-  line-height: 1;
-  opacity: 0.7;
-
-  &:hover {
-    opacity: 1;
-  }
 }
 
 // Loading State
@@ -469,8 +443,4 @@
     opacity: 1;
   }
 }
-
-
-
-
 

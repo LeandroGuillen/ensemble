@@ -78,7 +78,6 @@ const MAX_EMPTY_ZOOM = 8;
 const MIN_MAP_OVERVIEW = 0.8;
 const MAX_MAP_DETAIL = 64;
 const KEY_STEP = 10;
-const DROP_MIME = 'application/x-ensemble-location';
 
 @Component({
   selector: 'app-world-map',
@@ -356,7 +355,6 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   roadFrom: string | null = null;
   selectedRoadKey: string | null = null;
   roadLabelDraft = '';
-  dropActive = false;
 
   ngOnInit(): void {
     const updateDrawer = () => {
@@ -685,8 +683,6 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     return `translate(${this.view.tx} ${this.view.ty}) scale(${this.view.k})`;
   }
 
-  readonly getIcon = (location: Location) => getLocationMapIcon(location);
-
   async loadAll(force = false): Promise<void> {
     const project = this.projectService.getCurrentProject();
     if (!project) return;
@@ -958,12 +954,6 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     const previousMapId = this.activeMapId;
     if (!(await this.worldMapService.redo())) this.reportSaveFailure();
     else if (previousMapId !== this.activeMapId) await this.recordMapRoute(this.activeMapId);
-  }
-
-  toggleRoadMode(): void {
-    if (this.readOnly) return;
-    this.roadMode = !this.roadMode;
-    this.roadFrom = null;
   }
 
   selectRoad(road: RoadView, event?: Event): void {
@@ -1594,36 +1584,6 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  // ---- Drag from the "Not on the map" list ---------------------------------
-
-  onListDragStart(location: Location, event: DragEvent): void {
-    if (this.readOnly || !event.dataTransfer) return;
-    event.dataTransfer.setData(DROP_MIME, location.id);
-    event.dataTransfer.setData('text/plain', location.name);
-    event.dataTransfer.effectAllowed = 'copy';
-  }
-
-  onCanvasDragOver(event: DragEvent): void {
-    if (this.readOnly || !event.dataTransfer?.types.includes(DROP_MIME)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
-    this.dropActive = true;
-  }
-
-  onCanvasDragLeave(): void {
-    this.dropActive = false;
-  }
-
-  async onCanvasDrop(event: DragEvent): Promise<void> {
-    this.dropActive = false;
-    const id = event.dataTransfer?.getData(DROP_MIME);
-    if (!id || this.readOnly) return;
-    event.preventDefault();
-    if (!this.locations.some((l) => l.id === id)) return;
-    const { x, y } = this.toWorld(event.clientX, event.clientY);
-    await this.applyEdit((map) => setPinPosition(includeMapLocation(map, id), id, x, y));
-  }
-
   @HostListener('document:pointerdown', ['$event'])
   closeOptionsOutside(event: PointerEvent): void {
     const options = this.optionsRef?.nativeElement;
@@ -1688,6 +1648,4 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
       void this.deleteSelectedRoad();
     }
   }
-
-  trackPin = (_: number, pin: PlacedPin) => pin.location.id;
 }

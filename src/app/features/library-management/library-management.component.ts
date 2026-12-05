@@ -536,10 +536,6 @@ export class LibraryManagementComponent implements OnInit {
     return series.color || "#607d8b";
   }
 
-  getSagaAccent(saga: Saga, fallback: string): string {
-    return saga.color || fallback;
-  }
-
   placementKeyFor(placement: BookPlacement): string {
     return placementKey(placement);
   }
@@ -722,10 +718,6 @@ export class LibraryManagementComponent implements OnInit {
 
   private removeGhost(id: number): void {
     if (this.ghosts.some((g) => g.id === id)) this.ghosts = this.ghosts.filter((g) => g.id !== id);
-  }
-
-  trackGhost(_: number, ghost: BookGhost): number {
-    return ghost.id;
   }
 
   /** No visible books: none at all, or only the one lifted out by the drag. */

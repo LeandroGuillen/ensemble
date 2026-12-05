@@ -185,27 +185,6 @@
   white-space: nowrap;
 }
 
-// Character Checkbox
-.character-item {
-  .character-checkbox {
-    position: absolute;
-    top: var(--spacing-sm);
-    left: var(--spacing-sm);
-    width: 20px;
-    height: 20px;
-    cursor: pointer;
-    z-index: 10;
-    accent-color: var(--color-accent-primary);
-    border: 2px solid white;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-    border-radius: var(--radius-xs);
-
-    &:hover {
-      transform: scale(1.1);
-    }
-  }
-}
-
 // Multi-selected state
 .character-item.multi-selected {
   border-color: var(--color-accent-primary);

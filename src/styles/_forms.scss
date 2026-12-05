@@ -69,14 +69,4 @@
     background-position: right 12px center;
     padding-right: 36px;
   }
-
-  /* Input Groups */
-  .input-group {
-    display: flex;
-    gap: var(--spacing-sm);
-
-    .form-control {
-      flex: 1;
-    }
-  }
 }

@@ -29,12 +29,6 @@
   overflow: hidden;
 }
 
-// Header chip + dirty indicator (projected into page-header)
-.header-meta {
-  display: inline-flex;
-  align-items: center;
-}
-
 .file-path-chip {
   display: inline-flex;
   align-items: center;
@@ -993,7 +987,6 @@
   font-weight: 600;
 }
 
-
 .panel-footer {
   display: flex;
   justify-content: flex-end;
@@ -1015,42 +1008,6 @@
   &.error {
     box-shadow: -3px 0 0 var(--color-error);
   }
-}
-
-// Meta sidebar
-.meta-panel {
-  position: sticky;
-  top: var(--spacing-md);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xl);
-}
-
-.meta-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-}
-
-.meta-group-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--spacing-sm);
-}
-
-.meta-group-title {
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin: 0;
-}
-
-.meta-group-hint {
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-  font-style: italic;
 }
 
 // ---------------------------------------------------------------------------
@@ -1211,10 +1168,6 @@
 @media (max-width: 1024px) {
   .detail-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .meta-panel {
-    position: static;
   }
 }
 

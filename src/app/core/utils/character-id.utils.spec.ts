@@ -1,6 +1,5 @@
 import {
   buildCharacterIdRemap,
-  isLegacyCharacterPathId,
   normalizeCharacterRelativePath,
   remapCharacterId,
   remapCharacterRoute,
@@ -11,18 +10,6 @@ import { ProjectMetadata } from '../interfaces/project.interface';
 import { PlotBoard } from '../interfaces/plot-board.interface';
 
 describe('character-id.utils', () => {
-  describe('isLegacyCharacterPathId', () => {
-    it('matches root and nested character files', () => {
-      expect(isLegacyCharacterPathId('_dessir.md')).toBe(true);
-      expect(isLegacyCharacterPathId('main-character/_dessir.md')).toBe(true);
-      expect(isLegacyCharacterPathId('main-character\\_dessir.md')).toBe(true);
-    });
-
-    it('rejects stable ids', () => {
-      expect(isLegacyCharacterPathId('m0k3r5abc123')).toBe(false);
-      expect(isLegacyCharacterPathId('dessir')).toBe(false);
-    });
-  });
 
   describe('buildCharacterIdRemap', () => {
     it('maps relative paths, unique basenames, and folder slugs onto stable ids', () => {

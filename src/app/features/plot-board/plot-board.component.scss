@@ -147,7 +147,6 @@
   }
 }
 
-
 .btn-primary {
   display: inline-flex;
   align-items: center;
@@ -410,16 +409,6 @@
   field-sizing: content;
 }
 
-.thread-line-stub {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  width: 2px;
-  height: var(--spacing-lg);
-  background: var(--color-border);
-}
-
 // --- Icon picker dropdown (shared by thread and row) ---
 
 .icon-picker-dropdown {
@@ -468,27 +457,6 @@
   &.btn-danger:hover {
     color: var(--color-error);
     background: rgba(248, 113, 113, 0.1);
-  }
-}
-
-// --- Confirm delete ---
-
-.confirm-delete-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px var(--spacing-sm);
-  background: rgba(248, 113, 113, 0.12);
-  border: 1px solid var(--color-error);
-  border-radius: var(--radius-sm);
-  color: var(--color-error);
-  cursor: pointer;
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: all var(--transition-fast);
-
-  &:hover {
-    background: rgba(248, 113, 113, 0.25);
   }
 }
 
@@ -813,10 +781,6 @@
     height: 22px;
   }
 
-  .thread-line-stub {
-    height: var(--spacing-md);
-  }
-
   .row-label {
     padding: var(--spacing-xs) var(--spacing-sm);
   }
@@ -873,10 +837,6 @@
 
   .thumb-fallback {
     font-size: 0.5625rem;
-  }
-
-  .thread-line-stub {
-    height: var(--spacing-md);
   }
 
   .row-label {

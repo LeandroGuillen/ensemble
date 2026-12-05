@@ -369,10 +369,6 @@ export class PinboardViewComponent implements OnInit, OnDestroy, AfterViewInit {
     ];
   }
 
-  getCurrentPinboardName(): string {
-    return this.currentPinboard?.name || 'Pinboard';
-  }
-
   private async loadCharactersIfNeeded(): Promise<void> {
     const project = this.projectService.getCurrentProject();
     if (!project) return;

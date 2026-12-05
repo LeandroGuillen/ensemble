@@ -86,9 +86,9 @@ describe('Character collection filters', () => {
       expect(component.viewMode).toBe('gallery');
       expect(component.galleryThumbnailSize).toBe('small');
       const nextSession = new PreferencesService();
-      expect(nextSession.getGroupBy()).toBe('tag');
+      expect(localStorage.getItem('characterGroupBy')).toBe('tag');
       expect(nextSession.getSortBy()).toBe('category');
-      expect(nextSession.getSortDirection()).toBe('desc');
+      expect(localStorage.getItem('characterSortDirection')).toBe('desc');
       expect(nextSession.getViewMode()).toBe('gallery');
       expect(nextSession.getColumns()).toBe(2);
       expect(nextSession.getGalleryThumbnailSize()).toBe('small');

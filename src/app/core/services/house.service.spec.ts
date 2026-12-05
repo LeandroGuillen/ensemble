@@ -145,17 +145,6 @@ describe('HouseService', () => {
     expect(service.getById(house.id)!.currentLeadershipId).toBe('joint');
   });
 
-  it('allows membership in multiple houses and serializes simultaneous membership writes', async () => {
-    const one = await service.createHouse(data());
-    const two = await service.createHouse(data('House Tully'));
-    await Promise.all([service.setMembership(one.id, 'sansa', true), service.setMembership(one.id, 'arya', true), service.setMembership(two.id, 'sansa', true)]);
-    await service.loadHouses(true);
-    expect(service.getById(one.id)!.characterIds).toEqual(['ned', 'sansa', 'arya']);
-    expect(service.getById(two.id)!.characterIds).toEqual(['ned', 'sansa']);
-    await service.setMembership(one.id, 'sansa', false);
-    expect(service.getById(two.id)!.characterIds).toContain('sansa');
-  });
-
   it('preserves existing files when creating houses with colliding names', async () => {
     const one = await service.createHouse(data());
     const raw = disk.get(one.filePath);
@@ -163,16 +152,6 @@ describe('HouseService', () => {
     expect(two.filePath).not.toBe(one.filePath);
     expect(disk.get(one.filePath)).toBe(raw);
     expect(service.getSnapshot().length).toBe(2);
-  });
-
-  it('retains old-name aliases through membership edits and reloads', async () => {
-    const house = await service.createHouse(data());
-    await service.updateHouse(house.id, { ...house, aliases: ['Winter'] }, house.raw);
-    await service.loadHouses(true);
-    expect(service.getById(house.id)!.aliases).toEqual(['Winter']);
-    await service.setMembership(house.id, 'arya', true);
-    await service.loadHouses(true);
-    expect(service.getById(house.id)!.aliases).toEqual(['Winter']);
   });
 
   it('keeps stable identity and references when renaming a House', async () => {

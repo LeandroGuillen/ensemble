@@ -25,7 +25,7 @@ describe('CommandPaletteComponent accessibility', () => {
     ran.length = 0;
     await TestBed.configureTestingModule({ imports: [CommandPaletteComponent] }).compileComponents();
     service = TestBed.inject(CommandPaletteService);
-    service.registerCommands([
+    service.replaceGroup('Test', [
       { id: 'a', label: 'Mara Vell', action: () => ran.push('a') },
       { id: 'b', label: 'Mara Vell (Lore)', action: () => ran.push('b') },
       { id: 'c', label: 'Oren Vell', action: () => ran.push('c') },
