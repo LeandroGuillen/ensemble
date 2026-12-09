@@ -5,6 +5,8 @@ import { Router, RouterOutlet, NavigationEnd } from "@angular/router";
 import { Title } from "@angular/platform-browser";
 import { HouseCommandService } from "./core/services/house-command.service";
 import { HouseService } from "./core/services/house.service";
+import { HierarchyCommandService } from "./core/services/hierarchy-command.service";
+import { HierarchyService } from "./core/services/hierarchy.service";
 import { PromptService } from "./core/services/prompt.service";
 import { ProjectService, ElectronService, ThemeService, SkinService, LoggingService, ZoomService, AddNameCommandService, AddConceptCommandService, CharacterCommandService, CharacterService, LocationCommandService, LocationService, FileWatcherService } from "./core/services";
 import { filter } from "rxjs/operators";
@@ -18,7 +20,7 @@ import { KeyboardShortcutsDialogComponent } from "./shared/keyboard-shortcuts-di
 import { KeyboardShortcutsService } from "./shared/keyboard-shortcuts-dialog/keyboard-shortcuts.service";
 import { ModalService, ConfirmationRequest } from "./core/services/modal.service";
 import { Book } from "./core/interfaces/project.interface";
-import { WORLD_MAP_FILE } from "./core/constants/project.constants";
+import { HIERARCHIES_FILE, WORLD_MAP_FILE } from "./core/constants/project.constants";
 import { TextSearchComponent } from "./shared/text-search/text-search.component";
 import { PendingEditsService } from "./core/services/pending-edits.service";
 
@@ -38,6 +40,7 @@ export class AppComponent implements OnInit {
   private projectLoadedAndReady = false;
   private watchedProjectKey: string | null = null;
   private watcherTransition: Promise<void> = Promise.resolve();
+  private hierarchyCommandService?: HierarchyCommandService;
   private readonly destroyRef = inject(DestroyRef);
   private readonly ngZone = inject(NgZone);
   /** IPC arrives outside Angular's zone; re-enter so the conflict dialog is change-detected. */
@@ -145,8 +148,9 @@ export class AppComponent implements OnInit {
           project.metadata.settings?.locationsFolder?.trim() || 'locations',
           project.metadata.settings?.promptsFolder?.trim() || 'prompts',
           'houses',
-          // The world map is one file at the project root.
+          // Watch these project files directly at the root.
           WORLD_MAP_FILE,
+          HIERARCHIES_FILE,
           // Book plan files can live anywhere in the project; watch each file directly.
           ...(project.metadata.books || [])
             .map((book: Book) => book.plan?.path?.trim())
@@ -172,6 +176,7 @@ export class AppComponent implements OnInit {
           this.characterCommandService.deactivate();
           this.locationCommandService.deactivate();
           this.houseCommandService.deactivate();
+          this.hierarchyCommandService?.deactivate();
           this.router.navigate(["/project-selector"]);
         } else if (project) {
           // Initialize theme and skin when project loads
@@ -184,10 +189,16 @@ export class AppComponent implements OnInit {
           this.characterCommandService.activate();
           this.locationCommandService.activate();
           this.houseCommandService.activate();
+          this.hierarchyCommandService ??= this.injector.get(HierarchyCommandService);
+          this.hierarchyCommandService.activate();
           void this.characterService.loadCharacters(project.path).catch((error) => {
             this.logger.error('Failed to load characters for command palette', error);
           });
           void this.houseService.loadHouses().catch(error => this.logger.error('Failed to load houses', error));
+          // Let the lazily injected service receive this project emission before loading.
+          void Promise.resolve()
+            .then(() => this.injector.get(HierarchyService).load())
+            .catch(error => this.logger.error('Failed to load hierarchies', error));
           void this.locationService.loadLocations(project.path).catch((error) => {
             this.logger.error('Failed to load locations for command palette', error);
           });
@@ -199,6 +210,7 @@ export class AppComponent implements OnInit {
           this.characterCommandService.deactivate();
           this.locationCommandService.deactivate();
           this.houseCommandService.deactivate();
+          this.hierarchyCommandService?.deactivate();
         }
       });
 
@@ -213,7 +225,8 @@ export class AppComponent implements OnInit {
           // Use setTimeout to debounce rapid navigation changes
           setTimeout(() => {
             const route = remapCharacterRoute(
-              event.url,
+              // Hierarchy selection is already stored locally per project.
+              event.url.startsWith('/hierarchies?') ? '/hierarchies' : event.url,
               (id) => this.characterService.getCharacterById(id)?.id
             );
             this.projectService.saveLastRoute(route);

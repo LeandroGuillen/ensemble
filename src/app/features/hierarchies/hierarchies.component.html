@@ -1,0 +1,627 @@
+<div class="hierarchies">
+  <app-page-header title="Hierarchies">
+    @if (state?.activeHierarchy; as active) {
+      <div pageHeaderSuffix class="header-hierarchy-controls">
+        <select class="form-control hierarchy-picker" aria-label="Current hierarchy" [ngModel]="active.id" [disabled]="busy" (ngModelChange)="switchHierarchy($event)">
+          @for (entry of state?.hierarchies ?? []; track entry.id) {
+            <option [value]="entry.id">{{ entry.name }}</option>
+          }
+        </select>
+        <details #options class="hierarchy-options">
+          <summary class="toolbar-icon-btn" aria-label="Hierarchy options" title="Hierarchy options"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#settings" /></svg></summary>
+          <div class="options-panel">
+            <button type="button" [disabled]="!editable" (click)="openModal('rename'); options.open = false">Rename hierarchy</button>
+            <button type="button" [disabled]="!editable" (click)="duplicateHierarchy(); options.open = false">Duplicate hierarchy</button>
+            <button type="button" class="danger-text" [disabled]="!editable" (click)="openModal('delete'); options.open = false">Delete hierarchy…</button>
+          </div>
+        </details>
+      </div>
+    }
+
+    @if (state) {
+      <div class="header-actions">
+        <div class="history-tools" role="group" aria-label="Edit history">
+          <button type="button" class="toolbar-icon-btn" aria-label="Undo" title="Undo (Ctrl/⌘+Z)" [disabled]="!editable || !state.canUndo" (click)="undo()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-left" /></svg></button>
+          <button type="button" class="toolbar-icon-btn redo" aria-label="Redo" title="Redo (Ctrl/⌘+Shift+Z)" [disabled]="!editable || !state.canRedo" (click)="redo()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-left" /></svg></button>
+        </div>
+        @if (state.activeHierarchy) {
+          <button type="button" class="btn btn-primary header-new-btn" appProjectReadOnly [disabled]="!editable" (click)="openModal('create')">
+            <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>New
+          </button>
+        }
+      </div>
+    }
+
+    @if (state?.activeHierarchy) {
+      <div pageHeaderToolbar class="hierarchy-toolbar" aria-label="Hierarchy tools">
+        <button #unplacedButton type="button" class="toolbar-toggle" [class.active]="trayOpen" [class.drop-target]="drag?.moved && drag?.nodeId" [class.drop-hover]="trayDropHover && !trayOpen" [attr.aria-expanded]="trayOpen" (click)="trayOpen = !trayOpen">
+          <span>Unplaced</span>
+          <span class="toolbar-count">{{ unplaced.length }}</span>
+        </button>
+        <button type="button" class="toolbar-toggle" (click)="openModal('membership')" [disabled]="busy">
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#users" /></svg>
+          <span>Members</span>
+          <span class="toolbar-count">{{ members.length }}</span>
+        </button>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <button type="button" class="toolbar-toggle" [disabled]="!editable" (click)="openTier()">
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
+          <span>Tier</span>
+        </button>
+        <button type="button" class="toolbar-toggle" [disabled]="!editable || (layout?.nodes?.length ?? 0) < 2" (click)="orderCards()">
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#sort" /></svg>
+          <span>Auto-order</span>
+        </button>
+        <button type="button" class="toolbar-toggle" [class.active]="showLateral" [attr.aria-pressed]="showLateral" (click)="toggleLateral()">
+          <span>Lateral links</span>
+        </button>
+        <div class="search-wrap" (focusout)="closeSearchOnBlur($event)">
+          <input class="form-control toolbar-search" type="search" aria-label="Search this hierarchy" placeholder="Find a card…" [ngModel]="search"
+            (ngModelChange)="setSearch($event)" (focus)="searchOpen = true" (keydown.enter)="chooseSearch()" />
+          @if (searchOpen && search.trim()) {
+            <div class="search-results" aria-label="Matching cards">
+              @for (match of searchMatches; track match.node.characterId) {
+                <button type="button" (click)="chooseSearch(match.node.characterId)">{{ characterName(match.node.characterId) }}</button>
+              } @empty {
+                <span>No matching cards.</span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </app-page-header>
+
+  @if (state?.error; as error) {
+    <div class="banner error-banner" role="alert">
+      <strong>Could not read hierarchies.</strong>
+      <span>{{ error }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy" (click)="reload(true)">Reload</button>
+    </div>
+  } @else if (readOnly) {
+    <div class="banner" role="status"><strong>Read-only project.</strong> Editing is disabled.</div>
+  }
+
+  @if (!state) {
+    <div class="empty-view"><p role="status">Loading hierarchies…</p></div>
+  } @else if (!state.activeHierarchy) {
+    <div class="empty-view">
+      <section class="welcome">
+        <svg class="ui-icon welcome-icon" aria-hidden="true"><use href="assets/ui-icons.svg#hierarchy" /></svg>
+        <h2>Build a hierarchy</h2>
+        <p>Map a pantheon, organize ranks, or trace a lineage. Place characters and Lore figures in tiers and connect them to show how they relate.</p>
+        <button type="button" class="btn btn-primary" appProjectReadOnly [disabled]="!editable" (click)="openModal('create')">New hierarchy</button>
+      </section>
+    </div>
+  } @else {
+    @if (connect; as connection) {
+      <div class="banner connect-banner" role="status">
+        <span>Click a target card to connect with <strong>{{ characterName(connection.from) }}</strong>.</span>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="connect = null">Cancel</button>
+      </div>
+    }
+
+    <div class="hierarchy-body">
+      @if (trayOpen) {
+        <aside #trayPanel class="side-panel tray" [class.drop-target]="drag?.moved && drag?.nodeId" [class.drop-hover]="trayDropHover" aria-label="Unplaced members">
+          <div class="panel-heading">
+            <h2>Unplaced <span class="count">{{ unplaced.length }}</span></h2>
+            <button type="button" class="icon-btn" aria-label="Close unplaced tray" (click)="trayOpen = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+          </div>
+          @if (trayDropHover) {
+            <div class="tray-drop-overlay" aria-hidden="true">
+              <span>Drop to move to Unplaced</span>
+            </div>
+          }
+          <div class="tray-controls">
+            <input type="search" class="form-control" aria-label="Search unplaced members" placeholder="Find an unplaced member…" [(ngModel)]="traySearch" />
+            @if (tiers.length) {
+              <button type="button" class="btn btn-secondary tray-place-all" [disabled]="!editable || !unplaced.length" (click)="placeAllUnplaced()">Place all</button>
+            } @else if (!readOnly) {
+              <button type="button" class="btn btn-secondary tray-place-all" [disabled]="!editable" (click)="openTier()">Add a tier to place members</button>
+            }
+          </div>
+          <ul class="record-list tray-list">
+            @for (character of filteredUnplaced; track character.id) {
+              <li class="tray-item"
+                [class.draggable]="editable && tiers.length > 0"
+                [class.dragging]="trayDragId === character.id"
+                [attr.draggable]="editable && tiers.length > 0 ? 'true' : null"
+                [attr.data-unplaced-id]="character.id"
+                [title]="editable && tiers.length > 0 ? 'Drag onto a tier to place' : character.name"
+                (dragstart)="trayDragStart($event, character)"
+                (dragend)="trayDragEnd()">
+                @if (editable && tiers.length > 0) {
+                  <svg class="ui-icon tray-grip" aria-hidden="true"><use href="assets/ui-icons.svg#grip" /></svg>
+                }
+                <ng-container [ngTemplateOutlet]="portrait" [ngTemplateOutletContext]="{ $implicit: character.id }" />
+                <span class="record-name">{{ character.name }}</span>
+              </li>
+            } @empty {
+              <li class="muted">{{ unplaced.length ? 'No matching members.' : 'All members are placed.' }}</li>
+            }
+          </ul>
+        </aside>
+      }
+
+      <section #stage class="stage" aria-label="Hierarchy canvas"
+        (dragover)="stageDragOver($event)" (dragleave)="stageDragLeave($event, stage)" (drop)="stageDrop($event)">
+        <svg #canvas class="canvas" [class.panning]="drag?.moved && !drag?.nodeId" [class.dragging]="drag?.moved && drag?.nodeId"
+          [class.connecting]="connect || linkDrag?.moved" (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp($event)"
+          (pointercancel)="cancelPointer($event)" (lostpointercapture)="cancelPointer($event)" (pointerleave)="cancelPointer($event, true)">
+          <defs>
+            <marker [attr.id]="canvasId + '-arrow'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path class="arrowhead" d="M0 0L10 5L0 10Z" />
+            </marker>
+            <pattern [attr.id]="canvasId + '-grid'" width="24" height="24" patternUnits="userSpaceOnUse">
+              <circle class="grid-dot" cx="1" cy="1" r="1" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" [attr.fill]="'url(#' + canvasId + '-grid)'" aria-hidden="true" />
+          <g [attr.transform]="viewTransform">
+            @for (row of layout?.tiers ?? []; track row.tier.id) {
+              <g class="tier-band" [class.drop-tier]="dropTarget?.tierId === row.tier.id" [style.--tier-color]="cssColor(row.tier.color, 'var(--color-border-light)')">
+                <rect class="tier-surface" x="0" [attr.y]="row.y" [attr.width]="bandWidth" [attr.height]="row.height" />
+                @if (row.tier.color) {
+                  <rect class="tier-accent" x="0" [attr.y]="row.y + 10" width="4" [attr.height]="row.height - 20" rx="2" />
+                }
+                <line class="tier-divider" [attr.x1]="headerWidth" [attr.x2]="headerWidth"
+                  [attr.y1]="row.y + 14" [attr.y2]="row.y + row.height - 14" />
+                <foreignObject x="10" [attr.y]="row.y" [attr.width]="headerWidth - 18" [attr.height]="row.height" class="tier-heading">
+                  <div class="tier-heading-content">
+                    <button type="button" class="tier-name-btn" [disabled]="!editable"
+                      [attr.aria-label]="'Edit tier ' + row.tier.name"
+                      [title]="editable ? row.tier.name + ' — Click to edit tier' : row.tier.name"
+                      (pointerdown)="$event.stopPropagation()" (click)="openTier(row.tier)">
+                      <span>{{ row.tier.name }}</span>
+                    </button>
+                  </div>
+                </foreignObject>
+              </g>
+            }
+
+            @for (viewLink of linkViews; track viewLink.link.id) {
+              @let link = viewLink.link;
+              @if (link.kind === 'hierarchy' || showLateral) {
+                <g class="hierarchy-link" role="button" tabindex="0" [attr.data-link-id]="link.id" [attr.data-link-kind]="link.kind"
+                  [attr.aria-label]="characterName(link.from) + ' to ' + characterName(link.to) + (link.label ? ', ' + link.label : '')"
+                  [class.lateral]="link.kind === 'lateral'" [class.selected]="selectedLinkId === link.id" [class.related]="lineage?.linkIds?.has(link.id)"
+                  [class.dimmed]="lineage && !lineage.linkIds.has(link.id)" [style.--link-color]="viewLink.color"
+                  (pointerdown)="$event.stopPropagation()" (click)="selectLink(link.id)"
+                  (dblclick)="startInlineLinkEdit($event, link)" (keydown)="activate($event) && selectLink(link.id)">
+                  <path class="link-hit" [attr.d]="viewLink.path" />
+                  <path class="link-selection" [attr.d]="viewLink.path" />
+                  <path class="link-line" [attr.d]="viewLink.path" [attr.stroke]="viewLink.color" [attr.marker-end]="link.kind === 'hierarchy' ? 'url(#' + canvasId + '-arrow)' : null" />
+                  @if (editingLinkId === link.id) {
+                    <foreignObject class="link-label-editor" [attr.x]="viewLink.midpoint.x - 95"
+                      [attr.y]="viewLink.midpoint.y - 16" width="190" height="32">
+                      <input #inlineLinkInput type="text" class="link-inline-input" aria-label="Edit link label" placeholder="Link label…"
+                        [(ngModel)]="inlineLinkLabel"
+                        (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()"
+                        (keydown)="$event.stopPropagation()"
+                        (keydown.enter)="commitInlineLinkEdit(link)" (keydown.escape)="cancelInlineLinkEdit($event)"
+                        (blur)="commitInlineLinkEdit(link, true)" />
+                    </foreignObject>
+                  } @else if (link.label) {
+                    <foreignObject class="link-label" [attr.x]="viewLink.midpoint.x - viewLink.labelWidth / 2"
+                      [attr.y]="viewLink.midpoint.y - 11" [attr.width]="viewLink.labelWidth" height="22">
+                      <div class="link-pill" [title]="link.label">{{ link.label }}</div>
+                    </foreignObject>
+                  }
+                </g>
+              }
+            }
+
+            @for (position of layout?.nodes ?? []; track position.node.characterId) {
+              @let node = position.node;
+              @let id = node.characterId;
+              @let character = characterMap.get(id);
+              @let relationship = lineageRole(id);
+              <g class="card-wrap" [attr.transform]="'translate(' + position.x + ' ' + position.y + ')'"
+                [class.selected]="selectedNodeId === id" [class.connect-target]="linkDrag?.moved && linkDrag?.targetId === id"
+                [class.dimmed]="relationship === 'unrelated' && !searchHit(id)"
+                [class.drag-source]="drag?.moved && drag?.nodeId === id" [style.--node-border]="cssColor(nodeColors.get(id)?.color, 'var(--color-border-light)')">
+                <g class="hierarchy-card" role="button" tabindex="0" [attr.data-character-id]="id"
+                  [attr.data-lineage]="relationship" [attr.aria-pressed]="selectedNodeId === id"
+                  [attr.aria-label]="characterName(id) + (node.role ? ', ' + node.role : '')"
+                  [class.search-hit]="searchHit(id)" (pointerdown)="pointerDown($event, id)" (click)="clickCard($event, id)"
+                  (dblclick)="doubleClickCard(id)" (keydown)="activate($event) && selectNode(id)">
+                  <title>{{ characterName(id) }}{{ node.role ? ' · ' + node.role : '' }}</title>
+                  <rect class="card-outline" x="-4" y="-4" [attr.width]="position.width + 8" [attr.height]="position.height + 8" />
+                  <rect class="card-hit" [attr.width]="position.width" [attr.height]="position.height" />
+                  <foreignObject class="card-portrait-fo" x="0" y="0" [attr.width]="position.width" [attr.height]="position.height">
+                    <div class="card-portrait-frame">
+                      <app-character-portrait-card
+                        [name]="character?.name ?? 'Missing character'"
+                        [subtitle]="node.role ?? ''"
+                        [thumbnailUrl]="thumbnail(id)"
+                        [placeholderColor]="placeholderColor(id)"
+                        [fill]="true"
+                      />
+                    </div>
+                  </foreignObject>
+                  <rect class="card-surface" [attr.width]="position.width" [attr.height]="position.height"
+                    [attr.stroke]="cssColor(nodeColors.get(id)?.color, 'var(--color-border-light)')" />
+                </g>
+                @if (!readOnly) {
+                  @for (side of handleSides; track side) {
+                    @let offset = handleOffset(side, position.width, position.height);
+                    <g class="child-trigger" [attr.data-handle-side]="side" [attr.data-handle-character]="id"
+                      [attr.aria-label]="'Drag arrow from ' + side + ' of ' + characterName(id)"
+                      [attr.transform]="'translate(' + offset.x + ' ' + offset.y + ')'"
+                      (pointerdown)="startLinkDrag($event, id, side)">
+                      <title>Drag to another card to link, or drop on empty space to add a card</title>
+                      <circle r="9" />
+                      <path d="M-3.5 0H3.5M0 -3.5V3.5" />
+                    </g>
+                  }
+                }
+              </g>
+            }
+
+            @if (linkPreviewPath; as preview) {
+              <path class="link-preview" [class.lateral]="linkPreviewLateral" [attr.d]="preview"
+                [attr.marker-end]="linkPreviewLateral ? null : 'url(#' + canvasId + '-arrow)'" />
+            }
+
+            @if (dropTarget; as target) {
+              <path class="drop-indicator" [attr.d]="'M ' + target.x + ' ' + target.y + ' v ' + target.height" />
+            }
+          </g>
+        </svg>
+
+        @if (!tiers.length) {
+          <div class="canvas-empty">
+            <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#hierarchy" /></svg>
+            <h2>No tiers yet</h2>
+            @if (!readOnly) { <button type="button" class="btn btn-primary btn-sm" [disabled]="!editable" (click)="openTier()">Add a tier</button> }
+          </div>
+        } @else if (!layout?.nodes?.length) {
+          <div class="canvas-hint">
+            @if (unplaced.length) {
+              <button type="button" class="btn btn-secondary btn-sm" (click)="trayOpen = true">Show {{ unplaced.length }} unplaced {{ unplaced.length === 1 ? 'member' : 'members' }}</button>
+            } @else {
+              <button type="button" class="btn btn-secondary btn-sm" (click)="openModal('membership')">Manage members</button>
+            }
+          </div>
+        }
+
+        <div class="zoom-tools" role="group" aria-label="Canvas zoom">
+          <button type="button" class="icon-btn" aria-label="Zoom out" title="Zoom out" (click)="zoomBy(1 / 1.2)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#minus" /></svg></button>
+          <button type="button" class="icon-btn" aria-label="Zoom in" title="Zoom in" (click)="zoomBy(1.2)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg></button>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="!tiers.length" (click)="fitView()">Fit view</button>
+        </div>
+      </section>
+
+      @if (selectedNode; as node) {
+        <aside class="side-panel inspector" aria-label="Card inspector">
+          <div class="panel-heading">
+            <h2>Card</h2>
+            <button type="button" class="icon-btn" title="Close inspector (Esc)" aria-label="Close inspector" (click)="clearSelection()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+          </div>
+          <div class="panel-content">
+            <div class="profile">
+              <ng-container [ngTemplateOutlet]="portrait" [ngTemplateOutletContext]="{ $implicit: node.characterId }" />
+              <div>
+                <h3>{{ characterName(node.characterId) }}</h3>
+                <a [attr.href]="characterHref(node.characterId)" (click)="$event.preventDefault(); openCharacter(node.characterId)">Open character ↗</a>
+              </div>
+            </div>
+            @if (excerpt(characterMap.get(node.characterId)?.content); as description) {
+              <p class="description">{{ description }}</p>
+            }
+            <label class="field">Role / domain
+              <input #roleInput class="form-control" [value]="node.role ?? ''" placeholder="e.g. Keeper of the tides" [disabled]="readOnly"
+                (blur)="editRole(node, roleInput)" (keydown.enter)="roleInput.blur()" />
+            </label>
+            <label class="field">Tier
+              <select class="form-control" [ngModel]="node.tierId" [disabled]="!editable" (ngModelChange)="editNodeTier(node, $event)">
+                @for (tier of tiers; track tier.id) { <option [value]="tier.id">{{ tier.name }}</option> }
+              </select>
+            </label>
+            <section class="inspector-section">
+              <h3>Border color</h3>
+              <span class="color-status"><i [style.background-color]="cssColor(nodeColors.get(node.characterId)?.color, 'var(--color-border-light)')"></i>{{ colorLabel(nodeColors.get(node.characterId)) }}</span>
+              <ng-container [ngTemplateOutlet]="colorPicker" [ngTemplateOutletContext]="{ $implicit: node.color, target: 'node', id: node.characterId }" />
+              @if (node.color) {
+                <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable" (click)="editNodeColor(node.characterId, null)">Inherit from progenitor</button>
+              }
+            </section>
+            @if (!readOnly) {
+              <div class="inspector-section">
+                <button type="button" class="btn btn-primary btn-sm" [disabled]="!editable" (click)="openChild(node.characterId)">+ Create child from this card</button>
+                <div class="inline-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable" (click)="beginConnect(node.characterId, 'hierarchy')" title="Add a hierarchy link">Link child…</button>
+                  <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable" (click)="beginConnect(node.characterId, 'lateral')" title="Add a lateral link">Link lateral…</button>
+                </div>
+              </div>
+            }
+            <ng-container [ngTemplateOutlet]="relationList" [ngTemplateOutletContext]="{ $implicit: 'Progenitors', entries: relations(node.characterId, 'progenitors') }" />
+            <ng-container [ngTemplateOutlet]="relationList" [ngTemplateOutletContext]="{ $implicit: 'Descendants', entries: relations(node.characterId, 'descendants') }" />
+            <ng-container [ngTemplateOutlet]="relationList" [ngTemplateOutletContext]="{ $implicit: 'Lateral links', entries: relations(node.characterId, 'lateral') }" />
+            @if (!readOnly) {
+              <div class="inspector-section">
+                <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable" (click)="removeCard(node.characterId)">Remove from canvas</button>
+                <button type="button" class="btn btn-secondary btn-sm danger-text" [disabled]="!editable" (click)="removeCard(node.characterId, true)">Exclude from hierarchy</button>
+              </div>
+            }
+          </div>
+        </aside>
+      } @else if (selectedLink; as link) {
+        <aside class="side-panel inspector" aria-label="Link inspector">
+          <div class="panel-heading">
+            <h2>Link</h2>
+            <button type="button" class="icon-btn" title="Close inspector (Esc)" aria-label="Close inspector" (click)="clearSelection()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+          </div>
+          <div class="panel-content">
+            <div class="link-endpoints">
+              <button type="button" (click)="selectNode(link.from, true)">{{ characterName(link.from) }}</button>
+              <span aria-hidden="true">→</span>
+              <button type="button" (click)="selectNode(link.to, true)">{{ characterName(link.to) }}</button>
+            </div>
+            <label class="field">Label
+              <input #labelInput class="form-control" [value]="link.label ?? ''" [disabled]="readOnly" placeholder="e.g. created" (blur)="editLinkLabel(link, labelInput)" (keydown.enter)="labelInput.blur()" />
+            </label>
+            <label class="field">Kind
+              <select #kindInput class="form-control" [value]="link.kind" [disabled]="!editable" (change)="changeLinkKind(link, kindInput)">
+                <option value="hierarchy">Hierarchy</option><option value="lateral">Lateral</option>
+              </select>
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable" (click)="editLink(link, { swapDirection: true })">Swap direction</button>
+            <section class="inspector-section">
+              <h3>Color</h3>
+              <ng-container [ngTemplateOutlet]="colorPicker" [ngTemplateOutletContext]="{ $implicit: link.color, target: 'link', id: link.id }" />
+              @if (link.color) { <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable" (click)="editLink(link, { color: '' })">Reset color</button> }
+            </section>
+            <button type="button" class="btn btn-danger btn-sm" [disabled]="!editable" (click)="deleteLink(link.id)">Delete link</button>
+          </div>
+        </aside>
+      }
+    </div>
+  }
+
+  @if (drag?.moved && drag?.nodeId; as draggedId) {
+    <div class="drag-ghost" [class.unplacing]="trayDropHover" [style.left.px]="drag!.current.x + 14" [style.top.px]="drag!.current.y + 14" aria-hidden="true">
+      <ng-container [ngTemplateOutlet]="portrait" [ngTemplateOutletContext]="{ $implicit: draggedId }" />
+      <span>{{ characterName(draggedId) }}</span>
+      @if (trayDropHover) { <small>→ Unplaced</small> }
+    </div>
+  }
+</div>
+
+<ng-template #portrait let-id>
+  @if (thumbnail(id); as thumbnailUrl) {
+    <img class="portrait" [src]="thumbnailUrl" alt="" />
+  } @else {
+    <span class="portrait portrait-placeholder" aria-hidden="true"><svg class="ui-icon"><use href="assets/ui-icons.svg#user" /></svg></span>
+  }
+</ng-template>
+
+<ng-template #relationList let-title let-entries="entries">
+  <section class="inspector-section relation-section">
+    <h3>{{ title }} <span class="count">{{ entries.length }}</span></h3>
+    <ul class="record-list">
+      @for (entry of entries; track entry.link.id) {
+        <li>
+          <button type="button" class="related-name" (click)="selectNode(entry.characterId, true)" [disabled]="!layout?.nodeMap?.has(entry.characterId)">
+            <span>{{ characterName(entry.characterId) }}</span>
+            @if (entry.link.label) { <small>{{ entry.link.label }}</small> }
+          </button>
+          @if (!readOnly) {
+            <button type="button" class="icon-btn" [attr.aria-label]="'Remove link to ' + characterName(entry.characterId)" title="Remove link"
+              [disabled]="!editable" (click)="deleteLink(entry.link.id)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+</ng-template>
+
+<ng-template #colorPicker let-current let-target="target" let-id="id">
+  <div class="swatches">
+    @for (color of colors; track color) {
+      <button type="button" class="swatch" [attr.aria-label]="'Use color ' + color" [title]="color" [attr.aria-pressed]="current === color"
+        [style.background-color]="cssColor(color)" [disabled]="!editable" (click)="setColor(target, id, color)"></button>
+    }
+    <input #customColor type="color" class="custom-color" aria-label="Custom color" title="Custom color" [value]="pickerColor(current)"
+      [disabled]="!editable" (change)="setColor(target, id, customColor.value)" />
+  </div>
+</ng-template>
+
+<ng-template #rules let-tagsOnly>
+  <fieldset [disabled]="!editable">
+    <legend>Collections</legend>
+    <div class="chips">
+      @for (collection of collections; track collection.id) {
+        <button type="button" class="chip" [attr.aria-pressed]="membershipDraft.collections.includes(collection.id)" (click)="toggleCollection(collection.id)">{{ collection.label }}</button>
+      }
+    </div>
+  </fieldset>
+  @for (group of membershipOptions; track group.field) {
+    @if ((!tagsOnly || group.field === 'tags') && (group.choices.length || membershipDraft[group.field].length)) {
+      <fieldset [disabled]="!editable">
+        <legend>{{ group.title }}</legend>
+        <div class="chips">
+          @for (choice of group.choices; track choice.id) {
+            <button type="button" class="chip" [attr.aria-pressed]="membershipDraft[group.field].includes(choice.id)" (click)="toggleMembershipField(group.field, choice.id)">{{ choice.name }}</button>
+          }
+          @for (id of missingRuleChoices(group.field, group.choices); track id) {
+            <button type="button" class="chip" aria-pressed="true" (click)="toggleMembershipField(group.field, id)" [title]="'Remove missing value ' + id">{{ id }} ×</button>
+          }
+        </div>
+      </fieldset>
+    }
+  }
+</ng-template>
+
+@if (modal; as dialog) {
+  <app-modal-frame [title]="modalTitle(dialog)" [closeOnEscape]="!busy" [closeOnBackdrop]="!busy" [showCloseButton]="!busy" (closed)="closeModal()">
+    @switch (dialog) {
+      @case ('create') {
+        <ng-container [ngTemplateOutlet]="hierarchyForm" [ngTemplateOutletContext]="{ $implicit: true }" />
+      }
+      @case ('rename') {
+        <ng-container [ngTemplateOutlet]="hierarchyForm" [ngTemplateOutletContext]="{ $implicit: false }" />
+      }
+      @case ('membership') {
+        <div class="modal-form">
+          <ng-container [ngTemplateOutlet]="rules" [ngTemplateOutletContext]="{ $implicit: false }" />
+          <p class="match-count" role="status"><strong>{{ draftMemberCount }}</strong> matching {{ draftMemberCount === 1 ? 'member' : 'members' }}</p>
+          <label class="field">Include or exclude individuals
+            <input class="form-control" type="search" placeholder="Find a character or Lore figure…" [(ngModel)]="memberSearch" />
+          </label>
+          <ul class="record-list modal-list">
+            @for (character of overrideCandidates; track character.id) {
+              <li>
+                <span class="record-name">{{ character.name }}@if (character.lore) { <small>Lore</small> }</span>
+                <select class="form-control" [attr.aria-label]="'Membership for ' + character.name" [ngModel]="memberOverride(character.id)"
+                  [disabled]="!editable" (ngModelChange)="setMemberOverride(character.id, $event)">
+                  <option value="automatic">Use rules</option><option value="include">Include</option><option value="exclude">Exclude</option>
+                </select>
+              </li>
+            } @empty { <li class="muted">No matching records.</li> }
+          </ul>
+          <ng-container [ngTemplateOutlet]="formError" />
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" [disabled]="busy" (click)="closeModal()">{{ readOnly ? 'Close' : 'Cancel' }}</button>
+            @if (!readOnly) { <button type="button" class="btn btn-primary" [disabled]="!editable" (click)="saveMembership()">Apply changes</button> }
+          </div>
+        </div>
+      }
+      @case ('delete') {
+        <div class="modal-form">
+          <p>Delete <strong>{{ state?.activeHierarchy?.name }}</strong> and its tiers and links?</p>
+          <ng-container [ngTemplateOutlet]="formError" />
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" [disabled]="busy" (click)="closeModal()">Cancel</button>
+            <button type="button" class="btn btn-danger" [disabled]="!editable" (click)="deleteHierarchy()">Delete hierarchy</button>
+          </div>
+        </div>
+      }
+      @case ('add-tier') { <ng-container [ngTemplateOutlet]="tierForm" /> }
+      @case ('edit-tier') { <ng-container [ngTemplateOutlet]="tierForm" /> }
+      @case ('delete-tier') {
+        @if (tierDraft; as tier) {
+          <div class="modal-form">
+            <p>Delete the tier <strong>{{ tier.name }}</strong>?</p>
+            @if (tierCardCount(tier.id); as count) {
+              <label class="field">Move {{ count }} {{ count === 1 ? 'card' : 'cards' }} to
+                <select class="form-control" [(ngModel)]="destinationTierId" [disabled]="!editable">
+                  <option value="">Unplaced</option>
+                  @for (destination of tiers; track destination.id) {
+                    @if (destination.id !== tier.id) { <option [value]="destination.id">{{ destination.name }}</option> }
+                  }
+                </select>
+              </label>
+              @if (!destinationTierId) { <p class="muted">Unplacing cards also removes their links.</p> }
+            }
+            <ng-container [ngTemplateOutlet]="formError" />
+            <div class="modal-actions">
+              <button type="button" class="btn btn-secondary" [disabled]="busy" (click)="closeModal()">Cancel</button>
+              <button type="button" class="btn btn-danger" [disabled]="!editable" (click)="deleteTier()">Delete tier</button>
+            </div>
+          </div>
+        }
+      }
+      @case ('child') {
+        <div class="modal-form">
+          @let progenitorColor = nodeColors.get(progenitorId);
+          <div class="child-progenitor">
+            <ng-container [ngTemplateOutlet]="portrait" [ngTemplateOutletContext]="{ $implicit: progenitorId }" />
+            <div>
+              <strong>{{ characterName(progenitorId) }}</strong>
+              @if (childLinkSide === 'bottom' && (progenitorColor?.source === 'own' || progenitorColor?.source === 'inherited')) {
+                <span class="color-status"><i [style.background-color]="cssColor(progenitorColor?.color)"></i>Inherits border color from {{ characterName(progenitorId) }}</span>
+              } @else if (childLinkSide === 'top') {
+                <span class="color-status">Progenitor of {{ characterName(progenitorId) }}</span>
+              } @else if (childLinkSide === 'left' || childLinkSide === 'right') {
+                <span class="color-status">Lateral relation with {{ characterName(progenitorId) }}</span>
+              }
+            </div>
+          </div>
+          <label class="field">Child tier
+            <select class="form-control" [(ngModel)]="childTierId" [disabled]="!editable">
+              @for (tier of tiers; track tier.id) { <option [value]="tier.id">{{ tier.name }}</option> }
+              <option value="">New tier below</option>
+            </select>
+          </label>
+          <div class="field-pair">
+            <label class="field">Role / domain<input class="form-control" [(ngModel)]="childRole" [disabled]="!editable" placeholder="Optional" /></label>
+            <label class="field">Link label<input class="form-control" [(ngModel)]="childLinkLabel" [disabled]="!editable" placeholder="e.g. created" /></label>
+          </div>
+          @if (pendingChild; as child) {
+            <button type="button" class="btn btn-primary" [disabled]="!editable" (click)="addChild()">Place {{ child.name }}</button>
+          } @else {
+            <label class="field">Find or create a character
+              <input class="form-control" type="search" cdkFocusInitial [(ngModel)]="childSearch" [disabled]="!editable" placeholder="Search by name or enter a new name…" />
+            </label>
+            @if (canCreateChild) {
+              <button type="button" class="btn btn-primary" [disabled]="!editable" (click)="addChild()">Create “{{ childSearch.trim() }}”</button>
+            }
+            <ul class="record-list modal-list">
+              @for (candidate of childCandidates; track candidate.id) {
+                <li>
+                  <button type="button" class="candidate" [disabled]="!editable" (click)="addChild(candidate)">
+                    <ng-container [ngTemplateOutlet]="portrait" [ngTemplateOutletContext]="{ $implicit: candidate.id }" />
+                    <span>{{ candidate.name }}</span>
+                    @if (candidate.lore) { <small>Lore</small> }
+                    <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
+                  </button>
+                </li>
+              } @empty { <li class="muted">No matching unplaced records.</li> }
+            </ul>
+          }
+          <ng-container [ngTemplateOutlet]="formError" />
+          <div class="modal-actions"><button type="button" class="btn btn-secondary" [disabled]="busy" (click)="closeModal()">Cancel</button></div>
+        </div>
+      }
+    }
+  </app-modal-frame>
+}
+
+<ng-template #formError>
+  @if (modalError) { <p class="danger-text" role="alert">{{ modalError }}</p> }
+</ng-template>
+
+<ng-template #hierarchyForm let-creating>
+  <form class="modal-form" (ngSubmit)="saveHierarchyName()">
+    <label class="field">Hierarchy name
+      <input class="form-control" name="hierarchy-name" [(ngModel)]="nameDraft" maxlength="120" required [disabled]="!editable" placeholder="e.g. The Elder Pantheon" />
+    </label>
+    @if (creating) {
+      <ng-container [ngTemplateOutlet]="rules" [ngTemplateOutletContext]="{ $implicit: true }" />
+      <p class="match-count" role="status"><strong>{{ draftMemberCount }}</strong> matching {{ draftMemberCount === 1 ? 'member' : 'members' }}</p>
+    }
+    <ng-container [ngTemplateOutlet]="formError" />
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" [disabled]="busy" (click)="closeModal()">Cancel</button>
+      <button type="submit" class="btn btn-primary" [disabled]="!editable || !nameDraft.trim()">{{ creating ? 'Create hierarchy' : 'Save name' }}</button>
+    </div>
+  </form>
+</ng-template>
+
+<ng-template #tierForm>
+  <form class="modal-form" (ngSubmit)="saveTier()">
+    <label class="field">Tier name
+      <input class="form-control" name="tier-name" [(ngModel)]="nameDraft" maxlength="120" required [disabled]="!editable" placeholder="e.g. First Generation" />
+    </label>
+    @if (tierDraft; as tier) {
+      @let index = tierIndex(tier.id);
+      <fieldset>
+        <legend>Tier color</legend>
+        <ng-container [ngTemplateOutlet]="colorPicker" [ngTemplateOutletContext]="{ $implicit: tier.color, target: 'tier', id: tier.id }" />
+        @if (tier.color) { <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable" (click)="tier.color = undefined">Reset color</button> }
+      </fieldset>
+      <div class="inline-actions">
+        <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable || index <= 0" (click)="shiftTier(tier.id, -1)">Move up</button>
+        <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable || index >= tiers.length - 1" (click)="shiftTier(tier.id, 1)">Move down</button>
+        <button type="button" class="btn btn-secondary btn-sm danger-text" [disabled]="!editable" (click)="openDeleteTier(tier)">Delete tier…</button>
+      </div>
+    }
+    <ng-container [ngTemplateOutlet]="formError" />
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" [disabled]="busy" (click)="closeModal()">Cancel</button>
+      <button type="submit" class="btn btn-primary" [disabled]="!editable || !nameDraft.trim()">{{ tierDraft ? 'Save tier' : 'Add tier' }}</button>
+    </div>
+  </form>
+</ng-template>

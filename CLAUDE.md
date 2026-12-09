@@ -37,6 +37,7 @@ Located in `src/app/core/services/`:
 - **PinboardService**: Manages pinboard data (nodes/edges) across multiple pinboards stored in `ensemble.json`
 - **PromptService**: Prompt repository: every `*.md` under the prompts folder (`settings.promptsFolder`, default `prompts`). Files are addressed by path relative to that folder; links to characters/locations live in the prompt file (`promptsForCharacter()` derives the reverse). Format parsed/serialized by `prompt-file.utils.ts`. Also moves legacy character-frontmatter `prompts:` into `prompts/characters/<name>.md` on load. Character/location deletes unlink prompts (`removeLinks`, Undo via `restoreLinks`) after `rememberDeletedName()` stores the name for links that may survive (`ensemble.json` → `deletedRecordNames`)
 - **WorldMapService**: World map (`world-map.md` at the project root): location pins (x/y, by location id) and roads. Writes every edit straight away, keeps a session undo/redo stack, reloads on external edits, and opens read-only when the project or file is not writable (`isWritable` IPC) or the file cannot be parsed. Format in `world-map.utils.ts` and `docs/data-format.md`
+- **HierarchyService** saves named hierarchies atomically to `hierarchies.md` at the project root. It keeps session undo/redo, remembers selection locally per project, and reloads external edits. Editing requires a writable project and a parseable file. `HierarchyCommandService` publishes the page and named hierarchies to the Command Palette.
 - **PlotBoardService**: Discovers and manages plot-board Markdown files anywhere under the project (`*.pinboard.md`, plus legacy `*.plotboard.md`)
 - **BookPlanService**: Loads, autosaves (1s idle) and watches a book's plan file (`Book.plan.path`); external edits reload when there are no unsaved changes, otherwise they surface as a conflict
 - **BookEditActionsService**: Create/update/delete books from the Edit Book modal; shared by the Books page (`/library`) and the book page
@@ -65,6 +66,7 @@ Located in `src/app/core/utils/`:
 - **world-date.utils.ts**: In-world calendar: parse/format `322`, `322-03-09`, `c. 1`, spans with `→`; day numbers and decimal years
 - **chronicle-file.utils.ts** / **timeline.utils.ts**: Chronicle file parser and line-preserving edits; Chronicle items (authored + derived births, deaths, reigns, book spans), story-time chapters, continuity checks and lifelines
 - **character-life.utils.ts**: Normalize/serialize character `born`, `died`, `residence` (YAML may read dates as numbers or Dates)
+- **hierarchy.utils.ts** parses and serializes the hierarchy collection and handles membership, tier layout, links, and progenitor color inheritance.
 
 ### Data Flow
 
@@ -144,6 +146,7 @@ project-folder/
 ├── .ensemble-trash/        # Staged deletes before OS trash (exclude from backups/exports)
 ├── comfyui-workflows/      # ComfyUI API-format workflow JSON (optional; image generation)
 ├── world-map.md            # World map: location pins and roads (created on first pin)
+├── hierarchies.md          # Named hierarchies with tiers, nodes, and links (created on first save)
 ├── locations/              # Location files (recursively scanned)
 │   └── _<slug>.md          # Location file (e.g., "_grey-harbor.md")
 ├── prompts/                # Prompt files in any subfolders (configurable; see docs/data-format.md)
@@ -290,6 +293,7 @@ All routes defined in `src/app/app.routes.ts`:
 - `/library` - Books page (series, sagas and books; clicking a book opens `/book/:id`)
 - `/book/:id` - Book page: the book's plan (outline + focused Markdown editor, `?line=` jumps); `?view=timeline` shows its chapters in story time (`StoryTimeComponent`) with continuity checks; "Edit book…" opens the Edit Book modal
 - `/timeline` - Timeline: Chronicle (default) and Lifelines (`?view=lifelines`)
+- `/hierarchies` - Tiered charts for Characters and Lore figures (`?id=` opens a named hierarchy)
 - `/concepts` - Concepts (titled notes in `concepts.md`)
 - `/names` - Name lists
 - `/backstage` - Backstage (concept/name generation)

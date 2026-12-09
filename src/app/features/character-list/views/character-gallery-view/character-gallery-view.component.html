@@ -22,33 +22,14 @@
         {{ getCharacterDisplayName(character) }}
       </div>
       <div class="drag-placeholder" *cdkDragPlaceholder></div>
-      <div class="gallery-thumbnail">
-        @if (getCharacterThumbnailDataUrl(character)) {
-          <img
-            [src]="getCharacterThumbnailDataUrl(character)"
-            [alt]="getCharacterDisplayName(character)"
-            draggable="false"
-            (error)="onImageError($event)"
-            />
-        }
-        @if (!getCharacterThumbnailDataUrl(character)) {
-          <div
-            class="thumbnail-placeholder-gallery"
-            [style.background-color]="getPlaceholderColor(character)"
-            >
-            <svg viewBox="0 0 24 24" fill="currentColor" class="placeholder-icon">
-              <circle cx="12" cy="8" r="4.5"/>
-              <path d="M12 14c-5 0-9 2.5-9 5.5V22h18v-2.5c0-3-4-5.5-9-5.5z"/>
-            </svg>
-          </div>
-        }
-      </div>
-      <div class="gallery-name">
-        <span class="character-name-text" [title]="getCharacterDisplayName(character)">{{ getCharacterDisplayName(character) }}</span>
-        @if (isPov(character)) {
-          <span class="pov-star" [style.color]="povBadgeColor" title="Point of view character" aria-label="Point of view character"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#star" /></svg></span>
-        }
-      </div>
+      <app-character-portrait-card
+        [name]="getCharacterDisplayName(character)"
+        [thumbnailUrl]="getCharacterThumbnailDataUrl(character)"
+        [placeholderColor]="getPlaceholderColor(character)"
+        [isPov]="isPov(character)"
+        [povBadgeColor]="povBadgeColor"
+        [size]="thumbnailSize"
+      />
     </div>
   </ng-container>
 </div>

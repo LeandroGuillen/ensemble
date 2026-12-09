@@ -1,0 +1,40 @@
+<div
+  class="portrait-card"
+  [class.fill]="fill"
+  [class.size-medium]="size === 'medium'"
+  [class.size-small]="size === 'small'"
+>
+  <div class="gallery-thumbnail">
+    @if (thumbnailUrl && !imageBroken) {
+      <img
+        [src]="thumbnailUrl"
+        [alt]="name"
+        draggable="false"
+        (error)="imageBroken = true"
+      />
+    } @else {
+      <div
+        class="thumbnail-placeholder-gallery"
+        [style.background-color]="placeholderColor"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" class="placeholder-icon" aria-hidden="true">
+          <circle cx="12" cy="8" r="4.5"/>
+          <path d="M12 14c-5 0-9 2.5-9 5.5V22h18v-2.5c0-3-4-5.5-9-5.5z"/>
+        </svg>
+      </div>
+    }
+  </div>
+  <div class="gallery-footer">
+    <div class="gallery-name">
+      <span class="character-name-text" [title]="name">{{ name }}</span>
+      @if (isPov) {
+        <span class="pov-star" [style.color]="povBadgeColor" title="Point of view character" aria-label="Point of view character">
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#star" /></svg>
+        </span>
+      }
+    </div>
+    @if (subtitle) {
+      <div class="gallery-subtitle" [title]="subtitle">{{ subtitle }}</div>
+    }
+  </div>
+</div>

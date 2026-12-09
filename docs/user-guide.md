@@ -167,6 +167,28 @@ and linked characters), a PoV who isn't born yet or has died, chapters that step
 back in time, and chapters without a date. Edit a chapter's date there and it is
 written back to the plan.
 
+## Hierarchies
+
+Open **Hierarchies** under **World** in the sidebar, or search the Command Palette
+by page or hierarchy name. Create a hierarchy for a pantheon, guild, or other
+ranked group. The hierarchy selector lets you switch, rename, duplicate, or
+delete a hierarchy. A duplicate has its own tiers, placements, and links.
+
+Choose members from Characters, Lore figures, or both. Filter by tags,
+categories, and books, or include and exclude individuals. Place members in tiers,
+then drag their cards to change their tier or order. Cards can show a role and a
+custom border color.
+
+Connect a progenitor to a descendant with a hierarchy link. Use lateral links
+for relationships such as allies or rivals. Both link types can carry a label and
+color. A descendant without its own border color inherits the closest explicitly
+colored progenitor's color. If there is no such progenitor, the tier or default
+color applies.
+
+Edits save immediately to `hierarchies.md`. Undo and Redo cover changes made in
+the current session, including deleting a hierarchy. Ensemble remembers the
+selected hierarchy on this device. You can browse hierarchies in a read-only project.
+
 ## Linking with wikilinks
 
 Type `[[` in any description to link a character, location or House by name

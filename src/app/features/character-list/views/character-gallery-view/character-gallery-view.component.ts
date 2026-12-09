@@ -4,10 +4,11 @@ import { Component, Input, Output, EventEmitter } from "@angular/core";
 import { DragDropModule } from '@angular/cdk/drag-drop';
 import { Character, Tag } from "../../../../core/interfaces";
 import { getCharacterDisplayName } from "../../../../core/utils/character-display.utils";
+import { CharacterPortraitCardComponent } from "../../../../shared/character-portrait-card/character-portrait-card.component";
 
 @Component({
     selector: "app-character-gallery-view",
-    imports: [IncrementalCharactersDirective, DragDropModule],
+    imports: [IncrementalCharactersDirective, DragDropModule, CharacterPortraitCardComponent],
     templateUrl: "./character-gallery-view.component.html",
     styleUrls: ["./character-gallery-view.component.scss"]
 })

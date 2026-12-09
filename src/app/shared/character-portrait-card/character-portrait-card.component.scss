@@ -1,0 +1,142 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.portrait-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--color-bg-secondary);
+  overflow: hidden;
+
+  &.fill {
+    height: 100%;
+    border-radius: inherit;
+
+    .gallery-thumbnail {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding-bottom: 0;
+    }
+
+    .gallery-footer {
+      flex: 0 0 auto;
+    }
+  }
+
+  &.size-medium {
+    .gallery-name {
+      padding: var(--spacing-xs);
+      font-size: 0.8125rem;
+    }
+
+    .thumbnail-placeholder-gallery {
+      font-size: 2.5rem;
+    }
+  }
+
+  &.size-small {
+    .gallery-name {
+      padding: 4px;
+      font-size: 0.75rem;
+    }
+
+    .thumbnail-placeholder-gallery {
+      font-size: 1.5rem;
+    }
+  }
+}
+
+.gallery-thumbnail {
+  position: relative;
+  width: 100%;
+  padding-bottom: 133%; // 3:4 portrait aspect ratio
+  background: linear-gradient(135deg, var(--color-bg-tertiary), var(--color-bg-elevated));
+  overflow: hidden;
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+  }
+
+  .thumbnail-placeholder-gallery {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: var(--placeholder-filter);
+
+    .placeholder-icon {
+      width: 50%;
+      height: 50%;
+      color: rgba(255, 255, 255, 0.4);
+    }
+  }
+}
+
+.gallery-footer {
+  background-color: var(--portrait-card-footer-bg, var(--color-bg-tertiary));
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.gallery-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: var(--spacing-sm);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--portrait-card-name-color, var(--color-text-primary));
+  text-align: center;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  .pov-star {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: default;
+  }
+}
+
+.portrait-card.fill .gallery-name {
+  padding: 6px 8px 4px;
+  font-size: 0.84rem;
+  line-height: 1.2;
+}
+
+.portrait-card.fill .gallery-footer:not(:has(.gallery-subtitle)) .gallery-name {
+  padding: 8px 8px;
+}
+
+.gallery-subtitle {
+  padding: 0 8px 6px;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  color: var(--color-text-secondary);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.character-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 1 auto;
+}

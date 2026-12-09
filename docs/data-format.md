@@ -1,6 +1,6 @@
 # Data format
 
-How Ensemble stores Houses, Lore figures, Locations, Prompts and the Timeline on disk. See the [README](../README.md) for the project overview.
+How Ensemble stores Houses, Lore figures, Locations, World maps, Hierarchies, Prompts and the Timeline on disk. See the [README](../README.md) for the project overview.
 
 ## File and folder names
 
@@ -178,6 +178,88 @@ Map creation, duplication, renaming, placement, and background changes support
 session Undo/Redo. Switching maps is a local
 preference and does not write the project. Unsupported versions or invalid map
 identities make the file read-only instead of overwriting it.
+
+## Hierarchies
+
+The project root's `hierarchies.md` stores a version 1 collection in YAML
+frontmatter. Each hierarchy has a stable `id`, a unique `name`, and its own tiers,
+nodes, links, and notes. Ensemble creates the file on the first save. Deleting
+the final hierarchy leaves `hierarchies: []` in the frontmatter.
+
+```markdown
+---
+version: 1
+hierarchies:
+  - id: dawn-pantheon
+    name: Dawn Pantheon
+    membership:
+      collections: [lore]
+      tags: [deity]
+      categories: []
+      books: []
+      include: [keeper-id]
+      exclude: [wanderer-id]
+    tiers:
+      - id: founders
+        name: Founders
+      - id: guardians
+        name: Guardians
+        color: '#5a785e'
+    nodes:
+      - character: sun-id
+        name: The Sun
+        tier: founders
+        order: 0
+        role: Progenitor
+        color: '#c18834'
+      - character: keeper-id
+        tier: guardians
+        order: 0
+      - character: moon-id
+        tier: guardians
+        order: 1
+    links:
+      - id: sun-keeper
+        from: sun-id
+        to: keeper-id
+        kind: hierarchy
+        label: Appointed
+      - id: keeper-moon
+        from: keeper-id
+        to: moon-id
+        kind: lateral
+        label: Allies
+  - id: harbor-guild
+    name: Harbor Guild
+    tiers: []
+    nodes: []
+    links: []
+    notes: Rebuilt after the flood.
+---
+
+The founders chose two guardians to watch the harbor.
+```
+
+`membership` is optional. With a rule, `collections` selects `lore`,
+`characters`, or both. Each populated `tags`, `categories`, and `books` list
+requires a match against one of its values. Explicit `include` IDs bypass the
+filters and `exclude` IDs take priority. Drafts are omitted. Without a rule, the
+stored node IDs define membership. Members without a node are available to place
+on a tier.
+
+The `tiers` array sets tier order. A node's `character` is the stable ID of a
+Character or Lore figure, `tier` references a tier ID, and `order` is its position
+within that tier. The serializer adds the current `name` when available for
+readability. `role` and `color` are optional. A node uses its explicit color, then
+the closest explicitly colored progenitor reached through incoming hierarchy
+links, then its tier's color, then the default border color.
+
+A link's `from` and `to` are character IDs. `hierarchy` links are directed from
+progenitor to descendant and carry color inheritance. `lateral` links describe
+peer relationships and leave inheritance unchanged. Either kind can have a
+`label` and an explicit hex `color`. The first hierarchy's notes are the Markdown
+below the frontmatter. Later hierarchies put their notes in their own `notes`
+field. A file that cannot be parsed opens read-only.
 
 ## Prompts
 
