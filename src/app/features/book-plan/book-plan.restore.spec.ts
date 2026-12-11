@@ -57,4 +57,24 @@ describe('Book plan chapter restoration', () => {
     expect(component.cursorLine).toBe(0);
     expect(bookPlan.rememberChapter).not.toHaveBeenCalled();
   }));
+
+  it('clears Saved even when the service emits another clean state', fakeAsync(() => {
+    const { component } = setup();
+    const emitState = (next: BookPlanState) => (component as any).onState(next);
+
+    expect(component.saveStatus).toBe('');
+    emitState({ ...state, dirty: true });
+    expect(component.saveStatus).toBe('Saving…');
+    emitState(state);
+    expect(component.saveStatus).toBe('Saved');
+
+    tick(2000);
+    emitState({ ...state, drafts: { '01': 'first.md' } });
+    tick(1000);
+    expect(component.saveStatus).toBe('');
+
+    emitState({ ...state, dirty: true, conflict: 'External edit' });
+    tick(3000);
+    expect(component.saveStatus).toBe('Not saved');
+  }));
 });

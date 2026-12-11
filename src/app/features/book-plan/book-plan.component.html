@@ -1,5 +1,5 @@
 <div class="book-plan" [style.--book-color]="book?.color">
-  <app-page-header [title]="bookTitle">
+  <app-page-header [title]="bookTitle" class="centered-header">
     <a pageHeaderPrefix class="header-back-link" routerLink="/library" aria-label="Back to Books">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
       <span>Books</span>
@@ -7,46 +7,56 @@
     @if (book?.code) {
       <span pageHeaderPrefix class="book-code">{{ book?.code }}</span>
     }
+    @if (state) {
+      <div pageHeaderCenter class="view-toggle" role="tablist" aria-label="Book view">
+        <button type="button" role="tab" [attr.aria-selected]="view === 'plan'" (click)="setView('plan')">Plan</button>
+        <button type="button" role="tab" [attr.aria-selected]="view === 'timeline'" (click)="setView('timeline')" title="Chapters in story time">Timeline</button>
+      </div>
+    }
     <div class="header-actions">
       @if (state && view === 'plan') {
-        <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" [disabled]="!!state.error || state.conflict !== null" (click)="previewCharacterLinks()">Link characters</button>
-        <span class="save-status" [class.warn]="state.conflict !== null || state.error">{{ saveStatus }}</span>
-        <button type="button" class="btn btn-ghost btn-sm" (click)="openSearch()" title="Search plan (Ctrl+J)">
-          Search <kbd>Ctrl J</kbd>
+        <span class="save-status" role="status" [class.warn]="state.conflict !== null || state.error">{{ saveStatus }}</span>
+        <button type="button" class="plan-search-trigger" (click)="openSearch()" title="Search plan (Ctrl+J)" aria-label="Search plan" aria-keyshortcuts="Control+J Meta+J">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/ui-icons.svg#search" /></svg>
+          <span class="plan-search-label">
+            Search <kbd aria-hidden="true">Ctrl+J</kbd>
+          </span>
         </button>
         <button
           type="button"
-          class="btn btn-ghost btn-sm"
-          [class.active]="focusMode"
+          class="header-button header-toggle"
+          [attr.aria-pressed]="focusMode"
           (click)="toggleFocus()"
           title="Show only the current chapter (Ctrl+.)"
         >
-          Focus
+          <svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/ui-icons.svg#locate" /></svg>
+          <span>Focus</span>
         </button>
       }
       @if (book) {
         <button
           appProjectReadOnly
           type="button"
-          class="btn btn-ghost btn-sm pin-book"
-          [class.active]="isPinned"
+          class="header-button header-toggle"
           [attr.aria-pressed]="isPinned"
           (click)="togglePinned()"
           [title]="isPinned ? 'Unpin from the sidebar' : 'Pin to the sidebar'"
           data-testid="pin-book"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 17v5"/>
             <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
           </svg>
-          {{ isPinned ? 'Pinned' : 'Pin' }}
+          <span class="pin-label">
+            <span class="pin-label-width" aria-hidden="true">Pinned</span>
+            <span>{{ isPinned ? 'Pinned' : 'Pin' }}</span>
+          </span>
         </button>
-        <button appProjectReadOnly type="button" class="edit-book-link" (click)="openBookEditor()">Edit book…</button>
-      }
-      @if (state) {
-        <div class="view-toggle" role="tablist" aria-label="Book view">
-          <button type="button" role="tab" [attr.aria-selected]="view === 'plan'" (click)="setView('plan')">Plan</button>
-          <button type="button" role="tab" [attr.aria-selected]="view === 'timeline'" (click)="setView('timeline')" title="Chapters in story time">Timeline</button>
+        <div class="book-edit-actions">
+          @if (state && view === 'plan') {
+            <button appProjectReadOnly type="button" class="header-button" [disabled]="!!state.error || state.conflict !== null" (click)="previewCharacterLinks()">Link characters…</button>
+          }
+          <button appProjectReadOnly type="button" class="header-button" (click)="openBookEditor()">Edit book…</button>
         </div>
       }
     </div>

@@ -49,6 +49,7 @@ import { OverscrollDirection, OverscrollState, OverscrollTracker } from './overs
 /** Markers shown as badges in the outline. */
 const OUTLINE_MARKERS: PlanMarker[] = ['todo', 'ojo'];
 const HISTORY_LIMIT = 50;
+const SAVED_FEEDBACK_MS = 3000;
 const IDLE_OVERSCROLL: OverscrollState = { direction: 0, progress: 0, fired: false };
 /** Section change animation: distance (px) and durations (ms). */
 const SLIDE_DISTANCE = 64;
@@ -223,6 +224,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   private pendingTopPos: number | null = null;
   /** Line to reveal once the plan is loaded. */
   private pendingLine: number | null = null;
+  private savedFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
 
   ngOnInit(): void {
     this.pinnedBooks.pinned$
@@ -291,6 +293,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.overscrollDrainTimer) clearTimeout(this.overscrollDrainTimer);
+    clearTimeout(this.savedFeedbackTimer);
     this.saveViewState();
     // Pending writes are awaited by canLeave / prepareToLeave before navigation.
   }
@@ -313,8 +316,10 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
   get saveStatus(): string {
     if (!this.state) return '';
-    if (this.state.conflict !== null) return 'Not saved (changed on disk)';
-    return this.state.dirty ? 'Saving…' : 'Saved';
+    if (this.state.conflict !== null) return 'Not saved';
+    if (this.state.error) return this.state.dirty ? 'Save failed' : 'Plan error';
+    if (this.state.dirty) return 'Saving…';
+    return this.savedFeedbackTimer === undefined ? '' : 'Saved';
   }
 
   /** Remember where we are, so following a link and coming back lands here again. */
@@ -359,7 +364,16 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
   private onState(state: BookPlanState | null): void {
     const firstLoad = this.editorRevision === -1 || !!this.state?.error;
+    const previous = this.state;
     this.state = state;
+    if (!state || state.bookId !== previous?.bookId || state.revision !== previous.revision || state.dirty || state.error) {
+      clearTimeout(this.savedFeedbackTimer);
+      this.savedFeedbackTimer = undefined;
+    } else if (previous.dirty && state.conflict === null) {
+      this.savedFeedbackTimer = setTimeout(() => {
+        this.savedFeedbackTimer = undefined;
+      }, SAVED_FEEDBACK_MS);
+    }
     if (!state) {
       this.targets = [];
       this.current = null;
