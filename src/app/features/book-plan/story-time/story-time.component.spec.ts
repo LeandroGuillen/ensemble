@@ -1,3 +1,4 @@
+import { ElementRef } from '@angular/core';
 import { StoryTimeComponent } from './story-time.component';
 import { TimelineContext } from '../../../core/services/timeline.service';
 import { StoryChapter } from '../../../core/utils/timeline.utils';
@@ -40,6 +41,76 @@ describe('Story time overlapping chapters', () => {
     expect(a.w).toBe(238);
     expect(b.w).toBe(178);
     expect(a.y).not.toBe(b.y);
+  });
+});
+
+describe('Story time wheel zoom', () => {
+  it('zooms out on scroll down and back in on scroll up', () => {
+    const component = layout([chapter('1', 100)]);
+    const initialWidth = component.blocks[0].w;
+    const down = new WheelEvent('wheel', { deltaY: 100, cancelable: true });
+    component.onWheel(down);
+    expect(down.defaultPrevented).toBeTrue();
+    expect(component.blocks[0].w).toBeLessThan(initialWidth);
+
+    const up = new WheelEvent('wheel', { deltaY: -100, cancelable: true });
+    component.onWheel(up);
+    expect(up.defaultPrevented).toBeTrue();
+    expect(component.zoom).toBe(59);
+    component.onWheel(up);
+    expect(component.zoom).toBe(60);
+  });
+
+  it('preserves horizontal scrolling and ordinary scrolling in reading order', () => {
+    const component = layout([chapter('1', 100)]);
+    const horizontal = new WheelEvent('wheel', { deltaX: 100, deltaY: 10, cancelable: true });
+    component.onWheel(horizontal);
+    expect(horizontal.defaultPrevented).toBeFalse();
+    expect(component.zoom).toBe(60);
+
+    component.setMode('reading');
+    const down = new WheelEvent('wheel', { deltaY: 100, cancelable: true });
+    component.onWheel(down);
+    expect(down.defaultPrevented).toBeFalse();
+    expect(component.zoom).toBe(60);
+  });
+});
+
+describe('Story time drag panning', () => {
+  function pointer(type: string, options: PointerEventInit = {}): PointerEvent {
+    return new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', buttons: 1, ...options });
+  }
+
+  it('scrolls both axes while dragging and stops on release', () => {
+    const component = layout([chapter('1', 100)]);
+    const viewport = { scrollLeft: 10, scrollTop: 15, setPointerCapture: jasmine.createSpy() };
+    component.canvasWrap = new ElementRef(viewport as unknown as HTMLElement);
+
+    component.startPan(pointer('pointerdown', { clientX: 100, clientY: 100 }));
+    component.movePan(pointer('pointermove', { clientX: 60, clientY: 70 }));
+    expect(viewport.setPointerCapture).toHaveBeenCalledOnceWith(1);
+    expect(viewport.scrollLeft).toBe(50);
+    expect(viewport.scrollTop).toBe(45);
+
+    component.endPan(pointer('pointerup', { buttons: 0 }));
+    component.movePan(pointer('pointermove', { clientX: 40, clientY: 50 }));
+    expect(component.panning).toBeFalse();
+    expect(viewport.scrollLeft).toBe(50);
+    expect(viewport.scrollTop).toBe(45);
+  });
+
+  it('leaves pointer capture alone for a click or small movement', () => {
+    const component = layout([chapter('1', 100)]);
+    const viewport = document.createElement('div');
+    const capture = spyOn(viewport, 'setPointerCapture');
+    component.canvasWrap = new ElementRef(viewport);
+
+    component.startPan(pointer('pointerdown'));
+    component.movePan(pointer('pointermove', { clientX: 1, clientY: 1 }));
+    component.endPan(pointer('pointerup', { buttons: 0 }));
+
+    expect(capture).not.toHaveBeenCalled();
+    expect(component.panning).toBeFalse();
   });
 });
 

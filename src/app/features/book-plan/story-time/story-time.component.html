@@ -19,7 +19,7 @@
     </div>
     <span class="grow"></span>
     @if (mode === 'story') {
-      <label class="zoom">Zoom <input type="range" min="1" max="60" [(ngModel)]="zoom" (ngModelChange)="onZoom()" aria-label="Zoom" /></label>
+      <label class="zoom">Zoom <input type="range" [min]="minZoom" [max]="maxZoom" [(ngModel)]="zoom" (ngModelChange)="onZoom()" aria-label="Zoom" /></label>
       <button type="button" class="btn btn-ghost btn-sm" (click)="fitToWidth()">Fit</button>
     }
   </div>
@@ -30,7 +30,17 @@
     @if (mode === 'story') { <span><i class="gap-swatch"></i>folded gap</span> }
   </div>
 
-  <div class="canvas-wrap" #canvasWrap>
+  <div class="canvas-wrap" #canvasWrap
+    [class.pannable]="blocks.length > 0"
+    [class.panning]="panning"
+    (wheel)="onWheel($event)"
+    (pointerdown)="startPan($event)"
+    (pointermove)="movePan($event)"
+    (pointerup)="endPan($event)"
+    (pointercancel)="endPan($event)"
+    (pointerleave)="endPan($event)"
+    (lostpointercapture)="endPan($event)"
+  >
     @if (!chapters.length) {
       <p class="empty">This plan has no chapters yet. Chapters are <code>## 01 - Title</code> headings.</p>
     } @else if (!blocks.length) {

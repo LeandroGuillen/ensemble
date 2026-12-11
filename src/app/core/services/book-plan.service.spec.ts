@@ -103,6 +103,26 @@ describe('BookPlanService', () => {
     expect(service.snapshot).toBeNull();
   });
 
+  it('remembers the last chapter across service instances and scopes it by project and book', () => {
+    const key = `ensemble:last-plan-chapter:${JSON.stringify([PROJECT, 'n26'])}`;
+    localStorage.removeItem(key);
+    try {
+      service.rememberChapter('n26', '2010');
+      const reopened = TestBed.runInInjectionContext(() => new BookPlanService(
+        electron, TestBed.inject(ProjectService), TestBed.inject(FileWatcherService),
+        TestBed.inject(LoggingService), modal,
+      ));
+      expect(reopened.getLastChapterCode('n26')).toBe('2010');
+      expect(reopened.getLastChapterCode('n27')).toBeNull();
+      project$.next({ ...project$.value, path: `${PROJECT}-other` });
+      expect(reopened.getLastChapterCode('n26')).toBeNull();
+      project$.next({ ...project$.value, path: PROJECT });
+      expect(reopened.getLastChapterCode('n26')).toBe('2010');
+    } finally {
+      localStorage.removeItem(key);
+    }
+  });
+
   it('autosaves after the idle delay', fakeAsync(() => {
     void service.open('n26');
     flushMicrotasks();

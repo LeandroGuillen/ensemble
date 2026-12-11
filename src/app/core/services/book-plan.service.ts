@@ -56,6 +56,7 @@ export class BookPlanService {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private saving: Promise<void> = Promise.resolve();
   private viewStates = new Map<string, BookPlanViewState>();
+  private lastChapterCodes = new Map<string, string | null>();
   private projectReadOnly = false;
   /** Reused while a leave/conflict prompt is open (route leave or project switch). */
   private leavePrompt: Promise<boolean> | null = null;
@@ -73,6 +74,7 @@ export class BookPlanService {
       if (path !== this.projectPath) {
         // Pending edits are persisted by prepareToLeave() before ProjectService switches.
         this.viewStates.clear();
+        this.lastChapterCodes.clear();
         this.projectPath = path;
         this.reset();
       }
@@ -148,6 +150,31 @@ export class BookPlanService {
 
   setViewState(bookId: string, view: BookPlanViewState): void {
     this.viewStates.set(bookId, view);
+  }
+
+  getLastChapterCode(bookId: string): string | null {
+    if (!this.projectPath) return null;
+    const cached = this.lastChapterCodes.get(bookId);
+    if (cached !== undefined) return cached;
+
+    let code: string | null = null;
+    try {
+      code = localStorage.getItem(this.chapterStorageKey(bookId));
+    } catch { /* Storage can be unavailable. */ }
+    this.lastChapterCodes.set(bookId, code);
+    return code;
+  }
+
+  rememberChapter(bookId: string, code: string): void {
+    if (!this.projectPath || this.getLastChapterCode(bookId) === code) return;
+    this.lastChapterCodes.set(bookId, code);
+    try {
+      localStorage.setItem(this.chapterStorageKey(bookId), code);
+    } catch { /* The in-memory selection still works. */ }
+  }
+
+  private chapterStorageKey(bookId: string): string {
+    return `ensemble:last-plan-chapter:${JSON.stringify([this.projectPath, bookId])}`;
   }
 
   get snapshot(): BookPlanState | null {

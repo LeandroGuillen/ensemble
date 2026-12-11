@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { CompletionContext, CompletionResult } from '@codemirror/autocomplete';
 import { undo } from '@codemirror/commands';
+import { openSearchPanel } from '@codemirror/search';
 import { By } from '@angular/platform-browser';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
@@ -41,6 +42,25 @@ describe('MarkdownEditorComponent', () => {
     expect(links.map((link) => link.textContent)).toEqual(['my friend', 'Nobody']);
     expect(links[0].classList).toContain('cm-wikilink-resolved');
     expect(links[1].classList).toContain('cm-wikilink-missing');
+  });
+
+  it('themes the search controls and keeps them clear of the close button in a narrow editor', () => {
+    const { root, view } = setup();
+    root.style.width = '320px';
+    root.style.setProperty('--color-bg-primary', '#181510');
+    root.style.setProperty('--color-bg-tertiary', '#302924');
+    openSearchPanel(view);
+
+    const panel = root.querySelector('.cm-search')!;
+    const find = panel.querySelector('input[name=search]')!;
+    const next = panel.querySelector('button[name=next]')!;
+    const close = panel.querySelector('button[name=close]')!;
+    expect(getComputedStyle(find).backgroundColor).toBe('rgb(24, 21, 16)');
+    expect(getComputedStyle(next).backgroundColor).toBe('rgb(48, 41, 36)');
+    expect(getComputedStyle(next).backgroundImage).toBe('none');
+    for (const control of panel.querySelectorAll('input, button.cm-button, label')) {
+      expect(control.getBoundingClientRect().right).toBeLessThanOrEqual(close.getBoundingClientRect().left);
+    }
   });
 
   it('syncs edits to the form control and external values back to the editor', () => {

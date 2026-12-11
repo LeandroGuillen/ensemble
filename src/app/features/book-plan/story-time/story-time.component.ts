@@ -41,6 +41,9 @@ const BREAK_W = 76;
 /** Chapters closer than this many days share a stretch of the axis; longer gaps fold. */
 const GAP_DAYS = 20;
 const SLOT = 136;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 60;
+const PAN_THRESHOLD = 5;
 
 /**
  * Story time: a book's chapters laid out by their `When:` dates in PoV (or place) lanes,
@@ -75,7 +78,11 @@ export class StoryTimeComponent implements OnInit, OnChanges, AfterViewInit {
   mode: Mode = 'story';
   laneBy: LaneBy = 'pov';
   zoom = 20;
+  readonly minZoom = MIN_ZOOM;
+  readonly maxZoom = MAX_ZOOM;
   private autoFit = true;
+  panning = false;
+  private panPointer: { id: number; x: number; y: number } | null = null;
   selectedKey: string | null = null;
   whenDraft = '';
 
@@ -172,6 +179,52 @@ export class StoryTimeComponent implements OnInit, OnChanges, AfterViewInit {
     this.layout();
   }
 
+  onWheel(event: WheelEvent): void {
+    if (this.mode !== 'story' || !this.blocks.length || event.shiftKey ||
+        !event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+
+    event.preventDefault();
+    const step = Math.max(1, Math.round(this.zoom / 10));
+    const zoom = this.clampZoom(this.zoom - Math.sign(event.deltaY) * step);
+    if (zoom === this.zoom) return;
+    this.zoom = zoom;
+    this.onZoom();
+  }
+
+  startPan(event: PointerEvent): void {
+    if (!this.blocks.length || event.button !== 0 || event.pointerType !== 'mouse' || this.panPointer) return;
+    this.panPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  movePan(event: PointerEvent): void {
+    const host = this.canvasWrap?.nativeElement;
+    const pointer = this.panPointer;
+    if (!host || !pointer || pointer.id !== event.pointerId) return;
+    if (!(event.buttons & 1)) {
+      this.endPan(event);
+      return;
+    }
+
+    const dx = event.clientX - pointer.x;
+    const dy = event.clientY - pointer.y;
+    if (!this.panning) {
+      if (Math.hypot(dx, dy) < PAN_THRESHOLD) return;
+      // Capture only after a drag starts so chapter buttons receive ordinary clicks.
+      host.setPointerCapture(event.pointerId);
+      this.panning = true;
+    }
+    host.scrollLeft -= dx;
+    host.scrollTop -= dy;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+  }
+
+  endPan(event: PointerEvent): void {
+    if (this.panPointer?.id !== event.pointerId) return;
+    this.panPointer = null;
+    this.panning = false;
+  }
+
   fitToWidth(): void {
     this.autoFit = true;
     this.fit();
@@ -207,7 +260,11 @@ export class StoryTimeComponent implements OnInit, OnChanges, AfterViewInit {
     if (!clusters.length) return;
     const days = clusters.reduce((sum, c) => sum + (c.end - c.start + 3), 0);
     const available = (this.canvasWrap?.nativeElement.clientWidth ?? 900) - LEFT - PAD * 2 - (clusters.length - 1) * BREAK_W - 60;
-    this.zoom = Math.max(1, Math.min(60, Math.floor(available / Math.max(days, 1))));
+    this.zoom = this.clampZoom(Math.floor(available / Math.max(days, 1)));
+  }
+
+  private clampZoom(zoom: number): number {
+    return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
   }
 
   private laneKey(chapter: StoryChapter): string {

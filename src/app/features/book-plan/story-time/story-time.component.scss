@@ -20,7 +20,9 @@
 }
 
 .canvas-wrap { flex: 1 1 auto; overflow: auto; border-bottom: 1px solid var(--color-border-subtle); min-height: 120px; }
-.canvas { position: relative; }
+.canvas { position: relative; user-select: none; }
+.canvas-wrap.pannable { cursor: grab; }
+.canvas-wrap.panning, .canvas-wrap.panning .chapter { cursor: grabbing; }
 .lane-bg { position: absolute; left: 0; right: 0; border-top: 1px solid var(--color-border-subtle); &.alt { background: color-mix(in srgb, var(--color-text-primary) 1.5%, transparent); } }
 .lane-labels { position: sticky; left: 0; float: left; width: 160px; z-index: 4; background: linear-gradient(90deg, var(--color-bg-primary) 88%, transparent); pointer-events: none; }
 .lane-label { position: absolute; left: 0; width: 160px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 18px; font-size: 0.8125rem; color: var(--color-text-secondary); white-space: nowrap; }

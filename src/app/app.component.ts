@@ -121,7 +121,7 @@ export class AppComponent implements OnInit {
 
         if (lastRoute && lastRoute !== '/project-selector') {
           // Navigate to last route
-          this.router.navigate([lastRoute]);
+          this.router.navigateByUrl(lastRoute);
         } else {
           // Default to characters page if no last route
           this.router.navigate(['/characters']);

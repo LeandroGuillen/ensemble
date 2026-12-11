@@ -221,7 +221,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   private lastTopPos: number | null = null;
   /** Position to scroll back to the top together with `pendingLine` (returning to the page). */
   private pendingTopPos: number | null = null;
-  /** Line to reveal once the plan is loaded (from `?line=`). */
+  /** Line to reveal once the plan is loaded. */
   private pendingLine: number | null = null;
 
   ngOnInit(): void {
@@ -230,15 +230,28 @@ export class BookPlanComponent implements OnInit, OnDestroy {
       .subscribe((books) => (this.pinnedBookIds = new Set(books.map((b) => b.id))));
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([params, query]) => {
+      .subscribe(() => {
+        const { paramMap: params, queryParamMap: query } = this.route.snapshot;
         const id = params.get('id') ?? '';
+        const previousView = this.view;
         this.view = query.get('view') === 'timeline' ? 'timeline' : 'plan';
         const line = Number(query.get('line'));
-        this.pendingLine = query.has('line') && Number.isFinite(line) ? line : null;
+        const requestedLine = query.has('line') && Number.isFinite(line) ? line : null;
         if (id !== this.bookId) {
+          this.saveViewState();
           this.bookId = id;
+          this.cursorLine = 0;
+          this.lastTopPos = null;
+          this.pendingLine = requestedLine;
+          this.pendingTopPos = null;
           void this.load();
         } else {
+          if (requestedLine !== null) {
+            this.pendingLine = requestedLine;
+            this.pendingTopPos = null;
+          } else if (previousView === 'timeline' && this.view === 'plan') {
+            this.pendingLine ??= this.cursorLine;
+          }
           this.applyPendingLine();
         }
       });
@@ -306,7 +319,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
   /** Remember where we are, so following a link and coming back lands here again. */
   private saveViewState(): void {
-    if (!this.bookId || !this.state) return;
+    if (this.state?.bookId !== this.bookId || this.state.error) return;
     this.bookPlan.setViewState(this.bookId, {
       line: this.cursorLine,
       topPos: this.lastTopPos,
@@ -315,13 +328,12 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   }
 
   private async load(): Promise<void> {
-    const view = this.bookPlan.getViewState(this.bookId);
-    if (view) {
-      this.focusMode = view.focusMode;
-      if (this.pendingLine === null) {
-        this.pendingLine = view.line;
-        this.pendingTopPos = view.topPos;
-      }
+    const bookId = this.bookId;
+    const view = this.bookPlan.getViewState(bookId);
+    this.focusMode = view?.focusMode ?? true;
+    if (view && this.pendingLine === null) {
+      this.pendingLine = view.line;
+      this.pendingTopPos = view.topPos;
     }
     this.linkPreview = null;
     this.linkReport = null;
@@ -331,17 +343,22 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     this.forward = [];
     this.editorRevision = -1;
     try {
-      const state = await this.bookPlan.open(this.bookId);
+      const state = await this.bookPlan.open(bookId);
+      if (this.destroyRef.destroyed || bookId !== this.bookId) return;
       this.onState(state);
       await this.bookPlan.refreshDrafts();
     } catch (error) {
       this.logger.error('Failed to open book plan', error);
     } finally {
-      this.loading = false;
+      if (!this.destroyRef.destroyed && bookId === this.bookId) {
+        this.loading = false;
+        this.applyPendingLine();
+      }
     }
   }
 
   private onState(state: BookPlanState | null): void {
+    const firstLoad = this.editorRevision === -1 || !!this.state?.error;
     this.state = state;
     if (!state) {
       this.targets = [];
@@ -353,17 +370,23 @@ export class BookPlanComponent implements OnInit, OnDestroy {
       this.linkReport = null;
       this.editorRevision = state.revision;
       this.editorText = state.text;
-      if (this.pendingLine === null) this.pendingLine = this.cursorLine;
+      if (firstLoad && !state.error && this.pendingLine === null) {
+        const code = this.bookPlan.getLastChapterCode(state.bookId);
+        if (code) this.pendingLine = state.parsed.chapters.find((chapter) => chapter.code === code)?.line ?? null;
+      }
+      if (!state.error) this.pendingLine ??= this.cursorLine;
     }
     this.targets = planFocusTargets(state.parsed);
     this.registerPaletteCommands(state);
     void this.loadPovThumbnails();
-    this.updateCursor(this.cursorLine);
+    this.updateCursor(this.pendingLine ?? this.cursorLine);
     this.applyPendingLine();
   }
 
   private applyPendingLine(): void {
-    if (this.pendingLine === null || !this.state) return;
+    if (this.pendingLine === null || this.loading || this.view !== 'plan' ||
+        this.state?.bookId !== this.bookId || this.state.error) return;
+    const bookId = this.bookId;
     const line = this.pendingLine;
     this.pendingLine = null;
     if (this.route.snapshot.queryParamMap.has('line')) {
@@ -378,7 +401,11 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     const topPos = this.pendingTopPos;
     this.pendingTopPos = null;
     // Wait for the editor to exist / receive the new text.
-    setTimeout(() => this.jumpToLine(line, false, topPos ?? undefined));
+    setTimeout(() => {
+      if (!this.destroyRef.destroyed && this.bookId === bookId && this.view === 'plan') {
+        this.jumpToLine(line, false, topPos ?? undefined);
+      }
+    });
   }
 
   onTextChange(text: string): void {
@@ -393,6 +420,14 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   /** Follow the cursor: the focused part is always the one containing it. */
   onCursorLine(line: number): void {
     this.updateCursor(line);
+    this.rememberChapter(this.current);
+  }
+
+  private rememberChapter(target: PlanFocusTarget | null): void {
+    const code = target?.heading.code;
+    if (code && this.view === 'plan' && !this.loading && this.state?.bookId === this.bookId && !this.state.error) {
+      this.bookPlan.rememberChapter(this.bookId, code);
+    }
   }
 
   private updateCursor(line: number): void {
@@ -443,8 +478,10 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     const range = this.focusMode && target ? { from: target.from, to: target.to } : null;
     this.focusRange = range;
     this.updateHiddenLines(target);
+    this.lastTopPos = topPos ?? null;
     this.editor?.revealLine(line, range, topPos);
     this.updateCursor(line);
+    this.rememberChapter(target);
   }
 
   openHeading(heading: PlanHeading): void {
@@ -540,8 +577,13 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   }
 
   onScroll(event: Event): void {
-    const top = (event.target as HTMLElement).getBoundingClientRect().top;
+    const scroller = event.target as HTMLElement;
+    const top = scroller.getBoundingClientRect().top;
     this.lastTopPos = this.editor?.posAtClientY(top) ?? null;
+    if (this.focusMode || !this.editor) return;
+    // Look into the viewport so a chapter just revealed below the top margin counts as visible.
+    const pos = this.editor.posAtClientY(top + Math.min(96, scroller.clientHeight / 2));
+    if (pos !== null) this.rememberChapter(this.targets.find((target) => target.from <= pos && pos < target.to) ?? null);
   }
 
   /** Pushing the wheel past the end (or start) of the focused section moves to the next (or previous) one. */
