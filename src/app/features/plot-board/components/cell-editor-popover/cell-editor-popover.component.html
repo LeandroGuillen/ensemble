@@ -14,8 +14,8 @@
       }
     </button>
     @if (icon) {
-      <button appProjectReadOnly type="button" class="toolbar-btn btn-clear" (click)="clearIcon($event)" title="Remove icon">
-        &times;
+      <button appProjectReadOnly type="button" class="toolbar-btn btn-clear" (click)="clearIcon($event)" title="Remove icon" aria-label="Remove icon">
+        <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
       </button>
     }
     <span class="toolbar-spacer"></span>

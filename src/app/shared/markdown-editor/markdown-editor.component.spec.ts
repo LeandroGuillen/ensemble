@@ -55,7 +55,7 @@ describe('MarkdownEditorComponent', () => {
     const find = panel.querySelector('input[name=search]')!;
     const next = panel.querySelector('button[name=next]')!;
     const close = panel.querySelector('button[name=close]')!;
-    expect(getComputedStyle(find).backgroundColor).toBe('rgb(24, 21, 16)');
+    expect(getComputedStyle(find).backgroundColor).toBe('rgb(48, 41, 36)');
     expect(getComputedStyle(next).backgroundColor).toBe('rgb(48, 41, 36)');
     expect(getComputedStyle(next).backgroundImage).toBe('none');
     for (const control of panel.querySelectorAll('input, button.cm-button, label')) {

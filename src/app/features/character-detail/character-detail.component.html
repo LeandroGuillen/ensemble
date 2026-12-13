@@ -1,7 +1,7 @@
 <div class="character-detail">
   <app-page-header [title]="isDraftMode ? (isEditing ? 'Edit Character Draft' : 'New Character Draft') : isLoreMode ? (isEditing ? 'Edit Lore Figure' : 'New Lore Figure') : (isEditing ? 'Edit Character' : 'New Character')">
     <button pageHeaderPrefix type="button" class="header-back-link" (click)="backToCollection()" [attr.aria-label]="'Back to ' + collectionLabel">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+      <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-left" /></svg>
       <span>{{ collectionLabel }}</span>
     </button>
     @if (characterForm.dirty || hasAnyBookPageDirty()) {
@@ -152,7 +152,7 @@
                 Copy of <strong>{{ duplicatedFrom }}</strong>. Aliases stay with the original. Houses, casts, pinboards, plot threads and book PoV
                 were not copied — add this {{ isDraftMode ? 'draft' : isLoreMode ? 'Lore figure' : 'character' }} to them as needed.
               </p>
-              <button type="button" class="duplicate-note-close" (click)="dismissDuplicatedNote()" aria-label="Dismiss">
+              <button type="button" class="icon-btn duplicate-note-close" (click)="dismissDuplicatedNote()" aria-label="Dismiss">
                 <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
               </button>
             </div>
@@ -385,7 +385,7 @@
               <!-- Timeline fields: birth, death and where they lived (Lifelines, ages in the Chronicle). -->
               <details class="infobox-advanced life-section" [open]="lifeOpen" (toggle)="onLifeToggle($event)">
                 <summary class="infobox-advanced-summary">
-                  <svg class="infobox-advanced-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <svg class="ui-icon infobox-advanced-chevron" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-right" /></svg>
                   <span class="infobox-advanced-title">Life &amp; timeline</span>
                   <span class="infobox-advanced-current">{{ lifeSummary }}</span>
                 </summary>
@@ -431,7 +431,7 @@
                    folded under one summary (open for drafts, where promotion is the point). -->
               <details class="infobox-advanced" [open]="advancedOpen" (toggle)="onAdvancedToggle($event)">
                 <summary class="infobox-advanced-summary">
-                  <svg class="infobox-advanced-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <svg class="ui-icon infobox-advanced-chevron" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-right" /></svg>
                   <span class="infobox-advanced-title">File &amp; collection</span>
                   <span class="infobox-advanced-current">{{ collectionLabelSingular }}</span>
                 </summary>

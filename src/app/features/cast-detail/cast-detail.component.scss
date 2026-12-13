@@ -13,7 +13,7 @@
 }
 
 .cast-detail-inner {
-  max-width: 1000px;
+  max-width: 1160px;
   margin: 0 auto;
   position: relative;
 }
@@ -21,6 +21,8 @@
 // The editor frame is shared by both views; canvas tools never move its controls.
 .cast-editor-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--spacing-sm);
 
   .btn-primary { min-width: 128px; }
@@ -61,7 +63,7 @@
 .form-section {
   background-color: var(--color-bg-secondary);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--spacing-xl);
   box-shadow: var(--shadow-card);
 }
@@ -82,46 +84,6 @@
   }
 }
 
-.form-label {
-  display: block;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  margin-bottom: var(--spacing-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.form-control {
-  width: 100%;
-  padding: var(--spacing-sm) var(--spacing-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background-color: var(--color-bg-tertiary);
-  color: var(--color-text-primary);
-  font-size: 0.9375rem;
-  transition: all var(--transition-fast);
-  font-family: inherit;
-
-  &:hover {
-    border-color: var(--color-border-light);
-  }
-
-  &:focus {
-    outline: none;
-    border-color: var(--color-accent-primary);
-    box-shadow: 0 0 0 3px rgba(229, 168, 85, 0.1);
-  }
-
-  &::placeholder {
-    color: var(--color-text-muted);
-  }
-
-  &.error {
-    border-color: var(--color-error);
-  }
-}
-
 .field-error {
   color: var(--color-error);
   font-size: 0.8125rem;
@@ -133,27 +95,7 @@
   margin-top: var(--spacing-lg);
   padding-top: var(--spacing-lg);
   border-top: 1px solid var(--color-border-subtle);
-}
-
-.delete-cast-link {
-  background: none;
-  border: none;
-  color: var(--color-error);
   font-size: 0.875rem;
-  cursor: pointer;
-  padding: 0;
-  text-decoration: none;
-  transition: all var(--transition-fast);
-  font-weight: 500;
-
-  &:hover {
-    text-decoration: underline;
-    opacity: 0.8;
-  }
-
-  &:active {
-    opacity: 0.6;
-  }
 }
 
 // Thumbnail Section
@@ -174,7 +116,8 @@
     transition: all var(--transition-base);
     position: relative;
 
-    &:hover {
+    &:hover,
+    &:focus-visible {
       transform: scale(1.02);
 
       .thumbnail-overlay {
@@ -206,11 +149,8 @@
 
   .thumbnail-overlay {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0.6);
+    inset: 0;
+    background-color: color-mix(in srgb, var(--color-bg-primary) 78%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -220,7 +160,7 @@
   }
 
   .overlay-text {
-    color: white;
+    color: var(--color-text-primary);
     font-size: 0.75rem;
     font-weight: 500;
     text-align: center;
@@ -251,9 +191,10 @@
     }
   }
 
-  .thumbnail-clickable-area:hover .thumbnail-placeholder {
+  .thumbnail-clickable-area:hover .thumbnail-placeholder,
+  .thumbnail-clickable-area:focus-visible .thumbnail-placeholder {
     border-color: var(--color-accent-primary);
-    background-color: rgba(229, 168, 85, 0.05);
+    background-color: var(--color-accent-subtle);
   }
 
   .thumbnail-actions {
@@ -279,7 +220,7 @@
 // Character Selection - Two Column Layout
 .character-selection-container {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--spacing-xl);
   margin-top: var(--spacing-xl);
 }
@@ -287,6 +228,7 @@
 .character-column {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 500px;
 }
 
@@ -317,7 +259,7 @@
 
   &.drag-over {
     border-color: var(--color-accent-primary);
-    background-color: rgba(229, 168, 85, 0.05);
+    background-color: var(--color-accent-subtle);
   }
 }
 
@@ -423,13 +365,6 @@
   font-size: 0.8125rem;
   color: var(--color-text-secondary);
   font-weight: 500;
-
-  .category-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
 }
 
 .drag-handle {
@@ -441,26 +376,9 @@
   flex-shrink: 0;
 }
 
-// Spinner
-.spinner-small {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (max-width: 1024px) {
   .character-selection-container {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .character-column {

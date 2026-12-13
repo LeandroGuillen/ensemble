@@ -5,7 +5,7 @@
     (closed)="onClose()"
   >
     <div class="form-group">
-      <label for="characterFilter">Search:</label>
+      <label class="form-label" for="characterFilter">Search</label>
       <input
         #characterFilterInput
         type="text"
@@ -31,7 +31,8 @@
         </div>
       }
       @for (character of filteredCharacters; track character.id; let i = $index) {
-        <div
+        <button
+          type="button"
           class="character-item"
           [class.selected]="i === selectedCharacterIndex"
           (click)="onCharacterClick(character)"
@@ -57,7 +58,7 @@
               [title]="metadataHelper.getCategoryTooltip(character.category)"
               >{{ metadataHelper.getCategoryName(character.category) }}</span>
           </div>
-        </div>
+        </button>
       }
     </div>
   </app-modal-frame>

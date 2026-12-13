@@ -1,22 +1,28 @@
 <div class="lifelines">
   <div class="toolbar" role="group" aria-label="Lifelines options">
-    <span class="ctl">Range</span>
-    <div class="seg" role="group" aria-label="Range">
-      <button type="button" [attr.aria-pressed]="preset === 'all'" (click)="applyPreset('all')">All history</button>
-      <button type="button" [attr.aria-pressed]="preset === 'living'" (click)="applyPreset('living')">Living memory</button>
-      @if (books.length) {
-        <button type="button" [attr.aria-pressed]="preset === 'books'" (click)="applyPreset('books')">The books</button>
-      }
+    <div class="ctl-group">
+      <span class="ctl">Range</span>
+      <div class="seg" role="group" aria-label="Range">
+        <button type="button" [attr.aria-pressed]="preset === 'all'" (click)="applyPreset('all')">All history</button>
+        <button type="button" [attr.aria-pressed]="preset === 'living'" (click)="applyPreset('living')">Living memory</button>
+        @if (books.length) {
+          <button type="button" [attr.aria-pressed]="preset === 'books'" (click)="applyPreset('books')">The books</button>
+        }
+      </div>
     </div>
-    <span class="ctl">Color</span>
-    <div class="seg" role="group" aria-label="Color lines by">
-      <button type="button" [attr.aria-pressed]="colorBy === 'place'" (click)="setColorBy('place')">Place</button>
-      <button type="button" [attr.aria-pressed]="colorBy === 'house'" (click)="setColorBy('house')">House</button>
+    <div class="ctl-group">
+      <span class="ctl">Color</span>
+      <div class="seg" role="group" aria-label="Color lines by">
+        <button type="button" [attr.aria-pressed]="colorBy === 'place'" (click)="setColorBy('place')">Place</button>
+        <button type="button" [attr.aria-pressed]="colorBy === 'house'" (click)="setColorBy('house')">House</button>
+      </div>
     </div>
-    <span class="ctl">Group</span>
-    <div class="seg" role="group" aria-label="Group lines by">
-      <button type="button" [attr.aria-pressed]="groupBy === 'house'" (click)="setGroupBy('house')">House</button>
-      <button type="button" [attr.aria-pressed]="groupBy === 'age'" (click)="setGroupBy('age')">Age</button>
+    <div class="ctl-group">
+      <span class="ctl">Group</span>
+      <div class="seg" role="group" aria-label="Group lines by">
+        <button type="button" [attr.aria-pressed]="groupBy === 'house'" (click)="setGroupBy('house')">House</button>
+        <button type="button" [attr.aria-pressed]="groupBy === 'age'" (click)="setGroupBy('age')">Age</button>
+      </div>
     </div>
     <span class="grow"></span>
     <span class="count">{{ lines.length }} with a birth date</span>
@@ -235,7 +241,7 @@
             {{ event.title }}<small>{{ event.date }} · age {{ event.age }}{{ event.book ? ' · ' + event.book : '' }}</small>
           </button>
         } @empty { <p class="muted small">No chronicle events with them yet.</p> }
-        <button type="button" class="link-btn" (click)="clearFocus()">Show everyone</button>
+        <button type="button" class="btn btn-secondary btn-sm show-all-btn" (click)="clearFocus()">Show everyone</button>
       } @else if (ctx && lines.length) {
         @let snap = snapshot;
         @if (selectedEvent; as event) {
@@ -255,7 +261,7 @@
             <span class="who">
               {{ person.name }}
               <small>
-                @if (person.reign) { <span class="crown">♛</span> heads {{ person.reign }}@if (person.place) { · } }
+                @if (person.reign) { <svg class="ui-icon crown" aria-hidden="true"><use href="assets/ui-icons.svg#crown" /></svg> heads {{ person.reign }}@if (person.place) { · } }
                 {{ person.place ?? '' }}{{ person.note ? ' (' + person.note + ')' : '' }}
               </small>
             </span>

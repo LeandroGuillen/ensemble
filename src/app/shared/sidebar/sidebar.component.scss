@@ -180,14 +180,15 @@ $transition-timing: cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-sm);
+  height: var(--control-height);
+  padding: 0 var(--spacing-sm);
+  box-sizing: border-box;
   background: var(--color-bg-tertiary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all var(--transition-fast);
-  min-height: 36px;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
   text-align: left;
   font-size: 0.8125rem;
   flex: 1;
@@ -221,15 +222,16 @@ $transition-timing: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   &:hover {
-    background: var(--color-bg-tertiary);
+    background: var(--color-bg-elevated);
+    border-color: var(--color-border-light);
 
     .search-icon {
       opacity: 1;
-      color: var(--color-text-secondary);
+      color: var(--color-text-primary);
     }
 
     .search-label {
-      color: var(--color-text-secondary);
+      color: var(--color-text-primary);
     }
   }
 
@@ -251,11 +253,12 @@ $transition-timing: cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--spacing-sm);
+  padding: 0;
   background: transparent;
-  border: none;
-  min-width: 36px;
-  min-height: 36px;
+  border: 1px solid transparent;
+  width: var(--control-height);
+  height: var(--control-height);
+  box-sizing: border-box;
   border-radius: var(--radius-md);
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -609,8 +612,10 @@ $transition-timing: cubic-bezier(0.16, 1, 0.3, 1);
     font: inherit;
     font-size: 0.75rem;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     cursor: pointer;
-    transition: all var(--transition-fast);
+    transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 
     &:hover {
       background: var(--color-bg-hover);
@@ -832,8 +837,8 @@ $transition-timing: cubic-bezier(0.16, 1, 0.3, 1);
   .update-control {
     margin-left: auto;
     justify-content: center;
-    min-width: 28px;
-    min-height: 28px;
+    min-width: var(--control-height);
+    min-height: var(--control-height);
     position: relative;
     // Static icon-only control: the icon never moves in any state.
     transition: background-color var(--transition-fast), color var(--transition-fast);
@@ -942,6 +947,7 @@ $transition-timing: cubic-bezier(0.16, 1, 0.3, 1);
   inset: auto;
   margin: 0;
   min-width: 200px;
+  max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;
   color: var(--color-text-primary);

@@ -8,45 +8,65 @@ import { HealthFinding } from '../../core/utils/project-health.utils';
 @Component({
   selector: 'app-project-health',
   imports: [RouterLink, PageHeaderComponent],
+  host: { '[class.embedded]': 'embedded' },
   template: `
-    @if (embedded) {
-      <button class="btn btn-secondary" (click)="refresh()" [disabled]="busy">Run checks</button>
-    } @else {
-    <app-page-header title="Project health">
-      <button class="btn btn-secondary" (click)="refresh()" [disabled]="busy">Run checks</button>
-    </app-page-header>
+    @if (!embedded) {
+      <app-page-header title="Project health">
+        <button type="button" class="btn btn-secondary" (click)="refresh()" [disabled]="busy">
+          @if (busy) { <span class="spinner spinner-sm" aria-hidden="true"></span> }
+          Run checks
+        </button>
+      </app-page-header>
     }
     <main [attr.aria-busy]="busy">
-      <p>Check wiki links, names and aliases, references, and portraits for the selected character style.</p>
-      <label>Portrait style
-        <select [value]="portraitStyle" [disabled]="busy" (change)="changeStyle($event)">
-          @for (style of portraitStyles; track style.id) { <option [value]="style.id">{{ style.name }}</option> }
-        </select>
-      </label>
-      <p>Checks are read-only. Removing an orphaned ID requires confirmation.</p>
+      <p class="health-intro">Check wiki links, names and aliases, references, and portraits for the selected character style.</p>
+      <div class="health-controls">
+        <div class="health-style-field">
+          <label class="form-label" for="health-portrait-style">Portrait style</label>
+          <select id="health-portrait-style" class="form-control" [value]="portraitStyle" [disabled]="busy" (change)="changeStyle($event)">
+            @for (style of portraitStyles; track style.id) { <option [value]="style.id">{{ style.name }}</option> }
+          </select>
+        </div>
+        @if (embedded) {
+          <button type="button" class="btn btn-secondary" (click)="refresh()" [disabled]="busy">
+            @if (busy) { <span class="spinner spinner-sm" aria-hidden="true"></span> }
+            Run checks
+          </button>
+        }
+      </div>
+      <p class="field-hint">Checks are read-only. Removing an orphaned ID requires confirmation.</p>
       @if (inspectedPinboard; as board) {
-        <section aria-label="Pinboard record">
+        <section class="health-card" aria-label="Pinboard record">
           <h2>Pinboard: {{ board.name }}</h2>
-          <p>ID: {{ board.id }}</p>
+          <p class="health-meta">ID: <code>{{ board.id }}</code></p>
           <h3>Nodes</h3>
           <ul>@for (node of board.nodes; track $index) { <li>{{ node.name || node.id }} ({{ node.id }})</li> }</ul>
           <h3>Connections</h3>
           <ul>@for (edge of board.edges; track $index) { <li>{{ edge.label || edge.id }}: {{ edge.source }} → {{ edge.target }}</li> }</ul>
         </section>
       }
-      @if (error) { <p role="alert">{{ error }}</p> }
-      <p role="status">{{ busy ? 'Checking project…' : completed ? count + ' findings' : '' }}</p>
-      @if (completed && !count && !error) { <p>No issues found.</p> }
+      @if (error) { <p class="health-error" role="alert">{{ error }}</p> }
+      <p class="health-status" role="status">
+        @if (busy) {
+          <span class="spinner spinner-sm" aria-hidden="true"></span>
+          <span>Checking project…</span>
+        } @else if (completed) {
+          <span>{{ count }} findings</span>
+        }
+      </p>
+      @if (completed && !count && !error) { <p class="health-empty">No issues found.</p> }
       @for (group of groups; track group.name) {
-        <section>
+        <section class="health-card">
           <h2>{{ group.name }} <span>({{ group.findings.length }})</span></h2>
           <ul>
             @for (finding of group.findings; track $index) {
               <li>
-                <div><a [routerLink]="finding.route" [queryParams]="finding.queryParams">{{ finding.name }}</a>
-                  <p>{{ finding.message }}</p></div>
+                <div class="finding-body">
+                  <a [routerLink]="finding.route" [queryParams]="finding.queryParams">{{ finding.name }}</a>
+                  <p>{{ finding.message }}</p>
+                </div>
                 @if (finding.fix) {
-                  <button class="btn btn-secondary" [disabled]="busy" (click)="repair(finding)"
+                  <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy" (click)="repair(finding)"
                     [attr.aria-label]="'Remove orphaned ID from ' + finding.name">Remove ID…</button>
                 }
               </li>
@@ -57,14 +77,60 @@ import { HealthFinding } from '../../core/utils/project-health.utils';
     </main>`,
   styles: [`
     :host { display: block; flex: 1; min-width: 0; overflow: auto; background: var(--color-bg-primary); }
-    main { padding: 24px; max-width: 1100px; margin: auto; }
-    section { margin-top: 28px; }
-    h2 { font-size: 1.15rem; } h2 span { opacity: .65; }
-    ul { padding: 0; list-style: none; }
-    li { display: flex; align-items: center; justify-content: space-between; gap: 20px;
-      padding: 12px 0; border-bottom: 1px solid var(--color-border); }
-    a { color: var(--color-accent-primary); } li p { margin: 6px 0; overflow-wrap: anywhere; }
+    :host(.embedded) { overflow: visible; background: transparent; }
+    main { padding: var(--spacing-xl); max-width: 1160px; margin: 0 auto; }
+    :host(.embedded) main { padding: 0; max-width: none; margin: 0; }
+    .health-intro { margin: 0 0 var(--spacing-md); color: var(--color-text-secondary); }
+    .health-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--spacing-md); margin-bottom: var(--spacing-sm); }
+    .health-style-field { display: flex; flex-direction: column; gap: var(--spacing-xs); flex: 1 1 12rem; max-width: 240px; min-width: 0; }
+    .health-style-field .form-label { margin-bottom: 0; }
+    .health-error {
+      margin: var(--spacing-md) 0;
+      padding: var(--spacing-md);
+      border-radius: var(--radius-md);
+      background: color-mix(in srgb, var(--color-error) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--color-error) 28%, transparent);
+      color: var(--color-error);
+    }
+    .health-status {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-sm);
+      margin: var(--spacing-md) 0 0;
+      font-size: 0.875rem;
+      color: var(--color-text-secondary);
+      min-height: 1.5rem;
+    }
+    .health-empty { margin: var(--spacing-sm) 0 0; color: var(--color-text-secondary); }
+    .health-card {
+      margin-top: var(--spacing-lg);
+      padding: var(--spacing-lg);
+      background: var(--color-bg-secondary);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+    }
+    .health-meta { margin: 0 0 var(--spacing-md); font-size: 0.8125rem; color: var(--color-text-secondary); }
+    h2 { font-size: 1.0625rem; font-weight: 600; margin: 0 0 var(--spacing-sm); }
+    h2 span { opacity: 0.65; font-weight: 500; }
+    h3 { font-size: 0.9375rem; font-weight: 600; margin: var(--spacing-md) 0 var(--spacing-xs); }
+    ul { padding: 0; margin: 0; list-style: none; }
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--spacing-sm) var(--spacing-lg);
+      padding: var(--spacing-md) 0;
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+    li:last-child { border-bottom: none; padding-bottom: 0; }
+    .finding-body { min-width: 0; flex: 1 1 16rem; }
+    a { color: var(--color-accent-primary); font-weight: 500; }
+    li p { margin: var(--spacing-xs) 0 0; overflow-wrap: anywhere; }
     button { flex-shrink: 0; }
+    @media (max-width: 768px) {
+      main { padding: var(--spacing-md); }
+    }
   `],
 })
 export class ProjectHealthComponent implements OnInit {

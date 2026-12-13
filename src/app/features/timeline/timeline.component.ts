@@ -16,17 +16,18 @@ export type TimelineView = 'chronicle' | 'lifelines';
   template: `
     <div class="timeline-page">
       <app-page-header title="Timeline">
-        <div class="header-actions">
-          <button type="button" class="btn btn-secondary btn-sm" (click)="refresh()" [disabled]="refreshing" [attr.aria-busy]="refreshing" title="Reload chronicle and chapter dates from disk">
-            {{ refreshing ? 'Refreshing…' : 'Refresh' }}
-          </button>
-          <div class="view-toggle" role="tablist" aria-label="Timeline view">
-            <button type="button" role="tab" [attr.aria-selected]="view === 'chronicle'" (click)="setView('chronicle')">Chronicle</button>
-            <button type="button" role="tab" [attr.aria-selected]="view === 'lifelines'" (click)="setView('lifelines')">Lifelines</button>
-          </div>
+        <div pageHeaderSuffix class="view-toggle view-toggle-text" role="tablist" aria-label="Timeline view">
+          <button type="button" class="toggle-option" [class.active]="view === 'chronicle'" role="tab" [attr.aria-selected]="view === 'chronicle'" (click)="setView('chronicle')">Chronicle</button>
+          <button type="button" class="toggle-option" [class.active]="view === 'lifelines'" role="tab" [attr.aria-selected]="view === 'lifelines'" (click)="setView('lifelines')">Lifelines</button>
+        </div>
+        <div class="page-actions">
           <a class="calendar-link" routerLink="/settings" [queryParams]="{ section: 'timeline' }" title="Calendar and chronicle file settings">
+            <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#settings" /></svg>
             {{ calendarLabel }}
           </a>
+          <button type="button" class="icon-btn" (click)="refresh()" [disabled]="refreshing" [attr.aria-busy]="refreshing" title="Reload chronicle and chapter dates from disk" aria-label="Refresh timeline">
+            <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg>
+          </button>
         </div>
       </app-page-header>
       @if (view === 'chronicle') {
@@ -39,13 +40,36 @@ export type TimelineView = 'chronicle' | 'lifelines';
   styles: `
     :host { display: block; height: 100%; }
     .timeline-page { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
-    .header-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .view-toggle {
-      display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-tertiary);
-      button { border: none; background: none; color: var(--color-text-secondary); font: inherit; font-size: 0.8125rem; padding: 4px 12px; border-radius: var(--radius-sm); cursor: pointer; }
-      button[aria-selected='true'] { background: var(--selected-bg); color: var(--selected-fg); box-shadow: inset 0 0 0 1px var(--selected-ring); }
+    .calendar-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: var(--control-height);
+      padding: 0 12px;
+      box-sizing: border-box;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-bg-tertiary);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--color-text-primary);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+      .ui-icon {
+        width: 15px;
+        height: 15px;
+        color: var(--color-text-secondary);
+      }
+      &:hover {
+        background: var(--color-bg-elevated);
+        border-color: var(--color-border-light);
+        color: var(--color-text-primary);
+        .ui-icon {
+          color: var(--color-text-primary);
+        }
+      }
     }
-    .calendar-link { font-size: 0.75rem; color: var(--color-text-muted); text-decoration: none; &:hover { color: var(--color-accent-secondary); } }
   `,
 })
 export class TimelineComponent implements OnInit {

@@ -6,7 +6,9 @@
       [style.backgroundColor]="color"
       [class.active]="selectedColor === color"
       (click)="onSwatchClick(color, $event)"
-      title="Set color"
+      [title]="'Set color ' + color"
+      [attr.aria-label]="'Set color ' + color"
+      [attr.aria-pressed]="selectedColor === color"
     ></button>
   }
 </div>

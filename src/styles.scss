@@ -86,7 +86,7 @@
 
   /* Selection */
   ::selection {
-    background-color: rgba(229, 168, 85, 0.3);
+    background-color: color-mix(in srgb, var(--color-accent-primary) 30%, transparent);
     color: var(--color-text-primary);
   }
 
@@ -154,8 +154,10 @@
 
   .page-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--spacing-sm);
     align-items: center;
+    justify-content: flex-end;
   }
 
   /* Cards */
@@ -320,26 +322,37 @@
   }
 
   /* Shortcut hint in buttons — single canonical style, used app-wide.
-     Translucent white overlay so it reads correctly on both dark and gold backgrounds. */
+     currentColor mix reads cleanly on dark, ghost, gold primary, and light themes. */
   .shortcut-hint {
     display: inline-flex;
     align-items: center;
-    margin-left: var(--spacing-sm);
-    padding: 3px 7px;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    margin-left: 4px;
+    padding: 0 5px;
+    box-sizing: border-box;
     font-family: var(--font-mono);
     font-size: 0.6875rem;
     font-weight: 500;
     line-height: 1;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: color-mix(in srgb, currentColor 11%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
     border-radius: var(--radius-sm);
+    box-shadow: none;
     color: inherit;
-    opacity: 0.8;
+    opacity: 0.82;
   }
 }
 
 @media (max-width: 768px) {
   .shortcut-hint { display: none; }
+}
+
+/* Ensure [hidden] and settings search misses beat unlayered flex/grid rules */
+[hidden],
+.settings-search-miss {
+  display: none !important;
 }
 
 /* Header back link — shared by detail pages (character, location, House, book)
@@ -349,8 +362,8 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  height: 32px;
-  padding: 0 10px 0 8px;
+  height: var(--control-height);
+  padding: 0 12px 0 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: transparent;
@@ -360,6 +373,7 @@
   font-weight: 500;
   line-height: 1;
   text-decoration: none;
+  box-sizing: border-box;
   cursor: pointer;
   transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
 
@@ -388,9 +402,10 @@
 
 .page-header,
 .canvas-toolbar {
-  /* Text buttons (.btn family) — drop vertical padding in favor of fixed height */
+  /* Text buttons (.btn family) — lock all standard buttons to the 36px baseline */
+  .btn:not(.btn-sm),
   .btn-action {
-    height: 36px;
+    height: var(--control-height);
     padding-top: 0;
     padding-bottom: 0;
     box-sizing: border-box;
@@ -400,8 +415,8 @@
   .btn-icon,
   .icon-btn,
   .icon-toggle {
-    width: 36px;
-    height: 36px;
+    width: var(--control-height);
+    height: var(--control-height);
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -476,7 +491,7 @@
     &.active {
       background: linear-gradient(135deg, var(--color-accent-primary) 0%, var(--color-accent-dark) 100%);
       color: var(--color-text-inverse);
-      box-shadow: 0 2px 6px rgba(229, 168, 85, 0.3);
+      box-shadow: 0 2px 6px color-mix(in srgb, var(--color-accent-primary) 30%, transparent);
     }
   }
 
@@ -545,9 +560,11 @@
     box-sizing: border-box;
   }
 
-  /* Search field + its wrapper */
-  .search-input {
-    height: 36px;
+  /* Search & filter fields inside headers */
+  .search-input,
+  .filter-select,
+  .form-control:not(textarea):not([multiple]) {
+    height: var(--control-height);
     box-sizing: border-box;
   }
 }

@@ -1,14 +1,5 @@
 .command-palette-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(8px);
   z-index: 9999;
-  display: flex;
-  justify-content: center;
   align-items: flex-start;
   padding-top: 12vh;
   animation: backdropFadeIn 0.15s ease-out;
@@ -17,23 +8,17 @@
 @keyframes backdropFadeIn {
   from {
     opacity: 0;
-    backdrop-filter: blur(0);
   }
   to {
     opacity: 1;
-    backdrop-filter: blur(8px);
   }
 }
 
 .command-palette {
-  width: 580px;
-  max-width: 92vw;
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-xl), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  max-width: min(580px, 92vw);
+  width: 100%;
   overflow: hidden;
-  animation: paletteSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: paletteSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   max-height: 68vh;
   display: flex;
   flex-direction: column;
@@ -60,6 +45,7 @@
 
 .command-search-input {
   flex: 1;
+  min-width: 0;
   background: transparent;
   border: none;
   outline: none;
@@ -134,7 +120,8 @@
   }
 
   &.selected {
-    background: var(--color-bg-elevated);
+    background: var(--selected-bg);
+    color: var(--selected-fg);
     box-shadow: inset 3px 0 0 var(--color-accent-primary);
   }
 }
@@ -238,7 +225,8 @@
 
 .command-shortcuts {
   display: flex;
-  gap: var(--spacing-lg);
+  flex-wrap: wrap;
+  gap: var(--spacing-xs) var(--spacing-lg);
   justify-content: center;
   font-size: 0.75rem;
   color: var(--color-text-muted);
@@ -250,32 +238,13 @@
   gap: 6px;
 }
 
-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  padding: 3px 7px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--color-text-muted);
-  background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
 @media (max-width: 768px) {
   .command-palette {
-    width: 95vw;
+    max-width: 95vw;
     max-height: 80vh;
-    border-radius: var(--radius-lg);
   }
 
   .command-shortcuts {
-    flex-wrap: wrap;
-    gap: var(--spacing-sm);
-    justify-content: center;
+    gap: var(--spacing-xs) var(--spacing-sm);
   }
 }

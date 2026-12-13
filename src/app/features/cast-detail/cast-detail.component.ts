@@ -1,7 +1,7 @@
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { DestroyRef, inject, Component, OnInit, OnDestroy, ViewChild, NgZone, ChangeDetectorRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, NavigationEnd } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink, NavigationEnd } from "@angular/router";
 
 import {
   FormsModule,
@@ -36,6 +36,7 @@ import { deleteFailureMessage } from '../../core/trash/trash-record-id';
     ProjectReadOnlyDirective,
     FormsModule,
     ReactiveFormsModule,
+    RouterLink,
     PageHeaderComponent,
     PinboardViewComponent
 ],

@@ -6,14 +6,17 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--spacing-xs);
-    padding: var(--spacing-sm) var(--spacing-lg);
+    gap: 6px;
+    height: var(--control-height);
+    padding: 0 var(--spacing-lg);
     border-radius: var(--radius-md);
-    border: none;
+    border: 1px solid transparent;
+    box-sizing: border-box;
     cursor: pointer;
     font-family: inherit;
     font-size: 0.875rem;
     font-weight: 500;
+    line-height: 1;
     white-space: nowrap;
     text-decoration: none;
     transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast), transform var(--transition-fast);
@@ -34,10 +37,11 @@
   .btn-primary {
     background: linear-gradient(135deg, var(--color-accent-primary) 0%, var(--color-accent-dark) 100%);
     color: var(--color-text-inverse);
-    box-shadow: 0 2px 8px rgba(229, 168, 85, 0.25);
+    border-color: transparent;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--color-accent-primary) 25%, transparent);
 
     &:hover:not(:disabled) {
-      box-shadow: 0 4px 16px rgba(229, 168, 85, 0.35);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--color-accent-primary) 35%, transparent);
       filter: brightness(1.08);
     }
   }
@@ -62,6 +66,7 @@
   .btn-ghost {
     background: transparent;
     color: var(--color-text-secondary);
+    border-color: transparent;
 
     &:hover:not(:disabled) {
       background: var(--color-bg-tertiary);
@@ -69,22 +74,36 @@
     }
   }
 
-  .btn-danger {
-    background: rgba(248, 113, 113, 0.1);
-    color: var(--color-error);
-    border: 1px solid rgba(248, 113, 113, 0.2);
+  .btn-link {
+    background: transparent;
+    color: var(--color-accent-primary);
+    border-color: transparent;
+    padding: 0 var(--spacing-sm);
 
     &:hover:not(:disabled) {
-      background: rgba(248, 113, 113, 0.2);
-      border-color: rgba(248, 113, 113, 0.4);
+      color: var(--color-accent-secondary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+  }
+
+  .btn-danger {
+    background: color-mix(in srgb, var(--color-error) 12%, transparent);
+    color: var(--color-error);
+    border: 1px solid color-mix(in srgb, var(--color-error) 28%, transparent);
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--color-error) 20%, transparent);
+      border-color: color-mix(in srgb, var(--color-error) 45%, transparent);
     }
   }
 
   .btn-icon {
-    width: 36px;
-    height: 36px;
+    width: var(--control-height);
+    height: var(--control-height);
     padding: 0;
     border-radius: var(--radius-md);
+    flex-shrink: 0;
 
     svg {
       width: 18px;
@@ -93,8 +112,20 @@
   }
 
   .btn-sm {
-    padding: var(--spacing-xs) var(--spacing-md);
+    height: var(--control-height-sm);
+    padding: 0 var(--spacing-md);
     font-size: 0.8125rem;
+
+    &.btn-icon {
+      width: var(--control-height-sm);
+      height: var(--control-height-sm);
+      padding: 0;
+
+      svg {
+        width: 15px;
+        height: 15px;
+      }
+    }
   }
 
   /* Icon Buttons */
@@ -102,23 +133,35 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     width: 32px;
     height: 32px;
     padding: 0;
+    box-sizing: border-box;
     background: transparent;
-    border: none;
+    border: 1px solid transparent;
     border-radius: var(--radius-md);
     color: var(--color-text-muted);
     cursor: pointer;
-    transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+    transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 
-    &:hover {
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    &:hover:not(:disabled) {
       background: var(--color-bg-tertiary);
       color: var(--color-text-primary);
     }
 
-    &:active {
+    &:active:not(:disabled) {
       transform: scale(0.95);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
   }
 }

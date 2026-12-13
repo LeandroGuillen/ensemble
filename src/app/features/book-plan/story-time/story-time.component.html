@@ -1,26 +1,34 @@
 <div class="story-time">
   <div class="controls" role="group" aria-label="Story time options">
     @if (seriesBooks.length > 1) {
-      <span class="ctl">Show</span>
-      <div class="seg" role="group" aria-label="Books shown">
-        <button type="button" [attr.aria-pressed]="scope === 'book'" (click)="setScope('book')">This book</button>
-        <button type="button" [attr.aria-pressed]="scope === 'series'" (click)="setScope('series')">Whole series</button>
+      <div class="ctl-group">
+        <span class="ctl">Show</span>
+        <div class="seg" role="group" aria-label="Books shown">
+          <button type="button" [attr.aria-pressed]="scope === 'book'" (click)="setScope('book')">This book</button>
+          <button type="button" [attr.aria-pressed]="scope === 'series'" (click)="setScope('series')">Whole series</button>
+        </div>
       </div>
     }
-    <span class="ctl">Order</span>
-    <div class="seg" role="group" aria-label="Order">
-      <button type="button" [attr.aria-pressed]="mode === 'story'" (click)="setMode('story')">Story time</button>
-      <button type="button" [attr.aria-pressed]="mode === 'reading'" (click)="setMode('reading')">Reading order</button>
+    <div class="ctl-group">
+      <span class="ctl">Order</span>
+      <div class="seg" role="group" aria-label="Order">
+        <button type="button" [attr.aria-pressed]="mode === 'story'" (click)="setMode('story')">Story time</button>
+        <button type="button" [attr.aria-pressed]="mode === 'reading'" (click)="setMode('reading')">Reading order</button>
+      </div>
     </div>
-    <span class="ctl">Lanes</span>
-    <div class="seg" role="group" aria-label="Lanes">
-      <button type="button" [attr.aria-pressed]="laneBy === 'pov'" (click)="setLaneBy('pov')">PoV</button>
-      <button type="button" [attr.aria-pressed]="laneBy === 'place'" (click)="setLaneBy('place')">Place</button>
+    <div class="ctl-group">
+      <span class="ctl">Lanes</span>
+      <div class="seg" role="group" aria-label="Lanes">
+        <button type="button" [attr.aria-pressed]="laneBy === 'pov'" (click)="setLaneBy('pov')">PoV</button>
+        <button type="button" [attr.aria-pressed]="laneBy === 'place'" (click)="setLaneBy('place')">Place</button>
+      </div>
     </div>
     <span class="grow"></span>
     @if (mode === 'story') {
-      <label class="zoom">Zoom <input type="range" [min]="minZoom" [max]="maxZoom" [(ngModel)]="zoom" (ngModelChange)="onZoom()" aria-label="Zoom" /></label>
-      <button type="button" class="btn btn-ghost btn-sm" (click)="fitToWidth()">Fit</button>
+      <div class="ctl-group">
+        <label class="zoom">Zoom <input type="range" [min]="minZoom" [max]="maxZoom" [(ngModel)]="zoom" (ngModelChange)="onZoom()" aria-label="Zoom" /></label>
+        <button type="button" class="btn btn-secondary" (click)="fitToWidth()">Fit</button>
+      </div>
     }
   </div>
   <div class="legend">
@@ -56,7 +64,7 @@
               @if (lane.personId) {
                 <app-pov-chip class="lane-avatar" [characterId]="lane.personId" [name]="lane.label" [thumbnail]="portrait(lane.personId)"></app-pov-chip>
               } @else {
-                <span class="place-icon" aria-hidden="true">⌖</span>
+                <span class="place-icon" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg></span>
               }
               <span class="lane-name">{{ lane.label }}</span>
             </div>
@@ -133,7 +141,7 @@
           </dd>
           <dt>Where</dt>
           <dd>
-            @if (placeText(chapter)) { ⌖ {{ placeText(chapter) }} } @else { <span class="muted">No <code>Lugar:</code> line</span> }
+            @if (placeText(chapter)) { <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg> {{ placeText(chapter) }} } @else { <span class="muted">No <code>Lugar:</code> line</span> }
           </dd>
           <dt>People</dt>
           <dd class="people">
@@ -152,7 +160,7 @@
     <section class="pane issues">
       <div class="label">Continuity · {{ conflictCount }} conflict{{ conflictCount === 1 ? '' : 's' }}, {{ flashbackCount }} flashback{{ flashbackCount === 1 ? '' : 's' }}</div>
       @if (!issues.length && chapters.length) {
-        <p class="ok">✓ Every chapter is dated and nobody is in two places at once.</p>
+        <p class="ok"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#check" /></svg> Every chapter is dated and nobody is in two places at once.</p>
       }
       @for (issue of issues; track issueKey(issue, $index)) {
         @switch (issue.type) {

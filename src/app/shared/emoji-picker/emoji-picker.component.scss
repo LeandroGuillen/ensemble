@@ -11,7 +11,7 @@
 .emoji-group {
   margin-bottom: var(--spacing-xs);
 
-  &:last-child {
+  &:last-of-type {
     margin-bottom: 0;
   }
 }
@@ -50,26 +50,29 @@
   }
 
   &.active {
-    border-color: var(--color-accent-primary);
-    background: var(--color-accent-subtle);
+    border-color: var(--selected-ring);
+    background: var(--selected-bg);
   }
 }
 
 .icon-clear-btn {
   display: block;
   width: 100%;
-  padding: var(--spacing-xs);
+  padding: var(--spacing-xs) var(--spacing-sm);
   margin-top: var(--spacing-xs);
   background: transparent;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--color-text-muted);
+  font-family: inherit;
   font-size: 0.75rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
 
   &:hover {
     color: var(--color-error);
-    border-color: var(--color-error);
+    border-color: color-mix(in srgb, var(--color-error) 50%, transparent);
+    background: color-mix(in srgb, var(--color-error) 10%, transparent);
   }
 }

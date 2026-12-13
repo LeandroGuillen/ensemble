@@ -1,6 +1,17 @@
 <div class="houses-page">
   <app-page-header title="Houses">
-    <div class="actions">
+    @if (!loading) {
+      <span pageHeaderSuffix class="result-count" aria-live="polite">{{ filtered.length }} {{ filtered.length === 1 ? 'House' : 'Houses' }}</span>
+    }
+    <div class="page-actions">
+      <div class="search-box">
+        <input class="search-input house-search" type="search" aria-label="Search houses" placeholder="Search houses by name or motto…" [(ngModel)]="search" />
+        @if (search) {
+          <button type="button" class="search-clear" (click)="search = ''" title="Clear search" aria-label="Clear search">
+            <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
+          </button>
+        }
+      </div>
       <button type="button" class="icon-btn" (click)="refresh()" [disabled]="loading" title="Refresh houses" aria-label="Refresh houses"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg></button>
       <button appProjectReadOnly type="button" class="btn btn-primary" (click)="createNewHouse()" title="New House (N)">
         <svg class="ui-icon plus-glyph" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
@@ -8,18 +19,19 @@
         <kbd class="shortcut-hint">N</kbd>
       </button>
     </div>
-    <div pageHeaderToolbar class="house-toolbar">
-      <input class="form-control house-search" type="search" aria-label="Search houses" placeholder="Search houses by name or motto…" [(ngModel)]="search" />
-      @if (!loading) {
-        <span class="result-count" aria-live="polite">{{ filtered.length }} {{ filtered.length === 1 ? 'House' : 'Houses' }}</span>
-      }
-    </div>
   </app-page-header>
   <main>
-    @if (loading) { <p class="empty">Loading houses…</p> }
+    @if (loading) {
+      <div class="loading-state">
+        <div class="spinner spinner-lg"></div>
+        <p>Loading houses…</p>
+      </div>
+    }
     @else if (!filtered.length) {
       <div class="empty">
-        <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#shield" /></svg>
+        <div class="empty-icon">
+          <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#shield" /></svg>
+        </div>
         <h2>{{ search ? 'No houses found' : 'Your world’s dynasties start here' }}</h2>
         <p>{{ search ? 'Try another name or motto.' : 'Record their identity, members, and generations of leadership.' }}</p>
         @if (!search) { <button appProjectReadOnly type="button" class="btn btn-primary" (click)="createNewHouse()">Create First House</button> }

@@ -129,8 +129,22 @@ export class ThemeService {
     root.style.setProperty('--shadow-glow', colors.shadowGlow);
     root.style.setProperty('--shadow-card', colors.shadowCard);
 
+    // Sync native form popups (select options, date pickers, scrollbars) with theme lightness
+    root.style.colorScheme = this.isLightHex(colors.bgPrimary) ? 'light' : 'dark';
+
     // Update current theme subject
     this.currentThemeSubject.next(theme);
+  }
+
+  private isLightHex(hex: string): boolean {
+    const clean = hex.trim().replace(/^#/, '');
+    if (clean.length !== 3 && clean.length !== 6) return false;
+    const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.55;
   }
 }
 

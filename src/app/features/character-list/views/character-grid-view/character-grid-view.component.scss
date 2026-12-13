@@ -10,7 +10,7 @@
 .character-item.selected {
   outline: 2px solid var(--color-accent-primary);
   outline-offset: 2px;
-  background-color: rgba(229, 168, 85, 0.1);
+  background-color: color-mix(in srgb, var(--color-accent-primary) 10%, transparent);
 }
 
 .character-card {
@@ -45,8 +45,8 @@
 
   &.selected {
     border-color: var(--color-accent-primary);
-    box-shadow: 0 0 0 2px rgba(229, 168, 85, 0.3);
-    background-color: rgba(229, 168, 85, 0.05);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent-primary) 30%, transparent);
+    background-color: color-mix(in srgb, var(--color-accent-primary) 5%, transparent);
   }
 }
 
@@ -203,7 +203,7 @@
     }
 
     &.delete-btn:hover {
-      background-color: rgba(239, 68, 68, 0.2);
+      background-color: color-mix(in srgb, var(--color-error) 20%, transparent);
       border-color: var(--color-error);
     }
   }
@@ -237,13 +237,11 @@
     opacity: 1; // Always show on mobile
   }
 }
-.character-item.dnd-enabled,
-.gallery-item.dnd-enabled {
+.character-item.dnd-enabled {
   cursor: grab;
 }
 
-.character-item.dnd-enabled:active,
-.gallery-item.dnd-enabled:active {
+.character-item.dnd-enabled:active {
   cursor: grabbing;
 }
 

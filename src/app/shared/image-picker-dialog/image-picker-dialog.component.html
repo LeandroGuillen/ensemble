@@ -1,16 +1,16 @@
 @if (visible) {
-  <div class="dialog-backdrop" (click)="onBackdropClick()">
+  <div class="modal-overlay dialog-backdrop" (click)="onBackdropClick()">
     <section
-      class="image-picker-dialog"
+      class="modal-dialog image-picker-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="image-picker-title"
       (click)="$event.stopPropagation()"
     >
       @if (imagePickerService.state$ | async; as state) {
-        <header class="dialog-header">
-          <div>
-            <h2 id="image-picker-title">Choose project image</h2>
+        <header class="modal-header dialog-header">
+          <div class="dialog-header-copy">
+            <h3 id="image-picker-title">Choose project image</h3>
             <nav class="image-breadcrumbs" aria-label="Image folder">
               <button type="button" (click)="imagePickerService.navigateTo('')">
                 {{ state.imagesFolderLabel }}
@@ -23,34 +23,31 @@
               }
             </nav>
           </div>
-          <button type="button" class="dialog-close" (click)="onCloseClick()" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+          <button type="button" class="close-btn" (click)="onCloseClick()" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
         </header>
 
+        <div class="image-picker-body">
         <div class="image-browser-toolbar">
           <div class="image-navigation-controls">
             <button
               type="button"
-              class="btn btn-secondary image-history-button"
+              class="btn btn-secondary btn-icon image-history-button"
               (click)="imagePickerService.goBack()"
               [disabled]="!state.canGoBack || state.isLoading"
               title="Previous folder"
               aria-label="Previous folder"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M15 5l-7 7 7 7"/>
-              </svg>
+              <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-left" /></svg>
             </button>
             <button
               type="button"
-              class="btn btn-secondary image-history-button"
+              class="btn btn-secondary btn-icon image-history-button"
               (click)="imagePickerService.goForward()"
               [disabled]="!state.canGoForward || state.isLoading"
               title="Next folder"
               aria-label="Next folder"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9 5l7 7-7 7"/>
-              </svg>
+              <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-right" /></svg>
             </button>
             <button
               type="button"
@@ -59,9 +56,7 @@
               [disabled]="!state.currentDirectory || state.isLoading"
               title="Go to parent folder"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 15l7-7 7 7"/>
-              </svg>
+              <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-up" /></svg>
               Up
             </button>
             <button
@@ -71,9 +66,7 @@
               [disabled]="state.isLoading"
               title="Open this folder in your file explorer"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 7h6l2 2h10v10H3z"/>
-              </svg>
+              <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#folder" /></svg>
               Open
             </button>
           </div>
@@ -82,6 +75,7 @@
             class="form-control"
             [(ngModel)]="imageSearch"
             placeholder="Filter this folder…"
+            aria-label="Filter this folder"
           />
         </div>
 
@@ -127,6 +121,7 @@
             }
           </div>
         }
+        </div>
       }
     </section>
   </div>

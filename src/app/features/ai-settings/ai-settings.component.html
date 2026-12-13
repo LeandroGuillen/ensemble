@@ -19,8 +19,9 @@
                     @if (aiForm.get("enabled")?.value) {
                         <div class="form-section" [settingsSearchable]="['AI Provider', 'ollama', 'lm studio', 'openai', 'anthropic', aiForm.get('provider')?.value]">
                             <div class="form-group">
-                                <label class="form-label">AI Provider</label>
+                                <label class="form-label" for="ai-provider">AI Provider</label>
                                 <select appProjectReadOnly
+                                    id="ai-provider"
                                     formControlName="provider"
                                     class="form-control"
                                     (change)="onProviderChange()"
@@ -189,10 +190,10 @@
                                 [disabled]="testing || aiForm.invalid"
                             >
                                 @if (!testing) {
-                                    <i class="icon-activity"></i>
+                                    <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#activity" /></svg>
                                 }
                                 @if (testing) {
-                                    <i class="icon-loader"></i>
+                                    <span class="spinner spinner-sm" aria-hidden="true"></span>
                                 }
                                 {{
                                     testing
@@ -202,8 +203,8 @@
                             </button>
                             @if (testResult?.success) {
                                 <div class="test-result success">
-                                    <i class="icon-check-circle"></i>
-                                    <div>
+                                    <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#check-circle" /></svg>
+                                    <div class="test-result-body">
                                         <strong>Connection successful!</strong>
                                         @if (hasAvailableModels()) {
                                             <div class="models-list">
@@ -216,8 +217,8 @@
                             }
                             @if (testResult && !testResult.success) {
                                 <div class="test-result error">
-                                    <i class="icon-x-circle"></i>
-                                    <div>
+                                    <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#x-circle" /></svg>
+                                    <div class="test-result-body">
                                         <strong>Connection failed</strong>
                                         @if (testResult.error) {
                                             <div>{{ testResult.error }}</div>
@@ -240,7 +241,7 @@
                             <h4>1. Install Ollama</h4>
                             <p>
                                 Visit
-                                <a href="https://ollama.com" target="_blank"
+                                <a href="https://ollama.com" target="_blank" rel="noopener noreferrer"
                                     >ollama.com</a
                                 >
                                 and download Ollama for your platform.
@@ -415,7 +416,7 @@
                                     </button>
                                     <button appProjectReadOnly
                                         type="button"
-                                        class="btn btn-secondary"
+                                        class="btn btn-danger"
                                         (click)="removeComfyWorkflow()"
                                         [disabled]="imageWorkflowBusy || !imageForm.get('comfyDefaultWorkflowId')?.value"
                                     >

@@ -1,28 +1,14 @@
 .error-message {
-  padding: var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md);
   margin-bottom: var(--spacing-md);
-  background: var(--color-error);
-  color: var(--color-text-inverse);
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-error) 35%, transparent);
+  color: var(--color-error);
   border-radius: var(--radius-md);
   font-size: 0.875rem;
 }
 
-.form-group label {
-  display: block;
-  margin-bottom: var(--spacing-xs);
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--color-text-primary);
-}
-
 .form-help {
   display: block;
-  margin-top: var(--spacing-xs);
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-
-  code {
-    font-family: var(--font-mono);
-    color: var(--color-text-secondary);
-  }
+  margin: var(--spacing-xs) 0 0;
 }

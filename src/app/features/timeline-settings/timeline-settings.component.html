@@ -2,7 +2,7 @@
   <div class="form-section" [settingsSearchable]="['calendar', 'months', 'year', 'era', 'suffix', 'dates']">
     <h3 class="form-section-title">Calendar</h3>
     <p class="field-hint">
-      Dates on the Timeline, in chapter <code>When:</code> lines and in <b>Born</b>/<b>Died</b> use this calendar:
+      Dates on the Timeline, in chapter <code>When:</code> lines and in <strong>Born</strong>/<strong>Died</strong> use this calendar:
       <code>322</code>, <code>322-03</code> (month), <code>322-03-09</code> (day), <code>c. 322</code> (approximate).
       Years have no leap days.
     </p>
@@ -22,17 +22,17 @@
         @for (month of months; track $index; let i = $index; let first = $first; let last = $last) {
           <li class="month">
             <span class="month-number">{{ i + 1 }}</span>
-            <input appProjectReadOnly class="form-control" [(ngModel)]="month.name" [attr.aria-label]="'Month ' + (i + 1) + ' name'" />
+            <input appProjectReadOnly class="form-control month-name-input" [(ngModel)]="month.name" [attr.aria-label]="'Month ' + (i + 1) + ' name'" />
             <input appProjectReadOnly class="form-control days" type="number" min="1" max="400" [(ngModel)]="month.days" [attr.aria-label]="'Month ' + (i + 1) + ' days'" />
             <span class="days-label">days</span>
-            <button appProjectReadOnly type="button" class="icon-btn" (click)="moveMonth(i, -1)" [disabled]="first" [attr.aria-label]="'Move month ' + (i + 1) + ' up'" title="Move up">↑</button>
-            <button appProjectReadOnly type="button" class="icon-btn" (click)="moveMonth(i, 1)" [disabled]="last" [attr.aria-label]="'Move month ' + (i + 1) + ' down'" title="Move down">↓</button>
-            <button appProjectReadOnly type="button" class="icon-btn" (click)="removeMonth(i)" [disabled]="months.length === 1" [attr.aria-label]="'Remove month ' + (i + 1)" title="Remove">×</button>
+            <button appProjectReadOnly type="button" class="icon-btn" (click)="moveMonth(i, -1)" [disabled]="first" [attr.aria-label]="'Move month ' + (i + 1) + ' up'" title="Move up"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-up" /></svg></button>
+            <button appProjectReadOnly type="button" class="icon-btn" (click)="moveMonth(i, 1)" [disabled]="last" [attr.aria-label]="'Move month ' + (i + 1) + ' down'" title="Move down"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-down" /></svg></button>
+            <button appProjectReadOnly type="button" class="icon-btn remove-month-btn" (click)="removeMonth(i)" [disabled]="months.length === 1" [attr.aria-label]="'Remove month ' + (i + 1)" title="Remove"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
           </li>
         }
       </ol>
       <div class="month-actions">
-        <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="addMonth()">+ Add month</button>
+        <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="addMonth()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg> Add month</button>
         <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="useDefaultMonths()">Use January–December</button>
       </div>
       <p class="field-hint">Renaming months is safe; changing their number or lengths moves dates written with months and days.</p>

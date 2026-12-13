@@ -1,16 +1,13 @@
 @if (isOpen) {
-  <div class="command-palette-backdrop" (click)="onBackdropClick()">
+  <div class="modal-overlay command-palette-backdrop" (click)="onBackdropClick()">
     <div
-      class="command-palette"
+      class="modal-dialog command-palette"
       role="dialog"
       aria-modal="true"
       [attr.aria-label]="dialogLabel"
       (click)="onPaletteClick($event)">
       <div class="command-search">
-        <svg class="command-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="8"></circle>
-          <path d="M21 21l-4.35-4.35"></path>
-        </svg>
+        <svg class="ui-icon command-search-icon" aria-hidden="true"><use href="assets/ui-icons.svg#search" /></svg>
         <input
           #searchInput
           type="text"

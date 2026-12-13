@@ -9,12 +9,12 @@
       [attr.role]="notification.type === 'error' ? 'alert' : 'status'"
       [attr.aria-live]="notification.type === 'error' ? 'assertive' : 'polite'"
       >
-      <i [class]="getIconClass(notification.type)"></i>
+      <svg class="ui-icon notification-icon" aria-hidden="true"><use [attr.href]="'assets/ui-icons.svg#' + getIconId(notification.type)" /></svg>
       <span class="notification-message">{{ notification.message }}</span>
       @if (notification.action) {
         <button
           type="button"
-          class="notification-action"
+          class="btn btn-secondary btn-sm notification-action"
           (click)="onActionClick(notification)"
           >
           {{ notification.action.label }}
@@ -22,11 +22,11 @@
       }
       <button
         type="button"
-        class="notification-close"
+        class="icon-btn notification-close"
         (click)="removeNotification(notification.id)"
         aria-label="Close notification"
         >
-        <i class="icon-x"></i>
+        <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
       </button>
     </div>
   }

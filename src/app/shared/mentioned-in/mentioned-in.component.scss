@@ -18,15 +18,16 @@
   &::-webkit-details-marker {
     display: none;
   }
-
-  &::before {
-    content: '▸';
-    color: var(--color-text-muted);
-    transition: transform var(--transition-fast);
-  }
 }
 
-.mentioned-in[open] > .mentioned-in-summary::before {
+.mentioned-in-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-muted);
+  transition: transform var(--transition-fast);
+}
+
+.mentioned-in[open] > .mentioned-in-summary .mentioned-in-chevron {
   transform: rotate(90deg);
 }
 
@@ -68,13 +69,17 @@
 
 .mention-link {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: baseline;
+  max-width: 100%;
   gap: var(--spacing-xs);
   color: var(--color-accent-primary);
   text-decoration: none;
   font-weight: 500;
+  transition: color var(--transition-fast);
 
   &:hover {
+    color: var(--color-accent-secondary);
     text-decoration: underline;
   }
 }
@@ -89,6 +94,7 @@
   font-size: 0.8125rem;
   line-height: 1.5;
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .mention-excluded {

@@ -1,9 +1,9 @@
 @if (isOpen) {
   <app-modal-frame title="Search project text" dialogClass="text-search-dialog" (closed)="isOpen = false">
-    <label for="project-text-query">Search descriptions and book notes</label>
-    <input id="project-text-query" type="search" [(ngModel)]="query" (ngModelChange)="search()"
+    <label class="form-label" for="project-text-query">Search descriptions and book notes</label>
+    <input id="project-text-query" class="form-control" type="search" [(ngModel)]="query" (ngModelChange)="search()"
       placeholder="Search text…" autocomplete="off" spellcheck="false">
-    <p role="status" aria-live="polite">
+    <p class="search-status" role="status" aria-live="polite">
       @if (error) { {{ error }} }
       @else if (loading) { Updating search… }
       @else if (!query.trim()) { Type to search across this project. }

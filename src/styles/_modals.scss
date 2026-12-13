@@ -8,7 +8,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 1000;
+    padding: var(--spacing-md);
+    z-index: 1200;
     backdrop-filter: blur(4px);
   }
 
@@ -18,7 +19,8 @@
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-xl);
     max-width: 500px;
-    width: 90%;
+    width: 100%;
+    min-width: 0;
     max-height: 90vh;
     overflow-y: auto;
 
@@ -32,11 +34,14 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: var(--spacing-md);
     padding: var(--spacing-lg);
     border-bottom: 1px solid var(--color-border);
 
     h3 {
       margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
       color: var(--color-text-primary);
       font-size: 1.25rem;
       font-weight: 600;
@@ -45,10 +50,13 @@
 
   .modal-body {
     padding: var(--spacing-lg);
+    min-width: 0;
   }
 
   .modal-actions {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--spacing-sm);
     justify-content: flex-end;
     margin-top: var(--spacing-lg);
@@ -57,28 +65,41 @@
   .close-btn {
     background: transparent;
     border: none;
-    font-size: 24px;
+    font-size: 18px;
+    line-height: 1;
     color: var(--color-text-muted);
     cursor: pointer;
     padding: 0;
     width: 32px;
     height: 32px;
-    display: flex;
+    flex-shrink: 0;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     border-radius: var(--radius-md);
     transition: background var(--transition-fast), color var(--transition-fast);
 
-    &:hover {
+    svg {
+      width: 1em;
+      height: 1em;
+      display: block;
+    }
+
+    &:hover:not(:disabled) {
       background: var(--color-bg-tertiary);
       color: var(--color-text-primary);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
   }
 
   .app-confirm-button--armed {
-    background: rgba(248, 113, 113, 0.2);
+    background: color-mix(in srgb, var(--color-error) 20%, transparent);
     color: var(--color-error);
-    border: 1px solid rgba(248, 113, 113, 0.45);
+    border: 1px solid color-mix(in srgb, var(--color-error) 45%, transparent);
     border-radius: var(--radius-md);
     padding: var(--spacing-xs) var(--spacing-sm);
     font-size: 0.75rem;
@@ -92,10 +113,4 @@
 @layer components {
   .modal-dialog.map-name-dialog { max-width: 560px; }
   .modal-dialog.map-membership-dialog { max-width: 720px; }
-  .modal-dialog.map-name-dialog, .modal-dialog.map-membership-dialog {
-    min-width: 0;
-    .modal-header h3 { min-width: 0; overflow-wrap: anywhere; }
-    .modal-header .close-btn { flex-shrink: 0; }
-    .modal-body { min-width: 0; }
-  }
 }

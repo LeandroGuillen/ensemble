@@ -127,8 +127,8 @@
         <div class="header-layout-utilities">
           @if (viewMode === 'list' || viewMode === 'compact' || viewMode === 'prompts') {
             <div class="column-toggle" aria-label="Column count">
-              <button class="toggle-option" [class.active]="columns === 1" (click)="setColumns(1)" title="Single column" aria-label="Single column"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1" width="12" height="14" rx="1" /></svg></button>
-              <button class="toggle-option" [class.active]="columns === 2" (click)="setColumns(2)" title="Two columns" aria-label="Two columns"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6.5" height="14" rx="1" /><rect x="8.5" y="1" width="6.5" height="14" rx="1" /></svg></button>
+              <button type="button" class="toggle-option" [class.active]="columns === 1" (click)="setColumns(1)" title="Single column" aria-label="Single column"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1" width="12" height="14" rx="1" /></svg></button>
+              <button type="button" class="toggle-option" [class.active]="columns === 2" (click)="setColumns(2)" title="Two columns" aria-label="Two columns"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6.5" height="14" rx="1" /><rect x="8.5" y="1" width="6.5" height="14" rx="1" /></svg></button>
             </div>
           }
           @if (viewMode === 'gallery') {
@@ -183,13 +183,13 @@
         <div class="toolbar-control">
           <span class="toolbar-label">Sort</span>
           <div class="view-toggle view-toggle-text" aria-label="Sort characters">
-            <button class="toggle-option" [class.active]="sortBy === 'name'" (click)="setSortBy('name')" title="Sort by name">
+            <button type="button" class="toggle-option" [class.active]="sortBy === 'name'" (click)="setSortBy('name')" title="Sort by name">
               Name
               @if (sortBy === 'name') {
                 <span class="sort-indicator"><svg class="ui-icon" aria-hidden="true"><use [attr.href]="sortDirection === 'asc' ? 'assets/ui-icons.svg#arrow-up' : 'assets/ui-icons.svg#arrow-down'" /></svg></span>
               }
             </button>
-            <button class="toggle-option" [class.active]="sortBy === 'category'" (click)="setSortBy('category')" title="Sort by category">
+            <button type="button" class="toggle-option" [class.active]="sortBy === 'category'" (click)="setSortBy('category')" title="Sort by category">
               Category
               @if (sortBy === 'category') {
                 <span class="sort-indicator"><svg class="ui-icon" aria-hidden="true"><use [attr.href]="sortDirection === 'asc' ? 'assets/ui-icons.svg#arrow-up' : 'assets/ui-icons.svg#arrow-down'" /></svg></span>
@@ -201,28 +201,28 @@
         <div class="toolbar-control">
           <span class="toolbar-label">Group</span>
           <div class="view-toggle view-toggle-text" aria-label="Group characters">
-            <button class="toggle-option" [class.active]="groupBy === 'none'" (click)="setGroupBy('none')" title="No grouping">Flat</button>
-            <button class="toggle-option" [class.active]="groupBy === 'category'" (click)="setGroupBy('category')" title="Group by category">Category</button>
-            <button class="toggle-option" [class.active]="groupBy === 'tag'" (click)="setGroupBy('tag')" title="Group by tag">Tag</button>
-            <button class="toggle-option" [class.active]="groupBy === 'cast'" (click)="setGroupBy('cast')" title="Group by cast">Cast</button>
-            <button class="toggle-option" [class.active]="groupBy === 'book'" (click)="setGroupBy('book')" title="Group by book">Book</button>
+            <button type="button" class="toggle-option" [class.active]="groupBy === 'none'" (click)="setGroupBy('none')" title="No grouping">Flat</button>
+            <button type="button" class="toggle-option" [class.active]="groupBy === 'category'" (click)="setGroupBy('category')" title="Group by category">Category</button>
+            <button type="button" class="toggle-option" [class.active]="groupBy === 'tag'" (click)="setGroupBy('tag')" title="Group by tag">Tag</button>
+            <button type="button" class="toggle-option" [class.active]="groupBy === 'cast'" (click)="setGroupBy('cast')" title="Group by cast">Cast</button>
+            <button type="button" class="toggle-option" [class.active]="groupBy === 'book'" (click)="setGroupBy('book')" title="Group by book">Book</button>
           </div>
         </div>
 
         <div class="view-toggle view-toggle-icons" aria-label="View mode">
-          <button class="toggle-option" [class.active]="viewMode === 'gallery'" (click)="setViewMode('gallery')" title="Gallery view" aria-label="Gallery view">
+          <button type="button" class="toggle-option" [class.active]="viewMode === 'gallery'" (click)="setViewMode('gallery')" title="Gallery view" aria-label="Gallery view">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
           </button>
-          <button class="toggle-option" [class.active]="viewMode === 'grid'" (click)="setViewMode('grid')" title="Grid view" aria-label="Grid view">
+          <button type="button" class="toggle-option" [class.active]="viewMode === 'grid'" (click)="setViewMode('grid')" title="Grid view" aria-label="Grid view">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="6" height="5" rx="1"/><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="1" y="9" width="6" height="5" rx="1"/><rect x="9" y="9" width="6" height="5" rx="1"/></svg>
           </button>
-          <button class="toggle-option" [class.active]="viewMode === 'list'" (click)="setViewMode('list')" title="List view" aria-label="List view">
+          <button type="button" class="toggle-option" [class.active]="viewMode === 'list'" (click)="setViewMode('list')" title="List view" aria-label="List view">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="4" height="4" rx="1"/><rect x="7" y="2" width="8" height="2" rx="1"/><rect x="7" y="5" width="6" height="1" rx=".5"/><rect x="1" y="10" width="4" height="4" rx="1"/><rect x="7" y="10" width="8" height="2" rx="1"/><rect x="7" y="13" width="6" height="1" rx=".5"/></svg>
           </button>
-          <button class="toggle-option" [class.active]="viewMode === 'compact'" (click)="setViewMode('compact')" title="Compact view" aria-label="Compact view">
+          <button type="button" class="toggle-option" [class.active]="viewMode === 'compact'" (click)="setViewMode('compact')" title="Compact view" aria-label="Compact view">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="14" height="2" rx="1"/><rect x="1" y="7" width="14" height="2" rx="1"/><rect x="1" y="12" width="14" height="2" rx="1"/></svg>
           </button>
-          <button class="toggle-option" [class.active]="viewMode === 'prompts'" (click)="setViewMode('prompts')" title="Prompts view: each character with its linked prompts" aria-label="Prompts view">
+          <button type="button" class="toggle-option" [class.active]="viewMode === 'prompts'" (click)="setViewMode('prompts')" title="Prompts view: each character with its linked prompts" aria-label="Prompts view">
             <svg class="ui-icon" aria-hidden="true" width="16" height="16"><use href="assets/ui-icons.svg#sparkles" /></svg>
           </button>
         </div>
@@ -245,8 +245,8 @@
         <div class="header-layout-utilities">
           @if (viewMode === 'list' || viewMode === 'compact' || viewMode === 'prompts') {
             <div class="column-toggle" aria-label="Column count">
-              <button class="toggle-option" [class.active]="columns === 1" (click)="setColumns(1)" title="Single column" aria-label="Single column"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1" width="12" height="14" rx="1" /></svg></button>
-              <button class="toggle-option" [class.active]="columns === 2" (click)="setColumns(2)" title="Two columns" aria-label="Two columns"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6.5" height="14" rx="1" /><rect x="8.5" y="1" width="6.5" height="14" rx="1" /></svg></button>
+              <button type="button" class="toggle-option" [class.active]="columns === 1" (click)="setColumns(1)" title="Single column" aria-label="Single column"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1" width="12" height="14" rx="1" /></svg></button>
+              <button type="button" class="toggle-option" [class.active]="columns === 2" (click)="setColumns(2)" title="Two columns" aria-label="Two columns"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6.5" height="14" rx="1" /><rect x="8.5" y="1" width="6.5" height="14" rx="1" /></svg></button>
             </div>
           }
           @if (viewMode === 'gallery') {
@@ -269,6 +269,7 @@
     <div class="page-actions">
       @if (currentProject) {
         <button
+          type="button"
           class="icon-btn refresh-btn"
           (click)="refreshCharacters()"
           [disabled]="!currentProject || isLoading"
@@ -284,6 +285,7 @@
       }
 
       <button appProjectReadOnly
+        type="button"
         class="btn btn-primary new-character-btn"
         (click)="createNewCharacter()"
         [disabled]="!currentProject"
@@ -316,32 +318,34 @@
         <div class="filters-sidebar-content">
           @if (collection === 'characters' && currentProject) {
             <section class="saved-filters" aria-labelledby="saved-filters-label">
-              <label id="saved-filters-label" for="saved-filter-select">Saved filters</label>
-              <select id="saved-filter-select" [ngModel]="selectedPresetId" (ngModelChange)="selectPreset($event)"
-                [disabled]="savingPresets">
-                <option value="">Choose a saved filter</option>
-                @for (preset of savedFilters; track preset.id) {
-                  <option [value]="preset.id">{{ preset.name }}</option>
+              <label id="saved-filters-label" class="form-label" for="saved-filter-select">Saved filters</label>
+              <div class="saved-filter-select-row">
+                <select id="saved-filter-select" class="form-control" [ngModel]="selectedPresetId" (ngModelChange)="selectPreset($event)"
+                  [disabled]="savingPresets">
+                  <option value="">Choose a saved filter</option>
+                  @for (preset of savedFilters; track preset.id) {
+                    <option [value]="preset.id">{{ preset.name }}</option>
+                  }
+                </select>
+                @if (selectedPreset) {
+                  <button type="button" class="btn btn-secondary" (click)="applyPreset()">Apply</button>
                 }
-              </select>
-              @if (selectedPreset) {
-                <button type="button" class="btn btn-secondary" (click)="applyPreset()">Apply</button>
-              }
+              </div>
               @if (!currentProject.readOnly) {
-                <label for="saved-filter-name">Preset name</label>
-                <input id="saved-filter-name" type="text" [(ngModel)]="presetName" [disabled]="savingPresets">
+                <label class="form-label" for="saved-filter-name">Preset name</label>
+                <input id="saved-filter-name" class="form-control" type="text" [(ngModel)]="presetName" placeholder="Filter name" [disabled]="savingPresets">
                 <div class="saved-filter-actions">
-                  <button type="button" class="btn btn-secondary" (click)="savePreset()"
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="savePreset()"
                     [disabled]="savingPresets || !presetName.trim() || !activeFilterCount">Save current</button>
                   @if (selectedPreset; as preset) {
-                    <button type="button" class="btn btn-secondary" (click)="renamePreset()"
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="renamePreset()"
                       [disabled]="savingPresets || !presetName.trim() || presetName.trim() === preset.name">Rename</button>
-                    <button type="button" class="btn btn-secondary" (click)="deletePreset()"
+                    <button type="button" class="btn btn-danger btn-sm" (click)="deletePreset()"
                       [disabled]="savingPresets">Delete</button>
                   }
                 </div>
               }
-              <div role="status">{{ presetNotice }}</div>
+              <div role="status" [hidden]="!presetNotice">{{ presetNotice }}</div>
             </section>
           }
           <app-character-filter
@@ -410,12 +414,13 @@
               selected</span
               >
             <button appProjectReadOnly
+              type="button"
               class="btn btn-secondary btn-sm"
               (click)="showCastNameFormDialog()"
               >
               Save Selection as Cast
             </button>
-            <button class="btn btn-link btn-sm" (click)="selectedCharacterIds = []">
+            <button type="button" class="btn btn-link btn-sm" (click)="selectedCharacterIds = []">
               Clear Selection
             </button>
           </div>
@@ -934,7 +939,7 @@
             @if (filteredCharacters.length === 0 && !isLoading) {
               <div class="empty-state">
                 <div class="empty-icon">
-                  <i class="icon-users"></i>
+                  <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#users" /></svg>
                 </div>
                 @if (drawerMode && !(
                   searchTerm ||
@@ -971,7 +976,7 @@
                     (povOnly && !drawerMode) ||
                     selectedPictureFilter
                   ) {
-                    <button class="btn btn-secondary" (click)="clearFilters()">Clear Filters</button>
+                    <button type="button" class="btn btn-secondary" (click)="clearFilters()">Clear Filters</button>
                   }
                   @if (
                     !searchTerm &&
@@ -982,7 +987,7 @@
                     (!povOnly || drawerMode) &&
                     !selectedPictureFilter
                   ) {
-                    <button appProjectReadOnly class="btn btn-primary" (click)="createNewCharacter()">
+                    <button appProjectReadOnly type="button" class="btn btn-primary" (click)="createNewCharacter()">
                       {{ drawerMode ? 'Create a Draft' : loreMode ? 'Create Your First Lore Figure' : 'Create Your First Character' }}
                     </button>
                   }

@@ -1,5 +1,5 @@
-<div class="plan-search-backdrop" (click)="dismiss.emit()">
-  <div class="plan-search" (click)="$event.stopPropagation()" role="dialog" aria-label="Search plan">
+<div class="modal-overlay plan-search-backdrop" (click)="dismiss.emit()">
+  <div class="modal-dialog plan-search" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Search plan">
     <div class="plan-search-input-row">
       <span class="plan-search-prompt" aria-hidden="true">›</span>
       <input

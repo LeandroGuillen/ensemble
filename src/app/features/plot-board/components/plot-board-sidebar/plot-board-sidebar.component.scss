@@ -67,7 +67,7 @@
 
 .plot-board-list-item {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   align-items: stretch;
   gap: 0;
   margin-bottom: var(--spacing-xs);
@@ -76,6 +76,10 @@
 
   &:hover {
     background: var(--color-bg-tertiary);
+  }
+
+  &.active {
+    background: var(--color-bg-elevated);
   }
 }
 
@@ -96,8 +100,6 @@
   }
 
   &.active {
-    background: var(--color-bg-elevated);
-
     .plot-board-list-title {
       color: var(--color-accent-primary);
       font-weight: 600;
@@ -123,16 +125,25 @@
 .plot-board-list-side-actions {
   flex-shrink: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-xs) var(--spacing-sm) var(--spacing-xs) 0;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: 0 var(--spacing-md) var(--spacing-sm);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
 
-.plot-board-list-item:hover .plot-board-list-side-actions {
+.plot-board-list-item:hover .plot-board-list-side-actions,
+.plot-board-list-item:focus-within .plot-board-list-side-actions,
+.plot-board-list-item.active .plot-board-list-side-actions {
   opacity: 1;
+}
+
+@media (hover: none), (max-width: 768px) {
+  .plot-board-list-side-actions {
+    opacity: 1;
+  }
 }
 
 .plot-board-list-action {
@@ -145,123 +156,26 @@
   font-weight: 500;
   color: var(--color-text-muted);
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none;
   white-space: nowrap;
-  text-align: right;
 
   &:hover {
     color: var(--color-text-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 }
 
 .plot-board-list-action-danger:hover {
-  color: var(--color-danger, #c44);
-}
-
-.rename-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
+  color: var(--color-error);
 }
 
 .rename-dialog {
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--spacing-lg);
-  max-width: 420px;
-  width: 90%;
-
-  h4 {
-    margin: 0 0 var(--spacing-sm);
-    font-size: 1rem;
-  }
-}
-
-.rename-hint {
-  font-size: 0.8125rem;
-  color: var(--color-text-muted);
-  margin: 0 0 var(--spacing-md);
-}
-
-.rename-input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: var(--spacing-sm);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-primary);
-  color: var(--color-text-primary);
-  margin-bottom: var(--spacing-sm);
+  max-width: 440px;
 }
 
 .rename-error {
-  color: var(--color-danger, #c44);
+  color: var(--color-error);
   font-size: 0.8125rem;
-  margin: 0 0 var(--spacing-sm);
-}
-
-.rename-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--spacing-sm);
-  margin-top: var(--spacing-md);
-}
-
-.btn-action {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-xs) var(--spacing-md);
-  background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  font-size: 0.8125rem;
-  transition: all var(--transition-fast);
-  white-space: nowrap;
-
-  &:hover {
-    color: var(--color-text-primary);
-    border-color: var(--color-accent-primary);
-    background: var(--color-bg-elevated);
-  }
-}
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--spacing-sm) var(--spacing-lg);
-  background: var(--color-accent-primary);
-  border: none;
-  border-radius: var(--radius-md);
-  color: var(--color-text-inverse);
-  cursor: pointer;
-  font-size: 0.875rem;
-  font-weight: 500;
-  transition: all var(--transition-fast);
-
-  &:hover {
-    background: var(--color-accent-secondary);
-  }
-}
-
-.btn-danger-outline {
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: transparent;
-  border: 1px solid var(--color-danger, #c44);
-  border-radius: var(--radius-md);
-  color: var(--color-danger, #c44);
-  cursor: pointer;
-  font-size: 0.8125rem;
-
-  &:hover {
-    background: rgba(204, 68, 68, 0.08);
-  }
+  margin: var(--spacing-sm) 0 0;
 }

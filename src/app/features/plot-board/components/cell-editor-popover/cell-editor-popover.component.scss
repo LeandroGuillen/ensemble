@@ -6,7 +6,7 @@
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -64,8 +64,8 @@
 }
 
 .cell-editor-swatches ::ng-deep .color-swatches {
-  max-width: 140px;
-  justify-content: flex-end;
+  max-width: 120px;
+  justify-content: flex-start;
 }
 
 .cell-edit-textarea {
@@ -89,6 +89,10 @@
 
   &::placeholder {
     color: var(--color-text-muted);
+  }
+
+  &:focus {
+    box-shadow: inset 0 0 0 1px var(--color-accent-primary);
   }
 }
 
@@ -114,13 +118,17 @@
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  padding: 3px var(--spacing-sm);
+  height: 26px;
+  padding: 0 var(--spacing-sm);
+  box-sizing: border-box;
   background: var(--color-accent-primary);
-  border: none;
-  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
   color: var(--color-text-inverse);
+  font-family: inherit;
   font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1;
   cursor: pointer;
   transition: background var(--transition-fast);
 
@@ -134,6 +142,13 @@
   align-items: center;
   gap: 2px;
   margin-left: 6px;
+
+  .shortcut-hint {
+    min-width: 16px;
+    height: 16px;
+    margin-left: 0;
+    padding: 0 4px;
+  }
 }
 
 .cell-save-kbd-plus {
@@ -143,14 +158,21 @@
 }
 
 .btn-delete-cell {
-  padding: 2px var(--spacing-sm);
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 var(--spacing-sm);
+  box-sizing: border-box;
   background: transparent;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--color-text-muted);
+  font-family: inherit;
   font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
 
   &:hover {
     color: var(--color-error);
@@ -158,12 +180,12 @@
   }
 
   &.btn-delete-confirm {
-    background: rgba(248, 113, 113, 0.12);
+    background: color-mix(in srgb, var(--color-error) 12%, transparent);
     border-color: var(--color-error);
     color: var(--color-error);
 
     &:hover {
-      background: rgba(248, 113, 113, 0.25);
+      background: color-mix(in srgb, var(--color-error) 24%, transparent);
     }
   }
 }

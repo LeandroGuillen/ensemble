@@ -12,9 +12,11 @@
           />
         @if (searchTerm) {
           <button
+            type="button"
             class="search-clear"
             (click)="clearSearchTerm()"
             title="Clear search"
+            aria-label="Clear search"
             >
             <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
           </button>
@@ -24,6 +26,7 @@
       <!-- View Mode Toggle -->
       <div class="view-toggle view-toggle-text">
         <button
+          type="button"
           class="toggle-option"
           [class.active]="viewMode === 'grid'"
           (click)="setViewMode('grid')"
@@ -32,6 +35,7 @@
           Grid
         </button>
         <button
+          type="button"
           class="toggle-option"
           [class.active]="viewMode === 'list'"
           (click)="setViewMode('list')"
@@ -41,7 +45,7 @@
         </button>
       </div>
 
-      <button appProjectReadOnly class="btn btn-primary" (click)="createNewCast()">
+      <button appProjectReadOnly type="button" class="btn btn-primary" (click)="createNewCast()">
         <svg class="ui-icon plus-glyph" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
         New Cast
       </button>
@@ -85,12 +89,12 @@
           }
           <div class="empty-state-actions">
             @if (searchTerm) {
-              <button class="btn btn-secondary" (click)="clearSearchTerm()">
+              <button type="button" class="btn btn-secondary" (click)="clearSearchTerm()">
                 Clear Search
               </button>
             }
             @if (!searchTerm) {
-              <button appProjectReadOnly class="btn btn-primary" (click)="createNewCast()">
+              <button appProjectReadOnly type="button" class="btn btn-primary" (click)="createNewCast()">
                 Create First Cast
               </button>
             }
@@ -149,9 +153,11 @@
               <!-- Card Actions -->
               <div class="cast-card-actions">
                 <button appProjectReadOnly
-                  class="btn-icon btn-danger"
+                  type="button"
+                  class="icon-btn delete-btn"
                   (click)="deleteCast(cast, $event)"
                   title="Delete cast"
+                  [attr.aria-label]="'Delete ' + cast.name"
                   >
                   <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#trash" /></svg>
                 </button>
@@ -212,9 +218,11 @@
               <!-- List Item Actions -->
               <div class="cast-list-item-actions">
                 <button appProjectReadOnly
+                  type="button"
                   class="text-action-danger"
                   (click)="deleteCast(cast, $event)"
                   title="Delete cast"
+                  [attr.aria-label]="'Delete ' + cast.name"
                   >
                   Delete
                 </button>

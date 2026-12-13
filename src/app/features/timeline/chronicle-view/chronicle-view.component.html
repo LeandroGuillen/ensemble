@@ -26,13 +26,13 @@
         @for (book of ctx!.books; track book.id) { <option [value]="book.id">{{ book.name }}</option> }
       </select>
     }
-    <label class="toggle" title="Births and deaths from characters, House reigns and book spans">
+    <label class="checkbox-label toggle" title="Births and deaths from characters, House reigns and book spans">
       <input type="checkbox" [(ngModel)]="showDerived" (ngModelChange)="rebuild()" /> Derived entries
     </label>
     <span class="grow"></span>
     <span class="count" aria-live="polite">{{ visibleCount }} of {{ totalCount }}</span>
-    <button appProjectReadOnly type="button" class="btn btn-secondary btn-sm" (click)="toggleComposer()" [attr.aria-expanded]="composerOpen" title="Type a whole entry on one line">Quick add</button>
-    <button appProjectReadOnly type="button" class="btn btn-primary btn-sm" (click)="newEntry()">
+    <button appProjectReadOnly type="button" class="btn btn-secondary" (click)="toggleComposer()" [attr.aria-expanded]="composerOpen" title="Type a whole entry on one line">Quick add</button>
+    <button appProjectReadOnly type="button" class="btn btn-primary" (click)="newEntry()">
       <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
       Add entry
     </button>
@@ -52,7 +52,7 @@
           (ngModelChange)="onQuickInput()"
           (keydown)="onQuickKeydown($event)"
         />
-        <button appProjectReadOnly type="button" class="btn btn-primary btn-sm" (click)="addQuick()" [disabled]="saving">Add</button>
+        <button appProjectReadOnly type="button" class="btn btn-primary" (click)="addQuick()" [disabled]="saving">Add</button>
       </div>
       @if (quick; as q) {
         <div class="parsed" aria-live="polite">
@@ -172,7 +172,7 @@
                         @for (id of item.people; track id) {
                           <span class="person"><app-pov-chip [characterId]="id" [name]="personName(id)" [thumbnail]="portrait(id)"></app-pov-chip>{{ personName(id) }}</span>
                         }
-                        @for (id of item.places; track id) { <span class="place">⌖ {{ placeName(id) }}</span> }
+                        @for (id of item.places; track id) { <span class="place"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg> {{ placeName(id) }}</span> }
                         @for (name of item.unresolved; track name) { <span class="unresolved" title="No character or location with this name">{{ name }}</span> }
                       </span>
                     }
@@ -204,12 +204,12 @@
       @if (form) {
         <form class="entry-form" (ngSubmit)="saveForm()">
           <div class="label">{{ form.line === null ? 'New entry' : 'Edit entry' }}</div>
-          <label for="entry-date">When</label>
+          <label class="form-label" for="entry-date">When</label>
           <input appProjectReadOnly id="entry-date" class="form-control mono" [class.invalid]="formDateInvalid" name="date" [(ngModel)]="form.date" placeholder="322-03-09, c. 1, 330 → 331" autocomplete="off" />
           <small class="field-hint" [class.warn]="formDateInvalid">{{ formDateStatus }}</small>
-          <label for="entry-title">Title</label>
+          <label class="form-label" for="entry-title">Title</label>
           <input appProjectReadOnly id="entry-title" class="form-control" name="title" [(ngModel)]="form.title" required autocomplete="off" />
-          <span id="entry-kind-label" class="label-inline">Kind</span>
+          <span id="entry-kind-label" class="form-label label-inline">Kind</span>
           <div class="kind-switch" role="group" aria-labelledby="entry-kind-label">
             <label class="kind-option">
               <input appProjectReadOnly type="radio" name="kind" value="event" [(ngModel)]="form.kind" />
@@ -221,10 +221,10 @@
             </label>
           </div>
 
-          <label for="entry-where">Where</label>
+          <label class="form-label" for="entry-where">Where</label>
           <div class="link-chips">
             @for (name of form.where; track name) {
-              <span class="link-chip">⌖ {{ name }}<button appProjectReadOnly type="button" (click)="removeLink('where', name)" [attr.aria-label]="'Remove ' + name">×</button></span>
+              <span class="link-chip"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg> {{ name }}<button appProjectReadOnly type="button" (click)="removeLink('where', name)" [attr.aria-label]="'Remove ' + name"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button></span>
             }
           </div>
           <select appProjectReadOnly id="entry-where" class="form-control" #wherePick (change)="addLink('where', wherePick.value); wherePick.value = ''">
@@ -232,10 +232,10 @@
             @for (location of ctx?.locations ?? []; track location.id) { <option [value]="location.name">{{ location.name }}</option> }
           </select>
 
-          <label for="entry-with">With</label>
+          <label class="form-label" for="entry-with">With</label>
           <div class="link-chips">
             @for (name of form.with; track name) {
-              <span class="link-chip">{{ name }}<button appProjectReadOnly type="button" (click)="removeLink('with', name)" [attr.aria-label]="'Remove ' + name">×</button></span>
+              <span class="link-chip">{{ name }}<button appProjectReadOnly type="button" (click)="removeLink('with', name)" [attr.aria-label]="'Remove ' + name"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button></span>
             }
           </div>
           <select appProjectReadOnly id="entry-with" class="form-control" #withPick (change)="addLink('with', withPick.value); withPick.value = ''">
@@ -244,7 +244,7 @@
           </select>
 
           @if (ctx?.books?.length) {
-            <span class="label-inline">Books</span>
+            <span class="form-label label-inline">Books</span>
             <div class="book-toggles">
               @for (book of ctx!.books; track book.id) {
                 <button appProjectReadOnly type="button" class="chip" [attr.aria-pressed]="form.books.includes(book.id)" (click)="toggleBook(book.id)">
@@ -254,12 +254,12 @@
             </div>
           }
 
-          <label for="entry-body">Notes</label>
+          <label class="form-label" for="entry-body">Notes</label>
           <textarea appProjectReadOnly id="entry-body" class="form-control" name="body" rows="6" [(ngModel)]="form.body" placeholder="What happened. [[Wikilinks]] work."></textarea>
 
           @if (formError) { <p class="form-error" role="alert">{{ formError }}</p> }
           <div class="actions">
-            <button type="button" class="btn btn-ghost btn-sm" (click)="cancelEdit()">Cancel</button>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="cancelEdit()">Cancel</button>
             <button appProjectReadOnly type="submit" class="btn btn-primary btn-sm" [disabled]="saving">{{ form.line === null ? 'Add entry' : 'Save' }}</button>
           </div>
           <p class="file-note">Saved to <code>{{ chroniclePath }}</code></p>
@@ -272,7 +272,7 @@
 
         @if (item.places.length) {
           <div class="label">Where</div>
-          @for (id of item.places; track id) { <a class="place-link" [routerLink]="['/location', id]">⌖ {{ placeName(id) }}</a> }
+          @for (id of item.places; track id) { <a class="place-link" [routerLink]="['/location', id]"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg> {{ placeName(id) }}</a> }
         }
         @if (item.houses.length) {
           <div class="label">House</div>
@@ -304,7 +304,7 @@
           <div class="actions">
             <button appProjectReadOnly type="button" class="btn btn-secondary btn-sm" (click)="editEntry(item)">Edit</button>
             <button type="button" class="btn btn-ghost btn-sm" (click)="openChronicleFile()">Open file</button>
-            <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm danger" (click)="deleteEntry(item)">Delete</button>
+            <button appProjectReadOnly type="button" class="btn btn-danger btn-sm" (click)="deleteEntry(item)">Delete</button>
           </div>
         } @else if (item.derivedFrom) {
           @if (item.body) { <p class="small">{{ plainBody(item.body) }}</p> }

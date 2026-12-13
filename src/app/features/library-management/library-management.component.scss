@@ -6,6 +6,15 @@
   background: var(--color-bg-primary);
 }
 
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  row-gap: var(--spacing-xs);
+}
+
 .library-content {
   flex: 1;
   min-height: 0;
@@ -31,18 +40,8 @@
   min-height: 300px;
 
   .spinner {
-    width: 36px;
-    height: 36px;
-    border: 3px solid var(--color-border);
-    border-top-color: var(--color-accent-primary);
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-    margin-bottom: var(--spacing-lg);
+    margin-bottom: var(--spacing-md);
   }
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
 }
 
 // Error banner
@@ -64,8 +63,8 @@
 
   // Subtle pattern
   background: 
-    linear-gradient(90deg, transparent 0%, rgba(229, 168, 85, 0.02) 50%, transparent 100%),
-    repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(229, 168, 85, 0.01) 2px, rgba(229, 168, 85, 0.01) 4px);
+    linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-accent-primary) 2%, transparent) 50%, transparent 100%),
+    repeating-linear-gradient(90deg, transparent, transparent 2px, color-mix(in srgb, var(--color-accent-primary) 1%, transparent) 2px, color-mix(in srgb, var(--color-accent-primary) 1%, transparent) 4px);
   border-radius: var(--radius-lg);
 
   // Shelf edge
@@ -87,8 +86,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 200px;
+  padding: var(--spacing-3xl);
+  min-height: 360px;
   text-align: center;
+  background: var(--color-bg-secondary);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-xl);
 }
 
 .empty-book-placeholder {
@@ -227,7 +230,7 @@
 
   &.danger:hover:not(:disabled) {
     color: var(--color-error);
-    background: rgba(248, 113, 113, 0.1);
+    background: color-mix(in srgb, var(--color-error) 10%, transparent);
   }
 
   &:disabled {
@@ -580,58 +583,9 @@
   opacity: 0.5;
 }
 
-// Simple series/saga modals
-.simple-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: var(--spacing-lg);
-}
-
-.simple-modal {
-  width: 100%;
-  max-width: 420px;
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--spacing-xl);
-  box-shadow: var(--shadow-card);
-
-  h2 {
-    margin: 0 0 var(--spacing-lg);
-    font-size: 1.25rem;
-  }
-
-  .form-group {
-    margin-bottom: var(--spacing-md);
-
-    label {
-      display: block;
-      margin-bottom: 4px;
-      font-size: 0.8125rem;
-      color: var(--color-text-secondary);
-    }
-  }
-
-  .form-control {
-    width: 100%;
-    padding: 8px 10px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    // background-color, not the shorthand: the shorthand would erase the
-    // shared select chevron (a background-image).
-    background-color: var(--color-bg-secondary);
-    color: var(--color-text-primary);
-    font: inherit;
-  }
-
-  select.form-control {
-    padding-right: 36px;
-  }
+// Series/saga modal specifics (base chrome comes from global _modals.scss)
+.modal-dialog.series-saga-modal {
+  max-width: 440px;
 }
 
 .series-color-picker {
@@ -641,39 +595,16 @@
 }
 
 .series-color-native {
-  -webkit-appearance: none;
-  appearance: none;
   width: 48px;
-  height: 32px;
-  padding: 0;
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  cursor: pointer;
-  overflow: hidden;
-
-  &::-webkit-color-swatch-wrapper {
-    padding: 0;
-  }
-
-  &::-webkit-color-swatch {
-    border: none;
-    border-radius: 2px;
-  }
-
-  &::-moz-color-swatch {
-    border: none;
-    border-radius: 2px;
-  }
 }
 
-.simple-modal .color-preset-swatches {
+.series-saga-modal .color-preset-swatches {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.simple-modal .color-preset {
+.series-saga-modal .color-preset {
   width: 24px;
   height: 24px;
   border: 2px solid var(--color-border);
@@ -690,19 +621,12 @@
 
   &.selected {
     border-color: var(--color-text-primary);
-    box-shadow: 0 0 0 2px var(--color-bg-primary), 0 0 0 4px var(--color-text-primary);
+    box-shadow: 0 0 0 2px var(--color-bg-secondary), 0 0 0 4px var(--color-text-primary);
   }
 }
 
-.simple-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  margin-top: var(--spacing-lg);
-
-  .spacer {
-    flex: 1;
-  }
+.series-saga-modal .modal-actions .spacer {
+  flex: 1;
 }
 
 // Book slots. While a book is dragged its own slot collapses (lifted) and a
@@ -952,7 +876,7 @@ $book-move: 220ms cubic-bezier(0.2, 0, 0, 1);
 
 .book-row-code {
   flex-shrink: 0;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-accent-primary);

@@ -55,7 +55,7 @@
         </div>
       </div>
       <div class="form-group">
-        <label for="connectionLabel">Label:</label>
+        <label class="form-label" for="connectionLabel">Label</label>
         <input appProjectReadOnly
           type="text"
           id="connectionLabel"
@@ -80,15 +80,15 @@
         ></app-color-selector>
       </div>
       <div class="form-group checkbox-group">
-        <label>
+        <label class="checkbox-label">
           <input appProjectReadOnly type="checkbox" [(ngModel)]="form.arrowFrom" name="arrowFrom" />
-          Arrow to source
+          <span>Arrow to source</span>
         </label>
       </div>
       <div class="form-group checkbox-group">
-        <label>
+        <label class="checkbox-label">
           <input appProjectReadOnly type="checkbox" [(ngModel)]="form.arrowTo" name="arrowTo" />
-          Arrow to target
+          <span>Arrow to target</span>
         </label>
       </div>
       <div class="modal-actions">

@@ -7,16 +7,10 @@
     <h3 class="plot-board-sidebar-title">Plot boards</h3>
     <div class="plot-board-sidebar-actions">
       <button type="button" class="icon-btn" (click)="refreshList()" title="Refresh list from disk" aria-label="Refresh list from disk">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="23 4 23 10 17 10"></polyline>
-          <polyline points="1 20 1 14 7 14"></polyline>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-        </svg>
+        <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg>
       </button>
       <button appProjectReadOnly type="button" class="icon-btn" (click)="openNewPlotBoardDialog()" title="New plot board" aria-label="New plot board">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <path d="M8 3V13M3 8H13" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
+        <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
       </button>
       <button
         type="button"
@@ -27,15 +21,13 @@
         title="Hide sidebar"
         aria-label="Hide sidebar"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="15 18 9 12 15 6"></polyline>
-        </svg>
+        <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-left" /></svg>
       </button>
     </div>
   </div>
   <ul class="plot-board-list">
     @for (rel of plotboardPaths; track rel) {
-      <li class="plot-board-list-item">
+      <li class="plot-board-list-item" [class.active]="isCurrentPath(rel)">
         <a
           class="plot-board-list-hit"
           [class.active]="isCurrentPath(rel)"
@@ -74,58 +66,80 @@
 </aside>
 
 @if (showRenameDialog) {
-  <div class="rename-overlay" (click)="cancelRename()">
-    <div class="rename-dialog" (click)="$event.stopPropagation()">
-      <h4>Rename plot board file</h4>
-      <p class="rename-hint">The file will be renamed using a slug (no spaces). If a file already exists with that name, rename is blocked.</p>
-      <input type="text" class="rename-input" [(ngModel)]="renameValue" (keydown.escape)="cancelRename()" />
-      @if (renameError) {
-        <p class="rename-error">{{ renameError }}</p>
-      }
-      <div class="rename-actions">
-        <button type="button" class="btn-action" (click)="cancelRename()">Cancel</button>
-        <button appProjectReadOnly type="button" class="btn-primary" (click)="applyRename()">Rename</button>
+  <div class="modal-overlay rename-overlay" (click)="cancelRename()">
+    <div class="modal-dialog rename-dialog" role="dialog" aria-modal="true" aria-labelledby="rename-pb-title" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="rename-pb-title">Rename plot board file</h3>
+        <button type="button" class="close-btn" (click)="cancelRename()" aria-label="Close dialog">
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="form-help rename-hint">The file will be renamed using a slug (no spaces). If a file already exists with that name, rename is blocked.</p>
+        <input type="text" class="form-control rename-input" [(ngModel)]="renameValue" (keydown.escape)="cancelRename()" aria-label="Plot board filename" />
+        @if (renameError) {
+          <p class="rename-error" role="alert">{{ renameError }}</p>
+        }
+        <div class="modal-actions rename-actions">
+          <button type="button" class="btn btn-secondary" (click)="cancelRename()">Cancel</button>
+          <button appProjectReadOnly type="button" class="btn btn-primary" (click)="applyRename()">Rename</button>
+        </div>
       </div>
     </div>
   </div>
 }
 
 @if (showNewPlotBoardDialog) {
-  <div class="rename-overlay" (click)="cancelNewPlotBoard()">
-    <div class="rename-dialog" (click)="$event.stopPropagation()">
-      <h4>New plot board</h4>
-      <p class="rename-hint">Saved at the project root as <code>&lt;slug&gt;.plotboard.md</code>. The name is turned into a safe filename (no spaces).</p>
-      <input
-        type="text"
-        class="rename-input"
-        [(ngModel)]="newPlotBoardName"
-        (keydown.escape)="cancelNewPlotBoard()"
-        (keydown.enter)="applyNewPlotBoard()"
-        placeholder="e.g. Main arc"
-      />
-      @if (newPlotBoardError) {
-        <p class="rename-error">{{ newPlotBoardError }}</p>
-      }
-      <div class="rename-actions">
-        <button type="button" class="btn-action" (click)="cancelNewPlotBoard()">Cancel</button>
-        <button appProjectReadOnly type="button" class="btn-primary" (click)="applyNewPlotBoard()">Create</button>
+  <div class="modal-overlay rename-overlay" (click)="cancelNewPlotBoard()">
+    <div class="modal-dialog rename-dialog" role="dialog" aria-modal="true" aria-labelledby="new-pb-title" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="new-pb-title">New plot board</h3>
+        <button type="button" class="close-btn" (click)="cancelNewPlotBoard()" aria-label="Close dialog">
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="form-help rename-hint">Saved at the project root as <code>&lt;slug&gt;.plotboard.md</code>. The name is turned into a safe filename (no spaces).</p>
+        <input
+          type="text"
+          class="form-control rename-input"
+          [(ngModel)]="newPlotBoardName"
+          (keydown.escape)="cancelNewPlotBoard()"
+          (keydown.enter)="applyNewPlotBoard()"
+          placeholder="e.g. Main arc"
+          aria-label="New plot board name"
+        />
+        @if (newPlotBoardError) {
+          <p class="rename-error" role="alert">{{ newPlotBoardError }}</p>
+        }
+        <div class="modal-actions rename-actions">
+          <button type="button" class="btn btn-secondary" (click)="cancelNewPlotBoard()">Cancel</button>
+          <button appProjectReadOnly type="button" class="btn btn-primary" (click)="applyNewPlotBoard()">Create</button>
+        </div>
       </div>
     </div>
   </div>
 }
 
 @if (showDeletePlotBoardDialog) {
-  <div class="rename-overlay" (click)="cancelDeletePlotBoard()">
-    <div class="rename-dialog" (click)="$event.stopPropagation()">
-      <h4>Delete plot board?</h4>
-      @if (deleteDialogPath; as path) {
-        <p class="rename-hint">
-          Delete <strong>{{ displayStem(path) }}</strong> from disk? Plot boards aren't moved to Trash yet, so this is permanent.
-        </p>
-      }
-      <div class="rename-actions">
-        <button type="button" class="btn-action" (click)="cancelDeletePlotBoard()">Cancel</button>
-        <button appProjectReadOnly type="button" class="btn-danger-outline" (click)="confirmDeletePlotBoard()">Delete</button>
+  <div class="modal-overlay rename-overlay" (click)="cancelDeletePlotBoard()">
+    <div class="modal-dialog rename-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-pb-title" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="delete-pb-title">Delete plot board?</h3>
+        <button type="button" class="close-btn" (click)="cancelDeletePlotBoard()" aria-label="Close dialog">
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        @if (deleteDialogPath; as path) {
+          <p class="form-help rename-hint">
+            Delete <strong>{{ displayStem(path) }}</strong> from disk? Plot boards aren't moved to Trash yet, so this is permanent.
+          </p>
+        }
+        <div class="modal-actions rename-actions">
+          <button type="button" class="btn btn-secondary" (click)="cancelDeletePlotBoard()">Cancel</button>
+          <button appProjectReadOnly type="button" class="btn btn-danger" (click)="confirmDeletePlotBoard()">Delete</button>
+        </div>
       </div>
     </div>
   </div>

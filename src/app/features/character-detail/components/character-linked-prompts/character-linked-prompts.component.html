@@ -3,7 +3,7 @@
      count in the summary so the section still says what it holds. -->
 <details class="panel prompts-panel" [open]="open" (toggle)="onToggle($event)">
   <summary class="panel-header prompts-summary">
-    <svg class="prompts-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg class="ui-icon prompts-chevron" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-right" /></svg>
     <span class="prompts-summary-text">
       <h3 class="panel-title">Prompts <span class="prompts-count">{{ linked.length }}</span></h3>
       <span class="panel-subtitle">Prompt files linked to this character, kept in the Prompts section</span>
@@ -15,7 +15,7 @@
       <article class="linked-prompt">
         <header class="linked-prompt-header">
           <button type="button" class="linked-prompt-name" (click)="openPrompt(item.file)" title="Open in Prompts">
-            {{ item.file.name }}
+            <span class="linked-prompt-title">{{ item.file.name }}</span>
             @if (item.file.folder) {
               <span class="linked-prompt-folder">{{ item.file.folder }}/</span>
             }

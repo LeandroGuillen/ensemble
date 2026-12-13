@@ -1,5 +1,5 @@
 <div class="color-selector">
-  <label [for]="'colorPicker-' + label">{{ label }}:</label>
+  <label class="form-label" [for]="'colorPicker-' + label">{{ label }}:</label>
   <div class="color-selector-content">
     <input
       type="color"
@@ -17,6 +17,8 @@
               class="color-swatch"
               [style.background-color]="usedColor"
               [title]="usedColor"
+              [attr.aria-label]="'Select color ' + usedColor"
+              [attr.aria-pressed]="color === usedColor"
               (click)="selectColor(usedColor)"
               [class.active]="color === usedColor"
             ></button>

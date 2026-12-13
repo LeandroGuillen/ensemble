@@ -60,12 +60,12 @@
       </button>
       <button appProjectReadOnly
         type="button"
-        class="btn-icon-sm btn-danger"
+        class="btn-icon-sm is-danger"
         (click)="onDeleteClick(thread.id, $event)"
         title="Delete thread"
         [attr.aria-label]="'Delete thread ' + thread.name"
       >
-        &times;
+        <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
       </button>
     </div>
   }

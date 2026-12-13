@@ -1,6 +1,9 @@
 @if (visible) {
   <details class="mentioned-in">
-    <summary class="mentioned-in-summary">Mentioned in ({{ total }})</summary>
+    <summary class="mentioned-in-summary">
+      <svg class="ui-icon mentioned-in-chevron" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-right" /></svg>
+      <span>Mentioned in ({{ total }})</span>
+    </summary>
     <div class="mentioned-in-body">
       @for (group of groups; track group.key) {
         <div class="mention-group">

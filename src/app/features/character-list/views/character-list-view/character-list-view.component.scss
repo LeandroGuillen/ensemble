@@ -10,11 +10,11 @@
   }
 
   &.single-column {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: 1fr;
   }
 
   &.two-columns {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: 1fr 1fr;
     gap: var(--spacing-md);
 
     @media (max-width: 1023px) {
@@ -43,7 +43,7 @@
 
   &.selected {
     border-color: var(--color-accent-primary);
-    background-color: rgba(229, 168, 85, 0.1);
+    background-color: color-mix(in srgb, var(--color-accent-primary) 10%, transparent);
     box-shadow: 0 0 0 1px var(--color-accent-primary);
   }
 }
@@ -117,9 +117,8 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
   flex: 0 0 auto;
-  // The name wins over the category label when the row is tight.
-  max-width: 72%;
 }
 
 .pov-star {
@@ -188,8 +187,8 @@
 // Multi-selected state
 .character-item.multi-selected {
   border-color: var(--color-accent-primary);
-  background-color: rgba(229, 168, 85, 0.08);
-  box-shadow: 0 0 0 2px rgba(229, 168, 85, 0.2);
+  background-color: color-mix(in srgb, var(--color-accent-primary) 8%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent-primary) 20%, transparent);
 }
 
 // Responsive breakpoint for reverting to single column
@@ -215,13 +214,11 @@
     -webkit-box-orient: vertical;
   }
 }
-.character-item.dnd-enabled,
-.gallery-item.dnd-enabled {
+.character-item.dnd-enabled {
   cursor: grab;
 }
 
-.character-item.dnd-enabled:active,
-.gallery-item.dnd-enabled:active {
+.character-item.dnd-enabled:active {
   cursor: grabbing;
 }
 
@@ -252,7 +249,7 @@
   max-width: 100%;
   padding: 0 10px;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--color-bg-tertiary);
   color: var(--color-text-primary);
   font: inherit;
@@ -317,8 +314,8 @@
 
   .icon-btn {
     pointer-events: auto;
-    min-width: 28px;
-    min-height: 28px;
+    width: 32px;
+    height: 32px;
     background-color: color-mix(in srgb, var(--color-bg-primary) 85%, transparent);
     color: var(--color-text-primary);
     border: 1px solid var(--color-border);

@@ -45,7 +45,7 @@ describe('Book editor layout', () => {
   it('keeps all actions visible when content scrolls on a short screen', () => {
     const page = fixture.nativeElement.querySelector('.book-editor-page') as HTMLElement;
     const content = fixture.nativeElement.querySelector('.page-content') as HTMLElement;
-    const header = fixture.nativeElement.querySelector('.page-header') as HTMLElement;
+    const header = fixture.nativeElement.querySelector('.book-editor-header') as HTMLElement;
     page.style.maxHeight = '300px';
     page.style.transition = 'none';
     const actions = Array.from(header.querySelectorAll('button'));
@@ -63,7 +63,7 @@ describe('Book editor layout', () => {
 
   it('submits the form from the top action bar', () => {
     const save = spyOn(fixture.componentInstance.save, 'emit');
-    fixture.nativeElement.querySelector('.page-header .btn-primary').click();
+    fixture.nativeElement.querySelector('.book-editor-header .btn-primary').click();
     expect(save).toHaveBeenCalledWith(jasmine.objectContaining({ name: 'Test book' }));
   });
 });

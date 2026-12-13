@@ -62,10 +62,10 @@
 
       <!-- Narrow windows: one compact picker instead of a sideways-scrolling list. -->
       <div class="settings-section-picker">
-        <label for="settings-section-select">Section</label>
+        <label class="form-label" for="settings-section-select">Section</label>
         <select
           id="settings-section-select"
-          class="settings-section-select"
+          class="form-control settings-section-select"
           [ngModel]="activeSection"
           (ngModelChange)="selectSection($event)"
         >

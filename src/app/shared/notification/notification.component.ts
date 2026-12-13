@@ -78,6 +78,20 @@ export class NotificationComponent implements OnInit {
     }
   }
 
+  getIconId(type: string): string {
+    switch (type) {
+      case 'success':
+        return 'check-circle';
+      case 'error':
+        return 'x-circle';
+      case 'warning':
+        return 'alert-triangle';
+      case 'info':
+      default:
+        return 'info';
+    }
+  }
+
   getIconClass(type: string): string {
     switch (type) {
       case 'success':

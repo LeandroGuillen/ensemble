@@ -85,7 +85,7 @@ describe('HierarchiesComponent', () => {
 
   function openChild(id = 'aether'): void {
     click(card(id));
-    click(button('+ Create child from this card'));
+    click(button('Create child from this card'));
   }
 
   function enter(input: HTMLInputElement | null, value: string): void {

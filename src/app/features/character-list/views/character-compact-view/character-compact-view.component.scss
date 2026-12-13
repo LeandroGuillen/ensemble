@@ -10,11 +10,11 @@
   }
 
   &.single-column {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: 1fr;
   }
 
   &.two-columns {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: 1fr 1fr;
     gap: var(--spacing-xs);
 
     @media (max-width: 1023px) {
@@ -44,7 +44,7 @@
 
   &.selected {
     border-color: var(--color-accent-primary);
-    background-color: rgba(229, 168, 85, 0.1);
+    background-color: color-mix(in srgb, var(--color-accent-primary) 10%, transparent);
     box-shadow: 0 0 0 1px var(--color-accent-primary);
   }
 }
@@ -95,8 +95,7 @@
   align-items: center;
   gap: var(--spacing-sm);
   min-width: 0;
-  flex: 0 1 auto;
-  max-width: 55%;
+  flex: 1 1 auto;
   overflow: hidden;
 }
 
@@ -193,8 +192,8 @@
 // Multi-selected state
 .character-item.multi-selected {
   border-color: var(--color-accent-primary);
-  background-color: rgba(229, 168, 85, 0.08);
-  box-shadow: 0 0 0 2px rgba(229, 168, 85, 0.2);
+  background-color: color-mix(in srgb, var(--color-accent-primary) 8%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent-primary) 20%, transparent);
 }
 
 // Responsive breakpoint for reverting to single column
@@ -209,13 +208,11 @@
     gap: 2px;
   }
 }
-.character-item.dnd-enabled,
-.gallery-item.dnd-enabled {
+.character-item.dnd-enabled {
   cursor: grab;
 }
 
-.character-item.dnd-enabled:active,
-.gallery-item.dnd-enabled:active {
+.character-item.dnd-enabled:active {
   cursor: grabbing;
 }
 

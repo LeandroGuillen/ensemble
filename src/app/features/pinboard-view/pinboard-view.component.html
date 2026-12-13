@@ -23,11 +23,8 @@
           <div class="empty-icon"><svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#pin" /></svg></div>
           <h3>Empty Cast</h3>
           <p>Add members to this cast to visualize their relationships. Every member appears on the pinboard.</p>
-          <button appProjectReadOnly class="btn btn-primary" (click)="openAddPinDialog()">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="2" fill="none" />
-              <path d="M8 5V11M5 8H11" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            </svg>
+          <button appProjectReadOnly type="button" class="btn btn-primary" (click)="openAddPinDialog()">
+            <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
             Add Your First Member
           </button>
         </div>
@@ -44,7 +41,8 @@
         !showEditDialog &&
         !showAddPinDialog
       ) {
-        <div
+        <button
+          type="button"
           appProjectReadOnly
           class="connection-plus-icon"
           [style.left.px]="interactionService.plusIconPosition!.x"
@@ -52,23 +50,22 @@
           (click)="onPlusIconClick($event)"
           (mousedown)="$event.stopPropagation()"
           title="Click to create a connection from this character"
+          aria-label="Create connection from this character"
           >
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="12" cy="12" r="10" fill="var(--color-accent-primary)" stroke="white" stroke-width="2"/>
-            <path d="M12 7V17M7 12H17" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
-        </div>
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
+        </button>
       }
 
       @if (interactionService.connectionMode) {
         <div class="connection-mode-indicator">
           <p>Click on another character to create a connection</p>
-          <button class="btn-cancel-connection" (click)="exitConnectionMode()">Cancel</button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="exitConnectionMode()">Cancel</button>
         </div>
       }
 
       @if (interactionService.hoveredNodeId && interactionService.getHoveredNodePosition()) {
-        <div
+        <button
+          type="button"
           appProjectReadOnly
           class="node-delete-icon"
           [style.left.px]="interactionService.getHoveredNodePosition()?.x"
@@ -77,11 +74,10 @@
           (mouseenter)="$event.stopPropagation()"
           (mouseleave)="$event.stopPropagation()"
           title="Remove this member from the cast"
+          aria-label="Remove this member from the cast"
           >
-          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M2 4h12M5.333 4V2.667a1.333 1.333 0 0 1 1.334-1.334h2.666a1.333 1.333 0 0 1 1.334 1.334V4m2 0v9.333a1.333 1.333 0 0 1-1.334 1.334H4.667a1.333 1.333 0 0 1-1.334-1.334V4h9.334z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </div>
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#trash" /></svg>
+        </button>
       }
     </div>
   </div>

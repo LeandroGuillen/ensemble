@@ -2,7 +2,7 @@
   <!-- Loading State -->
   @if (loading) {
     <div class="loading">
-      <div class="spinner"></div>
+      <div class="spinner spinner-lg"></div>
       <p>Loading settings...</p>
     </div>
   }
@@ -17,7 +17,8 @@
             <!-- Categories Section -->
             <section class="section categories-section" [settingsSearchable]="['Categories', categoryNamesSearch]">
               <div class="section-header">
-                <button appProjectReadOnly class="btn btn-primary" (click)="showAddCategoryForm()" [disabled]="saving">
+                <h2>Categories</h2>
+                <button appProjectReadOnly type="button" class="btn btn-primary" (click)="showAddCategoryForm()" [disabled]="saving">
                   <svg class="ui-icon icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
                   Add Category
                 </button>
@@ -27,7 +28,7 @@
                 <div class="form-card">
                   <div class="form-header">
                     <h3>Add New Category</h3>
-                    <button class="btn-close" (click)="cancelCategoryForm()" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+                    <button type="button" class="close-btn" (click)="cancelCategoryForm()" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
                   </div>
                   <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()">
                     <div class="form-group">
@@ -105,7 +106,7 @@
                       </button>
                       <button appProjectReadOnly type="submit" class="btn btn-primary" [disabled]="saving || categoryForm.invalid">
                         @if (saving) {
-                          <span class="spinner-small"></span>
+                          <span class="spinner spinner-sm" aria-hidden="true"></span>
                         }
                         Add Category
                       </button>
@@ -123,14 +124,7 @@
                     <!-- Drag Handle -->
                     @if (!editingCategory || editingCategory.id !== category.id) {
                       <div class="drag-handle" cdkDragHandle>
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                          <circle cx="6" cy="3" r="1.5"/>
-                          <circle cx="10" cy="3" r="1.5"/>
-                          <circle cx="6" cy="8" r="1.5"/>
-                          <circle cx="10" cy="8" r="1.5"/>
-                          <circle cx="6" cy="13" r="1.5"/>
-                          <circle cx="10" cy="13" r="1.5"/>
-                        </svg>
+                        <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#grip" /></svg>
                       </div>
                     }
                     <!-- Regular item display -->
@@ -223,7 +217,7 @@
                           <div class="inline-form-actions">
                             <button appProjectReadOnly type="submit" class="btn-link btn-save" [disabled]="saving || categoryForm.invalid">
                               @if (saving) {
-                                <span class="spinner-small"></span>
+                                <span class="spinner spinner-sm" aria-hidden="true"></span>
                               }
                               @if (!saving) {
                                 <span>Save</span>
@@ -274,7 +268,8 @@
             <!-- Tags Section -->
             <section class="section tags-section" [settingsSearchable]="['Tags', tagNamesSearch]">
               <div class="section-header">
-                <button appProjectReadOnly class="btn btn-primary" (click)="showAddTagForm()" [disabled]="saving">
+                <h2>Tags</h2>
+                <button appProjectReadOnly type="button" class="btn btn-primary" (click)="showAddTagForm()" [disabled]="saving">
                   <svg class="ui-icon icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
                   Add Tag
                 </button>
@@ -284,7 +279,7 @@
                 <div class="form-card">
                   <div class="form-header">
                     <h3>Add New Tag</h3>
-                    <button class="btn-close" (click)="cancelTagForm()" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+                    <button type="button" class="close-btn" (click)="cancelTagForm()" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
                   </div>
                   <form [formGroup]="tagForm" (ngSubmit)="saveTag()">
                     <div class="form-group">
@@ -345,7 +340,7 @@
                       </button>
                       <button appProjectReadOnly type="submit" class="btn btn-primary" [disabled]="saving || tagForm.invalid">
                         @if (saving) {
-                          <span class="spinner-small"></span>
+                          <span class="spinner spinner-sm" aria-hidden="true"></span>
                         }
                         Add Tag
                       </button>
@@ -363,14 +358,7 @@
                     <!-- Drag Handle -->
                     @if (!editingTag || editingTag.id !== tag.id) {
                       <div class="drag-handle" cdkDragHandle>
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                          <circle cx="6" cy="3" r="1.5"/>
-                          <circle cx="10" cy="3" r="1.5"/>
-                          <circle cx="6" cy="8" r="1.5"/>
-                          <circle cx="10" cy="8" r="1.5"/>
-                          <circle cx="6" cy="13" r="1.5"/>
-                          <circle cx="10" cy="13" r="1.5"/>
-                        </svg>
+                        <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#grip" /></svg>
                       </div>
                     }
                     <!-- Regular item display -->
@@ -441,7 +429,7 @@
                           <div class="inline-form-actions">
                             <button appProjectReadOnly type="submit" class="btn-link btn-save" [disabled]="saving || tagForm.invalid">
                               @if (saving) {
-                                <span class="spinner-small"></span>
+                                <span class="spinner spinner-sm" aria-hidden="true"></span>
                               }
                               @if (!saving) {
                                 <span>Save</span>
@@ -465,7 +453,8 @@
             <div class="categories-tags-container single-column">
             <section class="section" id="character-styles" [settingsSearchable]="['Character Styles', 'portrait', 'anime', 'default style', characterStylesLabel]">
               <div class="section-header">
-                <button appProjectReadOnly class="btn btn-primary" (click)="showAddCharacterStyleForm()" [disabled]="saving">
+                <h2>Character Styles</h2>
+                <button appProjectReadOnly type="button" class="btn btn-primary" (click)="showAddCharacterStyleForm()" [disabled]="saving">
                   <svg class="ui-icon icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
                   Add Style
                 </button>
@@ -475,7 +464,7 @@
                 <div class="form-card">
                   <div class="form-header">
                     <h3>Add New Style</h3>
-                    <button class="btn-close" (click)="cancelCharacterStyleForm()" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+                    <button type="button" class="close-btn" (click)="cancelCharacterStyleForm()" aria-label="Close"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
                   </div>
                   <form (ngSubmit)="addCharacterStyle()">
                     <div class="form-group">
@@ -502,7 +491,7 @@
                         [disabled]="!newCharacterStyleName.trim() || saving"
                       >
                         @if (saving) {
-                          <span class="spinner-small"></span>
+                          <span class="spinner spinner-sm" aria-hidden="true"></span>
                         }
                         Add Style
                       </button>
@@ -522,7 +511,7 @@
                       [attr.aria-label]="isDefaultCharacterStyle(style.id) ? 'Default style' : 'Set ' + style.name + ' as default'"
                       [disabled]="saving || isDefaultCharacterStyle(style.id)"
                       (click)="setDefaultCharacterStyle(style)"
-                    ><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#star" /></svg></button>
+                    ><svg class="ui-icon" aria-hidden="true"><use [attr.href]="isDefaultCharacterStyle(style.id) ? 'assets/ui-icons.svg#star-filled' : 'assets/ui-icons.svg#star'" /></svg></button>
                     <div class="item-content">
                       <div class="item-info">
                         <div class="item-name-row">
@@ -619,9 +608,9 @@
                 <div class="form-group" [settingsSearchable]="['Interface zoom', 'zoom', 'scale', zoomPercent + '%']">
                   <label>Interface zoom</label>
                   <div class="zoom-controls-inline">
-                    <button type="button" class="btn btn-secondary btn-zoom" (click)="zoomService.zoomOut()" [disabled]="!zoomService.canZoomOut()" title="Zoom out" aria-label="Zoom out"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#minus" /></svg></button>
+                    <button type="button" class="btn btn-secondary btn-icon btn-zoom" (click)="zoomService.zoomOut()" [disabled]="!zoomService.canZoomOut()" title="Zoom out" aria-label="Zoom out"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#minus" /></svg></button>
                     <span class="zoom-value">{{ zoomPercent }}%</span>
-                    <button type="button" class="btn btn-secondary btn-zoom" (click)="zoomService.zoomIn()" [disabled]="!zoomService.canZoomIn()" title="Zoom in" aria-label="Zoom in"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg></button>
+                    <button type="button" class="btn btn-secondary btn-icon btn-zoom" (click)="zoomService.zoomIn()" [disabled]="!zoomService.canZoomIn()" title="Zoom in" aria-label="Zoom in"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg></button>
                     <button type="button" class="btn btn-ghost btn-zoom-reset" (click)="zoomService.resetZoom()" [disabled]="zoomService.zoomLevel === 0" title="Reset to 100%">Reset</button>
                   </div>
                   <small class="form-help">Zoom the entire application interface. Preference is saved automatically.</small>
@@ -634,6 +623,7 @@
               <div class="section-header">
                 <h2>Color Palette</h2>
                 <button appProjectReadOnly
+                  type="button"
                   class="btn btn-secondary"
                   (click)="resetBaseColors()"
                   [disabled]="saving"
@@ -675,15 +665,17 @@
                                   class="color-text-inline"
                                   pattern="^#[0-9A-Fa-f]{6}$"
                                   >
-                                <button class="btn-icon" (click)="cancelEditingBaseColor()" title="Cancel"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+                                <button type="button" class="icon-btn" (click)="cancelEditingBaseColor()" title="Cancel" aria-label="Cancel"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
                               </div>
                             }
                           </div>
                           @if (editingBaseColorIndex !== i) {
                             <button appProjectReadOnly
-                              class="btn-icon"
+                              type="button"
+                              class="icon-btn"
                               (click)="startEditingBaseColor(i)"
                               title="Edit color"
+                              aria-label="Edit color"
                               [disabled]="saving"
                               >
                               <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>
@@ -705,6 +697,7 @@
                       </p>
                       <div class="form-actions-inline">
                         <button appProjectReadOnly
+                          type="button"
                           class="btn btn-secondary"
                           (click)="setThemeOverrides()"
                           [disabled]="saving"
@@ -714,6 +707,7 @@
                         </button>
                         @if (hasThemeOverrides()) {
                           <button appProjectReadOnly
+                            type="button"
                             class="btn btn-secondary"
                             (click)="removeThemeOverrides()"
                             [disabled]="saving"
@@ -744,6 +738,7 @@
                         pattern="^#[0-9A-Fa-f]{6}$"
                         >
                       <button appProjectReadOnly
+                        type="button"
                         class="btn btn-primary"
                         (click)="addExtraColor()"
                         [disabled]="saving || !newExtraColor"
@@ -762,9 +757,11 @@
                               <div class="color-value">{{ color }}</div>
                             </div>
                             <button appProjectReadOnly
-                              class="btn-icon btn-danger"
+                              type="button"
+                              class="icon-btn icon-btn-danger"
                               (click)="removeExtraColor(color)"
                               title="Remove color"
+                              aria-label="Remove color"
                               [disabled]="saving"
                               >
                               <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
@@ -938,10 +935,10 @@
                         [disabled]="checkingForUpdates || updateStatus.status === 'downloaded' || updateStatus.status === 'downloading'"
                         >
                         @if (checkingForUpdates) {
-                          <i class="icon-loader"></i>
+                          <span class="spinner spinner-sm" aria-hidden="true"></span>
                         }
                         @if (!checkingForUpdates) {
-                          <i class="icon-download"></i>
+                          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#download" /></svg>
                         }
                         {{ checkingForUpdates ? 'Checking…' : 'Check for updates' }}
                       </button>

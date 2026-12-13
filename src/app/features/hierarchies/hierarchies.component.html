@@ -329,7 +329,7 @@
             </section>
             @if (!readOnly) {
               <div class="inspector-section">
-                <button type="button" class="btn btn-primary btn-sm" [disabled]="!editable" (click)="openChild(node.characterId)">+ Create child from this card</button>
+                <button type="button" class="btn btn-primary btn-sm" [disabled]="!editable" (click)="openChild(node.characterId)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>Create child from this card</button>
                 <div class="inline-actions">
                   <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable" (click)="beginConnect(node.characterId, 'hierarchy')" title="Add a hierarchy link">Link child…</button>
                   <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable" (click)="beginConnect(node.characterId, 'lateral')" title="Add a lateral link">Link lateral…</button>
@@ -342,7 +342,7 @@
             @if (!readOnly) {
               <div class="inspector-section">
                 <button type="button" class="btn btn-secondary btn-sm" [disabled]="!editable" (click)="removeCard(node.characterId)">Remove from canvas</button>
-                <button type="button" class="btn btn-secondary btn-sm danger-text" [disabled]="!editable" (click)="removeCard(node.characterId, true)">Exclude from hierarchy</button>
+                <button type="button" class="btn btn-danger btn-sm" [disabled]="!editable" (click)="removeCard(node.characterId, true)">Exclude from hierarchy</button>
               </div>
             }
           </div>

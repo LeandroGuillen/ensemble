@@ -12,6 +12,7 @@
   flex-wrap: nowrap;
   gap: 0.35em;
   min-width: 0;
+  overflow: hidden;
   margin-left: 0.15em;
   font-family: var(--font-sans, inherit);
   font-size: 1rem;
@@ -57,7 +58,7 @@
 }
 
 .settings-nav {
-  border-right: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border-subtle);
   background: var(--color-bg-secondary);
   overflow-y: auto;
   padding: var(--spacing-md);
@@ -73,13 +74,20 @@
 
 .settings-search-input {
   width: 100%;
-  padding: var(--spacing-sm) 2rem var(--spacing-sm) var(--spacing-md);
+  height: var(--control-height);
+  box-sizing: border-box;
+  padding: 0 2rem 0 var(--spacing-md);
   background: var(--color-bg-tertiary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   color: var(--color-text-primary);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-family: inherit;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
 
   &::placeholder {
     color: var(--color-text-muted);
@@ -92,7 +100,7 @@
   &:focus {
     outline: none;
     border-color: var(--color-accent-primary);
-    box-shadow: 0 0 0 3px rgba(229, 168, 85, 0.1);
+    box-shadow: 0 0 0 3px var(--color-accent-subtle);
   }
 }
 
@@ -113,9 +121,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background var(--transition-fast), color var(--transition-fast);
 
   &:hover {
-    background: var(--color-bg-secondary);
+    background: var(--color-bg-hover);
     color: var(--color-text-primary);
   }
 }
@@ -156,6 +165,7 @@
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
 
   &:hover {
     background: var(--color-bg-tertiary);
@@ -163,15 +173,15 @@
   }
 
   &.active {
-    background: var(--color-bg-tertiary);
+    background: var(--selected-bg);
+    color: var(--selected-fg);
     box-shadow: inset 3px 0 0 var(--color-accent-primary);
-    color: var(--color-text-primary);
   }
 }
 
 .settings-search-result-label {
   font-size: 0.8125rem;
-  font-weight: 550;
+  font-weight: 600;
   line-height: 1.3;
 }
 
@@ -236,7 +246,9 @@
   font-size: 0.75rem;
   color: var(--color-text-muted);
   transition: transform var(--transition-fast);
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 
   &.expanded {
     transform: rotate(180deg);
@@ -299,16 +311,15 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .settings-panel-content {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: var(--spacing-lg) var(--spacing-xl) var(--spacing-xl);
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 64rem;
+  padding: var(--spacing-lg) var(--spacing-xl) var(--spacing-xl);
   // Section forms switch to label | field columns when the panel is wide.
   container-type: inline-size;
   container-name: settings-panel;
@@ -319,6 +330,11 @@
 }
 
 @media (max-width: 900px) {
+  .settings-header-dot,
+  .settings-header-description {
+    display: none;
+  }
+
   .settings-body {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
@@ -331,9 +347,13 @@
     align-items: flex-end;
     gap: var(--spacing-sm) var(--spacing-md);
     border-right: none;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border-subtle);
     overflow: visible;
     padding: var(--spacing-sm) var(--spacing-lg);
+  }
+
+  .settings-panel-content {
+    padding: var(--spacing-lg);
   }
 
   .settings-search {
@@ -344,25 +364,13 @@
   .settings-section-picker {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--spacing-xs);
     flex: 1 1 14rem;
 
     label {
-      font-size: 0.8125rem;
-      font-weight: 600;
+      margin-bottom: 0;
       color: var(--color-text-secondary);
     }
-  }
-
-  .settings-section-select {
-    min-height: 36px;
-    padding: 0 var(--spacing-md);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg-tertiary);
-    color: var(--color-text-primary);
-    font: inherit;
-    font-size: 0.9375rem;
   }
 
   // The picker replaces the list; search matches still show as a list.
@@ -373,5 +381,15 @@
   .settings-search-results,
   .settings-search-empty {
     flex-basis: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .settings-nav {
+    padding: var(--spacing-sm) var(--spacing-md);
+  }
+
+  .settings-panel-content {
+    padding: var(--spacing-md);
   }
 }

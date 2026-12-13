@@ -10,7 +10,7 @@
             @if (getFieldError('name')) { <p class="field-error">{{ getFieldError('name') }}</p> }
             <div class="alias-editor">
               @for (alias of aliases; track $index) {
-                <span class="alias-chip">{{ alias }}<button appProjectReadOnly type="button" class="alias-chip-remove" (click)="removeAlias($index)" [attr.aria-label]="'Remove alternative name ' + alias">×</button></span>
+                <span class="alias-chip">{{ alias }}<button appProjectReadOnly type="button" class="alias-chip-remove" (click)="removeAlias($index)" [attr.aria-label]="'Remove alternative name ' + alias"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button></span>
               }
               <input appProjectReadOnly class="alias-input" [value]="aliasDraft" (input)="onAliasInput($event)" (keydown)="onAliasKeydown($event)" (blur)="addAlias()" placeholder="+ a.k.a." aria-label="Add an alternative name (a.k.a.)" title="Press Enter or comma to add" />
             </div>
@@ -22,7 +22,9 @@
             <button appProjectReadOnly type="button" class="location-image" (click)="openImagePicker()" title="Change image"><img [src]="thumbnailPreviewUrl" [alt]="locationForm.get('name')?.value || 'Location'" /></button>
           }
           <details #actions class="location-actions">
-            <summary aria-label="Location actions" title="Location actions">•••</summary>
+            <summary class="icon-btn" aria-label="Location actions" title="Location actions">
+              <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#more-horizontal" /></svg>
+            </summary>
             <div class="actions-menu">
               @if (thumbnailPreviewUrl) { <button appProjectReadOnly type="button" (click)="removeThumbnail(); actions.open = false">Remove image</button> }
               @if (location) {
@@ -42,18 +44,18 @@
 
         <div class="location-properties">
           <div class="property">
-            <div class="field-heading"><label>Type</label><button type="button" class="info-button type-info" popovertarget="location-type-help" aria-label="Location types and examples">i</button></div>
+            <div class="field-heading"><label class="form-label">Type</label><button type="button" class="info-button type-info" popovertarget="location-type-help" aria-label="Location types and examples">i</button></div>
             <span id="locationTypeHint" class="sr-only">Choose a location type. Use the information button for examples.</span>
             <app-location-type-select appProjectReadOnly formControlName="type"></app-location-type-select>
           </div>
           <div class="property">
-            <label for="mapIcon">Icon</label>
+            <label class="form-label" for="mapIcon">Icon</label>
             <app-location-type-select appProjectReadOnly mode="icon" [locationType]="locationForm.get('type')?.value" formControlName="mapIcon"></app-location-type-select>
           </div>
         </div>
         @if (embedded) {
           <section class="destination-map-field">
-            <label for="destinationMap">Destination map</label>
+            <label class="form-label" for="destinationMap">Destination map</label>
             <select appProjectReadOnly id="destinationMap" class="form-control" formControlName="destinationMapId">
               <option value="">None</option>
               @for (map of destinationMaps; track map.id) { <option [value]="map.id">{{ map.name }}</option> }
@@ -66,10 +68,10 @@
           </section>
         }
         @if (bookSelectItems.length) {
-          <section class="books-field"><label>Books</label><app-multi-select-buttons appProjectReadOnly [items]="bookSelectItems" [selectedIds]="locationForm.get('books')?.value || []" (selectionChange)="onBooksChange($event)"></app-multi-select-buttons></section>
+          <section class="books-field"><label class="form-label">Books</label><app-multi-select-buttons appProjectReadOnly [items]="bookSelectItems" [selectedIds]="locationForm.get('books')?.value || []" (selectionChange)="onBooksChange($event)"></app-multi-select-buttons></section>
         }
         <section class="description-field">
-          <div class="field-heading"><label for="locationContent">Description</label><button type="button" class="info-button description-info" popovertarget="location-description-help" aria-label="Description formatting and links">i</button></div>
+          <div class="field-heading"><label class="form-label" for="locationContent">Description</label><button type="button" class="info-button description-info" popovertarget="location-description-help" aria-label="Description formatting and links">i</button></div>
           <app-markdown-editor appProjectReadOnly id="locationContent" class="description-editor" formControlName="content" placeholder="Describe this place…" [linkResolver]="linkResolver" [linkSuggestions]="linkSuggestions" (linkOpen)="openDescriptionLink($event)"></app-markdown-editor>
         </section>
         @for (record of location ? [location] : []; track record.id) {

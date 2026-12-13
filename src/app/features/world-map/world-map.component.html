@@ -7,49 +7,49 @@
     <details #options class="map-options">
       <summary class="icon-btn" title="Map options" aria-label="Map options"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#settings" /></svg></summary>
       <div class="map-options-panel">
-        <button class="option-action map-overflow-action" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="openMapForm('rename'); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>Rename map</button>
-        <button class="option-action map-overflow-action" [disabled]="mapBusy || backgroundBusy" (click)="loadAll(true); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg>Reload</button>
-        <button class="option-action map-overflow-action" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="duplicateActiveMap(); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#copy" /></svg>Duplicate map</button>
-        <button class="option-action" [disabled]="readOnly || mapBusy || backgroundBusy || areaSaving || maps.length <= 1" [title]="maps.length <= 1 ? 'Keep at least one map. Create another map first.' : 'Delete this map'" (click)="openDeleteMap(); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#trash" /></svg>Delete map…</button>
+        <button type="button" class="option-action map-overflow-action" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="openMapForm('rename'); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>Rename map</button>
+        <button type="button" class="option-action map-overflow-action" [disabled]="mapBusy || backgroundBusy" (click)="loadAll(true); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg>Reload</button>
+        <button type="button" class="option-action map-overflow-action" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="duplicateActiveMap(); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#copy" /></svg>Duplicate map</button>
+        <button type="button" class="option-action" [disabled]="readOnly || mapBusy || backgroundBusy || areaSaving || maps.length <= 1" [title]="maps.length <= 1 ? 'Keep at least one map. Create another map first.' : 'Delete this map'" (click)="openDeleteMap(); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#trash" /></svg>Delete map…</button>
         <div class="option-section">
           <span class="option-label">Markers</span>
           <div class="marker-switch" role="group" aria-label="Map markers">
-            <button title="Icon markers" aria-label="Icon markers" [class.active]="markerMode === 'icon'" [attr.aria-pressed]="markerMode === 'icon'" (click)="setMarkerMode('icon')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg></button>
-            <button title="Image markers" aria-label="Image markers" [class.active]="markerMode === 'image'" [attr.aria-pressed]="markerMode === 'image'" (click)="setMarkerMode('image')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#film" /></svg></button>
+            <button type="button" title="Icon markers" aria-label="Icon markers" [class.active]="markerMode === 'icon'" [attr.aria-pressed]="markerMode === 'icon'" (click)="setMarkerMode('icon')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg></button>
+            <button type="button" title="Image markers" aria-label="Image markers" [class.active]="markerMode === 'image'" [attr.aria-pressed]="markerMode === 'image'" (click)="setMarkerMode('image')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#film" /></svg></button>
           </div>
         </div>
         <div class="option-section background-options">
           <span class="option-label">Background</span>
           <input #backgroundInput type="file" [accept]="mapImageAccept" hidden (change)="uploadBackground($event)" />
-          <button class="option-action" [disabled]="readOnly || backgroundBusy" (click)="backgroundInput.click()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#folder" /></svg>{{ backgroundBusy ? 'Uploading…' : background ? 'Replace image…' : 'Upload image…' }}</button>
+          <button type="button" class="option-action" [disabled]="readOnly || backgroundBusy" (click)="backgroundInput.click()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#folder" /></svg>{{ backgroundBusy ? 'Uploading…' : background ? 'Replace image…' : 'Upload image…' }}</button>
           @if (background; as bg) {
             <span class="background-name" [title]="bg.name">{{ bg.name }}</span>
             <label class="opacity-control">Opacity<input #opacity type="range" min="0" max="1" step="0.05" [value]="bg.opacity" [disabled]="readOnly" (change)="setBackgroundOpacity(opacity.value)" /></label>
-            <div class="background-actions"><label><input type="checkbox" [checked]="bg.visible" [disabled]="readOnly" (change)="toggleBackground()" />Visible</label><button class="icon-btn" title="Remove background" aria-label="Remove background" [disabled]="readOnly || backgroundBusy" (click)="removeBackground()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#trash" /></svg></button></div>
+            <div class="background-actions"><label class="checkbox-label"><input type="checkbox" [checked]="bg.visible" [disabled]="readOnly" (change)="toggleBackground()" /><span>Visible</span></label><button type="button" class="icon-btn" title="Remove background" aria-label="Remove background" [disabled]="readOnly || backgroundBusy" (click)="removeBackground()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#trash" /></svg></button></div>
           }
         </div>
       </div>
     </details>
-    <button class="icon-btn" title="New map" aria-label="New map" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="openMapForm('create')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg></button>
-    <button class="map-inline-action" title="Rename map" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="openMapForm('rename')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>Rename map</button>
-    <button class="map-inline-action" title="Reload" [disabled]="mapBusy || backgroundBusy" (click)="loadAll(true)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg>Reload</button>
-    <button class="map-inline-action" title="Duplicate map" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="duplicateActiveMap()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#copy" /></svg>Duplicate map</button>
+    <button type="button" class="icon-btn" title="New map" aria-label="New map" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="openMapForm('create')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg></button>
+    <button type="button" class="map-inline-action" title="Rename map" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="openMapForm('rename')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>Rename map</button>
+    <button type="button" class="map-inline-action" title="Reload" [disabled]="mapBusy || backgroundBusy" (click)="loadAll(true)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg>Reload</button>
+    <button type="button" class="map-inline-action" title="Duplicate map" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="duplicateActiveMap()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#copy" /></svg>Duplicate map</button>
     <span class="toolbar-divider"></span>
-    <button class="btn btn-primary new-location-btn" title="Add a location (N). Tip: double-click or right-click the map to add one right there" [disabled]="readOnly || mapBusy || backgroundBusy || quickAddBusy" (click)="openQuickAdd('add', null)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg><span class="new-location-label">New location</span></button>
-    <button class="locations-trigger" title="Manage Locations" aria-label="Manage Locations" [disabled]="!state || mapBusy || backgroundBusy" (click)="openMembership()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg><span class="locations-label">Manage Locations</span><span class="toolbar-count">{{ mapLocations.length }}</span></button>
+    <button type="button" class="locations-trigger" title="Manage Locations" aria-label="Manage Locations" [disabled]="!state || mapBusy || backgroundBusy" (click)="openMembership()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg><span class="locations-label">Manage Locations</span><span class="toolbar-count">{{ mapLocations.length }}</span></button>
     <input class="form-control map-search" type="search" placeholder="Search this map…" aria-label="Search this map" [(ngModel)]="searchTerm" (ngModelChange)="filtersChanged()" />
-    <button #filterButton cdkOverlayOrigin #filterOrigin="cdkOverlayOrigin" class="icon-btn" title="Filter this map" aria-label="Filter this map" [attr.aria-expanded]="filtersOpen" [class.active]="filtersOpen" (click)="filtersOpen = !filtersOpen"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#sort" /></svg></button>
+    <button type="button" #filterButton cdkOverlayOrigin #filterOrigin="cdkOverlayOrigin" class="icon-btn" title="Filter this map" aria-label="Filter this map" [attr.aria-expanded]="filtersOpen" [class.active]="filtersOpen" (click)="filtersOpen = !filtersOpen"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#filter" /></svg></button>
+    <button type="button" class="btn btn-primary new-location-btn" title="Add a location (N). Tip: double-click or right-click the map to add one right there" [disabled]="readOnly || mapBusy || backgroundBusy || quickAddBusy" (click)="openQuickAdd('add', null)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg><span class="new-location-label">New location</span></button>
   </header>
   <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="filterOrigin"
     [cdkConnectedOverlayOpen]="filtersOpen" [cdkConnectedOverlayPositions]="filterPositions"
     [cdkConnectedOverlayFlexibleDimensions]="true" [cdkConnectedOverlayPush]="false" [cdkConnectedOverlayViewportMargin]="8"
     (overlayOutsideClick)="onFilterOutsideClick($event)" (detach)="filtersOpen = false">
         <div class="map-filter-panel" aria-label="Map filters">
-          <div class="filter-heading"><strong>Filter view</strong><button class="icon-btn" title="Close filters" aria-label="Close filters" (click)="filtersOpen = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button></div>
-          <label>Book<select class="form-control" [(ngModel)]="selectedBook" (ngModelChange)="filtersChanged()"><option value="">All books</option>@for (book of books; track book.id) { <option [value]="book.id">{{ bookLabel(book) }}</option> }</select></label>
-          <div class="filter-types" aria-label="Filter by type">@for (type of locationTypes; track type.value) { <button class="icon-btn" [class.active]="selectedType === type.value" [attr.aria-pressed]="selectedType === type.value" [title]="type.label" [attr.aria-label]="'Filter ' + type.label" (click)="selectedType = selectedType === type.value ? '' : type.value; filtersChanged()"><svg class="ui-icon" aria-hidden="true"><use [attr.href]="'assets/ui-icons.svg#' + type.icon" /></svg></button> }</div>
-          <label>Images<select class="form-control" [(ngModel)]="selectedPictureFilter" (ngModelChange)="filtersChanged()"><option value="">All images</option><option value="with">With image</option><option value="without">Without image</option></select></label>
-          <button class="option-action" (click)="clearFilters()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>Clear filters</button>
+          <div class="filter-heading"><strong>Filter view</strong><button type="button" class="icon-btn" title="Close filters" aria-label="Close filters" (click)="filtersOpen = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button></div>
+          <label><span class="form-label">Book</span><select class="form-control" [(ngModel)]="selectedBook" (ngModelChange)="filtersChanged()"><option value="">All books</option>@for (book of books; track book.id) { <option [value]="book.id">{{ bookLabel(book) }}</option> }</select></label>
+          <div class="filter-types" aria-label="Filter by type">@for (type of locationTypes; track type.value) { <button type="button" class="icon-btn" [class.active]="selectedType === type.value" [attr.aria-pressed]="selectedType === type.value" [title]="type.label" [attr.aria-label]="'Filter ' + type.label" (click)="selectedType = selectedType === type.value ? '' : type.value; filtersChanged()"><svg class="ui-icon" aria-hidden="true"><use [attr.href]="'assets/ui-icons.svg#' + type.icon" /></svg></button> }</div>
+          <label><span class="form-label">Images</span><select class="form-control" [(ngModel)]="selectedPictureFilter" (ngModelChange)="filtersChanged()"><option value="">All images</option><option value="with">With image</option><option value="without">Without image</option></select></label>
+          <button type="button" class="option-action" (click)="clearFilters()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>Clear filters</button>
         </div>
   </ng-template>
 
@@ -59,14 +59,14 @@
       <div class="map-form">
         <p>Delete <strong>{{ target.name }}</strong> and its pins, areas, roads and location rules? Your location records and imported images will be kept. Undo can restore this map.</p>
         @if (deletedMapLinkCount) { <p>{{ deletedMapLinkCount }} location(s) link to this map. Those destinations will be unavailable until you restore the map or choose a different destination.</p> }
-        <div class="modal-actions"><button class="btn btn-secondary" [disabled]="mapBusy" (click)="deleteMapTarget = null">Cancel</button><button class="btn btn-danger" [disabled]="mapBusy || readOnly" (click)="deleteActiveMap()">{{ mapBusy ? 'Deleting…' : 'Delete map' }}</button></div>
+        <div class="modal-actions"><button type="button" class="btn btn-secondary" [disabled]="mapBusy" (click)="deleteMapTarget = null">Cancel</button><button type="button" class="btn btn-danger" [disabled]="mapBusy || readOnly" (click)="deleteActiveMap()">{{ mapBusy ? 'Deleting…' : 'Delete map' }}</button></div>
       </div>
     </app-modal-frame>
   }
   @if (mapForm) {
     <app-modal-frame dialogClass="map-name-dialog" [title]="mapForm === 'create' ? 'New map' : 'Rename map'" [closeOnEscape]="!mapBusy" [closeOnBackdrop]="!mapBusy" [showCloseButton]="!mapBusy" (closed)="mapForm = null">
       <form class="map-form" (ngSubmit)="saveMapName()">
-        <label class="field"><span>Map name</span><input name="mapName" [(ngModel)]="mapNameDraft" maxlength="120" required [disabled]="mapBusy" placeholder="e.g. The Continent, Capital City" /></label>
+        <label class="field"><span class="form-label">Map name</span><input class="form-control" name="mapName" [(ngModel)]="mapNameDraft" maxlength="120" required [disabled]="mapBusy" placeholder="e.g. The Continent, Capital City" /></label>
         @if (mapForm === 'create') {
           <fieldset class="automatic-types" [disabled]="mapBusy"><legend>Automatically include</legend>
             @for (type of locationTypes; track type.value) {
@@ -87,12 +87,12 @@
       <div class="membership-editor">
         <fieldset class="automatic-types" [disabled]="mapBusy || readOnly"><legend>Automatically include</legend>
           @for (type of locationTypes; track type.value) {
-            <button class="type-chip" [class.active]="membershipTypes.has(type.value)" [attr.aria-pressed]="membershipTypes.has(type.value)" (click)="toggleMembershipType(type.value)"><svg class="ui-icon" aria-hidden="true"><use [attr.href]="'assets/ui-icons.svg#' + type.icon" /></svg>{{ type.label }}</button>
+            <button type="button" class="type-chip" [class.active]="membershipTypes.has(type.value)" [attr.aria-pressed]="membershipTypes.has(type.value)" (click)="toggleMembershipType(type.value)"><svg class="ui-icon" aria-hidden="true"><use [attr.href]="'assets/ui-icons.svg#' + type.icon" /></svg>{{ type.label }}</button>
           }
-          <button class="type-chip" [class.active]="membershipTypes.has('unspecified')" [attr.aria-pressed]="membershipTypes.has('unspecified')" (click)="toggleMembershipType('unspecified')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map" /></svg>Unspecified</button>
+          <button type="button" class="type-chip" [class.active]="membershipTypes.has('unspecified')" [attr.aria-pressed]="membershipTypes.has('unspecified')" (click)="toggleMembershipType('unspecified')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map" /></svg>Unspecified</button>
         </fieldset>
         <p class="panel-empty">Types include current and future locations. Use the list for individual additions or exclusions. Positions you keep will stay in place.</p>
-        <div class="membership-search"><input class="form-control" type="search" aria-label="Search locations to add" placeholder="Find a location…" [(ngModel)]="membershipSearch" [disabled]="mapBusy" /><button class="btn btn-secondary btn-sm" title="Create a new location and include it in this map" [disabled]="readOnly || mapBusy || newLocationMode === 'membership'" (click)="openNewLocation()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>New location</button></div>
+        <div class="membership-search"><input class="form-control" type="search" aria-label="Search locations to add" placeholder="Find a location…" [(ngModel)]="membershipSearch" [disabled]="mapBusy" /><button type="button" class="btn btn-secondary" title="Create a new location and include it in this map" [disabled]="readOnly || mapBusy || newLocationMode === 'membership'" (click)="openNewLocation()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>New location</button></div>
         @if (newLocationMode === 'membership') {
           <form class="membership-create" (ngSubmit)="submitNewLocation()" (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); closeNewLocation()">
             <input #autoFocus class="form-control" name="newLocationName" aria-label="New location name" placeholder="New location name" maxlength="200" [(ngModel)]="newLocationName" [disabled]="newLocationBusy" />
@@ -366,8 +366,9 @@
             <h2 class="panel-title">Road</h2>
             <p class="road-ends">{{ road.from.location.name }} ↔ {{ road.to.location.name }}</p>
             <label class="field">
-              <span>Label</span>
+              <span class="form-label">Label</span>
               <input
+                class="form-control"
                 type="text"
                 [(ngModel)]="roadLabelDraft"
                 (blur)="saveRoadLabel()"
@@ -378,7 +379,7 @@
               />
             </label>
             @if (!readOnly) {
-              <button appProjectReadOnly class="btn btn-sm btn-danger" (click)="deleteSelectedRoad()">Remove road</button>
+              <button type="button" appProjectReadOnly class="btn btn-sm btn-danger" (click)="deleteSelectedRoad()">Remove road</button>
             }
           </section>
         }
@@ -443,7 +444,7 @@
     <button cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" (cdkMenuItemTriggered)="pinMenuAction(pin, 'area')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map" /></svg>{{ hasArea(pin.location.id) ? 'Edit area' : 'Draw area' }}</button>
     @if (hasArea(pin.location.id)) {
       <button cdkMenuItem (keydown.escape)="onPinMenuEscape(pin, $event)" [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" title="Remove the pin and its connected roads; keep the area" (cdkMenuItemTriggered)="pinMenuAction(pin, 'remove-pin')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg>Remove pin, keep area</button>
-      <button cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" (cdkMenuItemTriggered)="pinMenuAction(pin, 'remove-area')">Remove area</button> }
+      <button cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" (cdkMenuItemTriggered)="pinMenuAction(pin, 'remove-area')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#trash" /></svg>Remove area</button> }
     <button cdkMenuItem (keydown.escape)="onPinMenuEscape(pin, $event)" class="remove-pin-action" [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" (cdkMenuItemTriggered)="pinMenuAction(pin, 'remove')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>Remove from this map</button>
   </div>
 </ng-template>
@@ -451,13 +452,13 @@
 <ng-template #areaContextMenu let-location="location">
   <div cdkMenu class="pin-context-menu" [attr.aria-label]="location.name + ' area actions'">
     <div class="pin-context-title">{{ location.name }}</div>
-    <button cdkMenuItem (cdkMenuItemTriggered)="openLocation(location)">Open details</button>
+    <button cdkMenuItem (cdkMenuItemTriggered)="openLocation(location)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>Open details</button>
     @if (destinationMap(location); as destination) {
-      <button cdkMenuItem [cdkMenuItemDisabled]="destination.id === activeMapId || mapBusy || backgroundBusy" [disabled]="destination.id === activeMapId || mapBusy || backgroundBusy" (cdkMenuItemTriggered)="openDestinationMap(destination.id)">Open {{ destination.name }}</button>
+      <button cdkMenuItem [cdkMenuItemDisabled]="destination.id === activeMapId || mapBusy || backgroundBusy" [disabled]="destination.id === activeMapId || mapBusy || backgroundBusy" (cdkMenuItemTriggered)="openDestinationMap(destination.id)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map" /></svg>Open {{ destination.name }}</button>
     }
-    <button cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" (cdkMenuItemTriggered)="beginArea(location)">Edit area</button>
-    <button cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" (cdkMenuItemTriggered)="beginArea(location, false)">Redraw area</button>
-    @if (hasPin(location.id)) { <button cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" title="Remove the pin and its connected roads; keep the area" (cdkMenuItemTriggered)="removePinKeepArea(location.id)">Remove pin, keep area</button> }
-    <button cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" (cdkMenuItemTriggered)="removeArea(location.id)">Remove area</button>
+    <button cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" (cdkMenuItemTriggered)="beginArea(location)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>Edit area</button>
+    <button cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" (cdkMenuItemTriggered)="beginArea(location, false)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map" /></svg>Redraw area</button>
+    @if (hasPin(location.id)) { <button cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" title="Remove the pin and its connected roads; keep the area" (cdkMenuItemTriggered)="removePinKeepArea(location.id)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg>Remove pin, keep area</button> }
+    <button cdkMenuItem class="remove-pin-action" [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" (cdkMenuItemTriggered)="removeArea(location.id)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#trash" /></svg>Remove area</button>
   </div>
 </ng-template>

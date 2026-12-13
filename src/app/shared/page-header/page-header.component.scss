@@ -1,11 +1,11 @@
 .page-header {
-  --page-header-control-height: 36px;
+  --page-header-control-height: var(--control-height);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--spacing-lg);
+  gap: var(--spacing-sm) var(--spacing-lg);
   padding: var(--spacing-md) var(--spacing-xl);
-  background: linear-gradient(180deg, var(--color-bg-primary) 0%, rgba(12, 15, 20, 0.95) 100%);
+  background: linear-gradient(180deg, var(--color-bg-primary) 0%, color-mix(in srgb, var(--color-bg-primary) 95%, transparent) 100%);
   border-bottom: 1px solid var(--color-border-subtle);
   position: sticky;
   top: 0;
@@ -17,7 +17,8 @@
 .header-left {
   display: flex;
   align-items: center;
-  gap: var(--spacing-md);
+  flex-wrap: wrap;
+  gap: var(--spacing-sm) var(--spacing-md);
   min-width: 0;
 }
 
@@ -28,9 +29,13 @@
   color: var(--color-text-primary);
   margin: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
   letter-spacing: -0.015em;
   line-height: 1.1;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
 }
 
 .header-center {
@@ -45,8 +50,10 @@
 .header-right {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--spacing-sm);
   justify-content: flex-end;
+  min-width: 0;
 
   &:empty {
     display: none;
@@ -74,6 +81,12 @@
   @container centered-page-header (min-width: 60rem) {
     .page-header:has(.header-center:not(:empty)) {
       display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+  }
+
+  @container centered-page-header (min-width: 84rem) {
+    .page-header:has(.header-center:not(:empty)) {
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     }
   }

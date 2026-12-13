@@ -19,6 +19,7 @@
         }
         @if (searchQuery) {
           <button
+            type="button"
             class="search-clear"
             (click)="clearSearch()"
             title="Clear search"
@@ -29,30 +30,31 @@
         }
       </div>
       <button
+        type="button"
         class="icon-btn"
         (click)="reload()"
         [disabled]="isLoading"
         title="Reload from files"
         aria-label="Reload"
         >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="23 4 23 10 17 10"></polyline>
-          <polyline points="1 20 1 14 7 14"></polyline>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-        </svg>
+        <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg>
       </button>
       @if (mode === 'nameLists') {
         <button
-          class="btn btn-secondary btn-icon"
+          type="button"
+          class="icon-toggle"
           [class.active]="showSorted"
+          [attr.aria-pressed]="showSorted"
           (click)="toggleSortedView()"
-          title="Show sorted"
+          title="Sort alphabetically"
+          aria-label="Sort alphabetically"
           >
           <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#sort" /></svg>
         </button>
       }
       @if (mode === 'nameLists') {
         <button appProjectReadOnly
+          type="button"
           class="btn btn-primary"
           (click)="addNameList()"
           title="New Name List (Ctrl+N)"
@@ -64,6 +66,7 @@
       }
       @if (mode === 'concepts') {
         <button appProjectReadOnly
+          type="button"
           class="btn btn-primary"
           (click)="addConcept()"
           title="New Concept (Ctrl+N)"
@@ -80,18 +83,18 @@
   <div class="tabs-container">
     @if (mode === 'nameLists') {
       <div class="shortcuts-help">
-        <span class="shortcut-item">↑↓ Navigate</span>
-        <span class="shortcut-item">ENTER Edit</span>
-        <span class="shortcut-item">C Comment</span>
-        <span class="shortcut-item">S Strikethrough</span>
-        <span class="shortcut-item">N New</span>
-        <span class="shortcut-item">DEL Delete</span>
+        <span class="shortcut-item"><kbd>↑↓</kbd> Navigate</span>
+        <span class="shortcut-item"><kbd>ENTER</kbd> Edit</span>
+        <span class="shortcut-item"><kbd>C</kbd> Comment</span>
+        <span class="shortcut-item"><kbd>S</kbd> Strikethrough</span>
+        <span class="shortcut-item"><kbd>N</kbd> New</span>
+        <span class="shortcut-item"><kbd>DEL</kbd> Delete</span>
       </div>
     }
     @if (mode === 'concepts') {
       <div class="shortcuts-help">
-        <span class="shortcut-item">↑↓ Navigate</span>
-        <span class="shortcut-item">ENTER Select</span>
+        <span class="shortcut-item"><kbd>↑↓</kbd> Navigate</span>
+        <span class="shortcut-item"><kbd>ENTER</kbd> Select</span>
       </div>
     }
   </div>
@@ -105,9 +108,11 @@
           <div class="panel-header">
             <h3>Concepts</h3>
             <button
-              class="btn-icon"
+              type="button"
+              class="icon-btn panel-action-btn"
               (click)="openConceptsInEditor()"
               title="Open concepts.md in system editor"
+              aria-label="Open concepts.md in system editor"
               >
               <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#file-text" /></svg>
             </button>
@@ -148,9 +153,11 @@
                   <div class="master-item-actions" (click)="$event.stopPropagation()">
                     @if (editingConceptTitleIndex !== concepts.indexOf(concept)) {
                       <button appProjectReadOnly
+                        type="button"
                         class="btn-icon-sm"
                         (click)="startEditConceptTitle(concepts.indexOf(concept))"
                         title="Edit concept title"
+                        aria-label="Edit concept title"
                         >
                         <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>
                       </button>
@@ -190,6 +197,7 @@
                     >Edit notes</button>
                   }
                   <button appProjectReadOnly
+                    type="button"
                     class="btn btn-secondary btn-sm"
                     (click)="startDraftFromConcept(getSelectedConcept()!)"
                     title="Copy this concept into a character draft"
@@ -197,6 +205,7 @@
                     Send to Drawer
                   </button>
                   <button appProjectReadOnly
+                    type="button"
                     class="btn btn-secondary btn-sm"
                     (click)="takeTheStage(getSelectedConcept()!)"
                     title="Take the Stage - Create character from this concept"
@@ -205,6 +214,7 @@
                     Take the Stage
                   </button>
                   <button appProjectReadOnly
+                    type="button"
                     class="text-action-danger"
                     (click)="deleteConcept(selectedConceptIndex!)"
                     title="Delete concept"
@@ -253,9 +263,11 @@
             <div class="panel-header">
               <h3>Name Lists</h3>
               <button
-                class="btn-icon"
+                type="button"
+                class="icon-btn panel-action-btn"
                 (click)="openNamesInEditor()"
                 title="Open names.md in system editor"
+                aria-label="Open names.md in system editor"
                 >
                 <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#file-text" /></svg>
               </button>
@@ -293,14 +305,17 @@
                     <div class="master-item-actions" (click)="$event.stopPropagation()">
                       @if (editingNameListIndex !== nameLists.indexOf(nameList)) {
                         <button appProjectReadOnly
+                          type="button"
                           class="btn-icon-sm"
                           (click)="startEditNameList(nameLists.indexOf(nameList))"
                           title="Edit name list"
+                          aria-label="Edit name list"
                           >
                           <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>
                         </button>
                       }
                       <button appProjectReadOnly
+                        type="button"
                         class="text-action-danger"
                         (click)="deleteNameList(nameLists.indexOf(nameList))"
                         title="Delete name list"
@@ -386,20 +401,25 @@
                       </div>
                       <div class="name-item-actions" (click)="$event.stopPropagation()">
                         <button appProjectReadOnly
+                          type="button"
                           class="btn-icon-xs"
                           (click)="startDraftWithName(nameItem.name)"
                           title="Start a character draft"
+                          aria-label="Start a character draft"
                           >
                           <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#file-text" /></svg>
                         </button>
                         <button appProjectReadOnly
+                          type="button"
                           class="btn-icon-xs"
                           (click)="takeTheStageWithName(nameItem.name)"
                           title="Take the Stage"
+                          aria-label="Take the Stage"
                           >
                           <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#star" /></svg>
                         </button>
                         <button appProjectReadOnly
+                          type="button"
                           class="text-action-danger name-remove-action"
                           (click)="onRemoveNameItem(getOriginalIndex(i))"
                           title="Remove"
@@ -422,6 +442,7 @@
                       />
                     @if (aiEnabled) {
                       <button appProjectReadOnly
+                        type="button"
                         class="btn-icon-xs generate-name-btn"
                         (click)="generateNameIntoSelectedList()"
                         [disabled]="generatingName"

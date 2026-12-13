@@ -1,4 +1,4 @@
-<div class="container">
+<div class="project-selector-container">
   <div class="project-selector">
     <!-- Welcome Header -->
     <div class="welcome-header">
@@ -55,7 +55,8 @@
                 <div class="project-actions">
                   @if (project.exists) {
                     <button
-                      class="btn btn-icon duplicate-btn"
+                      type="button"
+                      class="icon-btn duplicate-btn"
                       (click)="startDuplicateProject(project.path, project.name); $event.stopPropagation()"
                       title="Duplicate project"
                       [attr.aria-label]="'Duplicate project ' + project.name"
@@ -64,7 +65,8 @@
                     </button>
                   }
                   <button
-                    class="btn btn-icon remove-btn"
+                    type="button"
+                    class="icon-btn remove-btn"
                     (click)="removeFromRecent(project.path, $event)"
                     title="Remove from recent projects"
                     [attr.aria-label]="'Remove ' + project.name + ' from recent projects'">
@@ -81,7 +83,7 @@
     <!-- Loading State -->
     @if (isLoading && !showCreateForm && !showDuplicateForm) {
       <div class="loading-state">
-        <div class="spinner"></div>
+        <div class="spinner spinner-lg"></div>
         <p>Loading...</p>
       </div>
     }
@@ -93,6 +95,7 @@
           <h3>Open Existing Project</h3>
           <p>Browse for a folder containing an existing Ensemble project</p>
           <button
+            type="button"
             class="btn btn-primary action-btn"
             (click)="selectExistingProject()"
             [disabled]="isLoading">
@@ -108,6 +111,7 @@
           <h3>Create New Project</h3>
           <p>Set up a new project in a folder of your choice</p>
           <button
+            type="button"
             class="btn btn-secondary action-btn"
             (click)="showCreateProjectForm()"
             [disabled]="isLoading">
@@ -127,13 +131,13 @@
       <div class="create-project-form">
         <div class="form-header">
           <h2>Create New Project</h2>
-          <button class="btn btn-link back-btn" (click)="hideCreateProjectForm()">
+          <button type="button" class="btn btn-link back-btn" (click)="hideCreateProjectForm()">
             <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-left" /></svg> Back
           </button>
         </div>
         <div class="form-content">
           <div class="form-group">
-            <label for="projectName">Project Name</label>
+            <label class="form-label" for="projectName">Project Name</label>
             <input
               type="text"
               id="projectName"
@@ -143,7 +147,7 @@
               [disabled]="isLoading">
           </div>
           <div class="form-group">
-            <label for="projectPath">Project Location</label>
+            <label class="form-label" for="projectPath">Project Location</label>
             <div class="path-input-group">
               <input
                 type="text"
@@ -154,7 +158,8 @@
                 readonly
                 [disabled]="isLoading">
               <button
-                class="btn btn-outline browse-btn"
+                type="button"
+                class="btn btn-secondary browse-btn"
                 (click)="selectNewProjectLocation()"
                 [disabled]="isLoading">
                 Browse
@@ -168,12 +173,14 @@
           </div>
           <div class="form-actions">
             <button
+              type="button"
               class="btn btn-secondary"
               (click)="hideCreateProjectForm()"
               [disabled]="isLoading">
               Cancel
             </button>
             <button
+              type="button"
               class="btn btn-primary"
               (click)="createNewProject()"
               [disabled]="isLoading || !newProjectName.trim() || !newProjectPath.trim()">
@@ -194,19 +201,19 @@
       <div class="create-project-form">
         <div class="form-header">
           <h2>Duplicate Project</h2>
-          <button class="btn btn-link back-btn" (click)="cancelDuplicate()">
+          <button type="button" class="btn btn-link back-btn" (click)="cancelDuplicate()">
             <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-left" /></svg> Back
           </button>
         </div>
         <div class="form-content">
           <div class="form-group">
-            <label>Source Project</label>
+            <label class="form-label">Source Project</label>
             <div class="form-control form-control-readonly">
               {{ duplicateSourceName }}
             </div>
           </div>
           <div class="form-group">
-            <label for="duplicateProjectName">New Project Name</label>
+            <label class="form-label" for="duplicateProjectName">New Project Name</label>
             <input
               type="text"
               id="duplicateProjectName"
@@ -216,7 +223,7 @@
               [disabled]="isLoading">
           </div>
           <div class="form-group">
-            <label for="duplicateProjectPath">Destination Location</label>
+            <label class="form-label" for="duplicateProjectPath">Destination Location</label>
             <div class="path-input-group">
               <input
                 type="text"
@@ -227,7 +234,8 @@
                 readonly
                 [disabled]="isLoading">
               <button
-                class="btn btn-outline browse-btn"
+                type="button"
+                class="btn btn-secondary browse-btn"
                 (click)="selectDuplicateDestination()"
                 [disabled]="isLoading">
                 Browse
@@ -241,12 +249,14 @@
           </div>
           <div class="form-actions">
             <button
+              type="button"
               class="btn btn-secondary"
               (click)="cancelDuplicate()"
               [disabled]="isLoading">
               Cancel
             </button>
             <button
+              type="button"
               class="btn btn-primary"
               (click)="duplicateProject()"
               [disabled]="isLoading || !duplicateProjectName.trim() || !duplicateProjectPath.trim()">

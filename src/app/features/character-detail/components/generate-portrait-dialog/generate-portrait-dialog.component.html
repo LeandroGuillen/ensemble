@@ -1,73 +1,82 @@
 @if (visible) {
-  <div class="dialog-backdrop" (click)="onBackdropClick()">
+  <div class="modal-overlay dialog-backdrop" (click)="onBackdropClick()">
     <section
-      class="portrait-dialog"
+      class="modal-dialog portrait-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="portrait-dialog-title"
       (click)="$event.stopPropagation()"
     >
-      <header class="dialog-header">
-        <div>
+      <header class="modal-header dialog-header">
+        <div class="dialog-title-group">
           <h2 id="portrait-dialog-title">Generate portrait</h2>
           <p>{{ characterName || 'New character' }}</p>
         </div>
         <button
           type="button"
-          class="dialog-close"
+          class="close-btn dialog-close"
+          aria-label="Close"
           (click)="onCloseClick()"
           [disabled]="isGeneratingPortrait"
         ><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
       </header>
-      <label class="form-label" for="portrait-workflow">InvokeAI workflow</label>
-      <select
-        id="portrait-workflow"
-        class="form-control"
-        [(ngModel)]="selectedImageWorkflowId"
-      >
-        @for (workflow of imageWorkflows; track workflow.id) {
-          <option [value]="workflow.id">{{ workflow.name }}</option>
-        }
-      </select>
-      <label class="form-label" for="positive-image-prompt">Character description</label>
-      <textarea
-        id="positive-image-prompt"
-        class="form-control prompt-editor"
-        rows="7"
-        [(ngModel)]="positiveImagePrompt"
-        placeholder="Physical appearance, clothing, expression…"
-      ></textarea>
-      <label class="form-label" for="negative-image-prompt">Character exclusions</label>
-      <textarea
-        id="negative-image-prompt"
-        class="form-control prompt-editor"
-        rows="3"
-        [(ngModel)]="negativeImagePrompt"
-        placeholder="Optional exclusions specific to this character"
-      ></textarea>
-      <p class="dialog-hint">
-        The workflow supplies fixed prompt templates, model, LoRAs, dimensions, and generation settings.
-        Ensemble only fills in the character-specific text above.
-      </p>
-      <footer class="dialog-footer">
-        <button
-          type="button"
-          class="btn btn-ghost"
-          (click)="onCloseClick()"
-          [disabled]="isGeneratingPortrait"
-        >Cancel</button>
-        <button appProjectReadOnly
-          type="button"
-          class="btn btn-primary"
-          (click)="generatePortrait()"
-          [disabled]="isGeneratingPortrait || !selectedImageWorkflowId || !positiveImagePrompt.trim()"
-        >
-          @if (isGeneratingPortrait) {
-            <span class="spinner spinner-sm"></span>
-          }
-          {{ isGeneratingPortrait ? 'Generating…' : 'Generate' }}
-        </button>
-      </footer>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="portrait-workflow">InvokeAI workflow</label>
+          <select
+            id="portrait-workflow"
+            class="form-control"
+            [(ngModel)]="selectedImageWorkflowId"
+          >
+            @for (workflow of imageWorkflows; track workflow.id) {
+              <option [value]="workflow.id">{{ workflow.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="positive-image-prompt">Character description</label>
+          <textarea
+            id="positive-image-prompt"
+            class="form-control prompt-editor"
+            rows="7"
+            [(ngModel)]="positiveImagePrompt"
+            placeholder="Physical appearance, clothing, expression…"
+          ></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="negative-image-prompt">Character exclusions</label>
+          <textarea
+            id="negative-image-prompt"
+            class="form-control prompt-editor"
+            rows="3"
+            [(ngModel)]="negativeImagePrompt"
+            placeholder="Optional exclusions specific to this character"
+          ></textarea>
+        </div>
+        <p class="dialog-hint">
+          The workflow supplies fixed prompt templates, model, LoRAs, dimensions, and generation settings.
+          Ensemble only fills in the character-specific text above.
+        </p>
+        <footer class="modal-actions dialog-footer">
+          <button
+            type="button"
+            class="btn btn-ghost"
+            (click)="onCloseClick()"
+            [disabled]="isGeneratingPortrait"
+          >Cancel</button>
+          <button appProjectReadOnly
+            type="button"
+            class="btn btn-primary"
+            (click)="generatePortrait()"
+            [disabled]="isGeneratingPortrait || !selectedImageWorkflowId || !positiveImagePrompt.trim()"
+          >
+            @if (isGeneratingPortrait) {
+              <span class="spinner spinner-sm"></span>
+            }
+            {{ isGeneratingPortrait ? 'Generating…' : 'Generate' }}
+          </button>
+        </footer>
+      </div>
     </section>
   </div>
 }

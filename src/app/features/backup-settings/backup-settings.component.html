@@ -8,11 +8,11 @@
           restore it into a copy if something goes wrong.
         </p>
         <div class="form-group">
-          <button type="button" class="btn btn-secondary" (click)="createSnapshot()" [disabled]="creating">
+          <button type="button" class="btn btn-primary" (click)="createSnapshot()" [disabled]="creating">
             {{ creating ? 'Creating…' : 'Create snapshot' }}
           </button>
           @if (destinationError) {
-            <div class="test-result snapshot-destination-error" role="alert">
+            <div class="test-result error snapshot-destination-error" role="alert">
               <p>{{ destinationError }}</p>
               <button type="button" class="btn btn-secondary" (click)="chooseSnapshotFolder()" [disabled]="creating">
                 Choose backup folder…
@@ -20,7 +20,11 @@
             </div>
           }
           @if (lastResult) {
-            <div class="test-result snapshot-result" [class.success]="!lastResult.skipped?.length">
+            <div
+              class="test-result snapshot-result"
+              [class.success]="!lastResult.skipped?.length"
+              [class.warning]="!!lastResult.skipped?.length"
+            >
               <div>
                 <strong>{{ lastResult.name }}</strong>
                 · {{ formatSize(lastResult.size) }}
@@ -44,7 +48,7 @@
         <div class="form-group">
           <label class="form-label">Backup folder</label>
           <div class="backup-folder-row">
-            <span class="backup-folder-path">{{ backupFolder || effectiveBackupDir }}</span>
+            <span class="backup-folder-path"><span class="backup-folder-path-text">{{ backupFolder || effectiveBackupDir }}</span></span>
             <button type="button" class="btn btn-secondary" (click)="chooseBackupFolder()">Change…</button>
           </div>
           @if (sessionBackupFolder) {
@@ -68,11 +72,12 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Keep last automatic snapshots</label>
+          <label class="form-label" for="keep-automatic">Keep last automatic snapshots</label>
           <input
             appProjectReadOnly
+            id="keep-automatic"
             type="number"
-            class="form-control"
+            class="form-control keep-automatic-input"
             min="1"
             [(ngModel)]="keepAutomatic"
             (ngModelChange)="onKeepChange()"

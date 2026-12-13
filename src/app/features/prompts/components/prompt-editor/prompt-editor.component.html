@@ -19,7 +19,7 @@
       <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="requestRename()" title="Rename or move to another folder">Rename / Move</button>
       <button type="button" class="btn btn-ghost btn-sm" (click)="openInExternalEditor()" title="Open the file in your default editor">Open file</button>
       <button type="button" class="btn btn-ghost btn-sm" (click)="showInFolder()" title="Show the file in your file manager">Show in folder</button>
-      <button appProjectReadOnly type="button" class="icon-btn danger" (click)="requestDelete()" title="Delete prompt" aria-label="Delete prompt">
+      <button appProjectReadOnly type="button" class="btn btn-ghost btn-icon btn-sm danger" (click)="requestDelete()" title="Delete prompt" aria-label="Delete prompt">
         <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#trash" /></svg>
       </button>
     </div>
@@ -35,14 +35,14 @@
               <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#user" /></svg>
               {{ characterName(id) }}
             </button>
-            <button appProjectReadOnly type="button" class="chip-remove" (click)="removeCharacter(id)" aria-label="Unlink character">×</button>
+            <button appProjectReadOnly type="button" class="chip-remove" (click)="removeCharacter(id)" aria-label="Unlink character"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
           </span>
         }
         @for (id of draft.locations; track id) {
           <span class="chip chip-location">
             <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg>
             {{ locationName(id) }}
-            <button appProjectReadOnly type="button" class="chip-remove" (click)="removeLocation(id)" aria-label="Unlink location">×</button>
+            <button appProjectReadOnly type="button" class="chip-remove" (click)="removeLocation(id)" aria-label="Unlink location"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
           </span>
         }
         <button appProjectReadOnly type="button" class="chip-add" (click)="linkCharacter()" title="Link a character">
@@ -61,7 +61,7 @@
       <span class="meta-label">Tags</span>
       <div class="chips">
         @for (tag of draft.tags; track tag) {
-          <span class="chip chip-tag">{{ tag }}<button appProjectReadOnly type="button" class="chip-remove" (click)="removeTag(tag)" [attr.aria-label]="'Remove tag ' + tag">×</button></span>
+          <span class="chip chip-tag">{{ tag }}<button appProjectReadOnly type="button" class="chip-remove" (click)="removeTag(tag)" [attr.aria-label]="'Remove tag ' + tag"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button></span>
         }
         <input appProjectReadOnly
           class="tag-input"
@@ -92,7 +92,7 @@
           <span class="block-label">Prompt</span>
           <span class="block-actions">
             <button type="button" class="btn btn-ghost btn-sm" (click)="copy(section.prompt)" [disabled]="!section.prompt">Copy</button>
-            <button appProjectReadOnly type="button" class="icon-btn" (click)="removeBlock(section, 'prompt')" title="Remove prompt block" aria-label="Remove prompt block">×</button>
+            <button appProjectReadOnly type="button" class="btn btn-ghost btn-icon btn-sm" (click)="removeBlock(section, 'prompt')" title="Remove prompt block" aria-label="Remove prompt block"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
           </span>
         </div>
         <textarea appProjectReadOnly
@@ -112,7 +112,7 @@
           <span class="block-label">Negative</span>
           <span class="block-actions">
             <button type="button" class="btn btn-ghost btn-sm" (click)="copy(section.negative, 'Negative prompt')" [disabled]="!section.negative">Copy</button>
-            <button appProjectReadOnly type="button" class="icon-btn" (click)="removeBlock(section, 'negative')" title="Remove negative block" aria-label="Remove negative block">×</button>
+            <button appProjectReadOnly type="button" class="btn btn-ghost btn-icon btn-sm" (click)="removeBlock(section, 'negative')" title="Remove negative block" aria-label="Remove negative block"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
           </span>
         </div>
         <textarea appProjectReadOnly
@@ -133,20 +133,20 @@
           <button type="button" class="image-open" (click)="openLightbox(section.images, i)" [title]="image">
             <app-prompt-image [path]="image"></app-prompt-image>
           </button>
-          <button appProjectReadOnly type="button" class="image-remove" (click)="removeImage(section, i)" aria-label="Detach image" title="Detach image (the file stays)">×</button>
+          <button appProjectReadOnly type="button" class="image-remove" (click)="removeImage(section, i)" aria-label="Detach image" title="Detach image (the file stays)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
         </div>
       }
     </div>
 
     <div class="section-add">
       @if (section.prompt === null) {
-        <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="addBlock(section, 'prompt')">+ Prompt</button>
+        <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="addBlock(section, 'prompt')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg> Prompt</button>
       }
       @if (section.negative === null) {
-        <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="addBlock(section, 'negative')">+ Negative</button>
+        <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="addBlock(section, 'negative')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg> Negative</button>
       }
-      <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="openImagePicker(index)">+ Image from project</button>
-      <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="attachFromFiles(index)">+ Image from file…</button>
+      <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="openImagePicker(index)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg> Image from project</button>
+      <button appProjectReadOnly type="button" class="btn btn-ghost btn-sm" (click)="attachFromFiles(index)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg> Image from file…</button>
     </div>
   </ng-template>
 
@@ -181,7 +181,7 @@
     </section>
   }
 
-  <button appProjectReadOnly type="button" class="btn btn-secondary add-variant" (click)="addVariant()">+ Add variant</button>
+  <button appProjectReadOnly type="button" class="btn btn-secondary add-variant" (click)="addVariant()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg> Add variant</button>
 </div>
 
 @if (lightbox) {
@@ -195,8 +195,8 @@
         <button type="button" class="btn btn-ghost btn-sm" (click)="closeLightbox()">Close</button>
       </div>
       @if (lightbox.images.length > 1) {
-        <button type="button" class="lightbox-nav prev" (click)="stepLightbox(-1)" aria-label="Previous image">‹</button>
-        <button type="button" class="lightbox-nav next" (click)="stepLightbox(1)" aria-label="Next image">›</button>
+        <button type="button" class="lightbox-nav prev" (click)="stepLightbox(-1)" aria-label="Previous image"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-left" /></svg></button>
+        <button type="button" class="lightbox-nav next" (click)="stepLightbox(1)" aria-label="Next image"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-right" /></svg></button>
       }
     </div>
   </div>

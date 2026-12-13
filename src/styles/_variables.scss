@@ -1,6 +1,8 @@
 /* Design tokens — single source for CSS custom properties */
 
 :root {
+  color-scheme: dark;
+
   /* Color Palette - Default values (Blue Gold theme)
      These will be overridden by ThemeService when a theme is applied */
   --color-bg-primary: #0c0f14;
@@ -88,6 +90,11 @@
   --radius-xl: 16px;
   --radius-2xl: 24px;
   --radius-full: 9999px;
+
+  /* Control heights — single source of truth so buttons, inputs, selects,
+     toggles and icon buttons sit on one aligned baseline */
+  --control-height: 36px;
+  --control-height-sm: 30px;
 
   /* Font weights */
   --font-light: 300;

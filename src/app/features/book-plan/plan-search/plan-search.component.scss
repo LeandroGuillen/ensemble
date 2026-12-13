@@ -3,26 +3,17 @@
 @include chips.plan-chips;
 
 .plan-search-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
   z-index: 9000;
-  display: flex;
-  justify-content: center;
   align-items: flex-start;
   padding-top: 10vh;
 }
 
 .plan-search {
-  width: 680px;
-  max-width: 92vw;
+  max-width: min(680px, 92vw);
+  width: 100%;
   max-height: 72vh;
   display: flex;
   flex-direction: column;
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-xl);
   overflow: hidden;
 }
 
@@ -32,6 +23,10 @@
   gap: var(--spacing-sm);
   padding: var(--spacing-md) var(--spacing-lg);
   border-bottom: 1px solid var(--color-border-subtle);
+
+  &:focus-within {
+    border-bottom-color: color-mix(in srgb, var(--color-accent-primary) 55%, var(--color-border-subtle));
+  }
 }
 
 .plan-search-prompt {
@@ -41,12 +36,17 @@
 
 .plan-search-input {
   flex: 1;
+  min-width: 0;
   background: transparent;
   border: none;
   outline: none;
   color: var(--color-text-primary);
   font-family: var(--font-mono);
   font-size: 1rem;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
 }
 
 .plan-search-count {
@@ -63,14 +63,19 @@
 }
 
 .plan-search-lens {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-height: 26px;
   font: inherit;
   font-size: 0.75rem;
   color: var(--color-text-secondary);
-  background: transparent;
+  background: var(--color-bg-tertiary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
-  padding: 1px 8px;
+  padding: 2px 10px;
   cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 
   code {
     font-family: var(--font-mono);
@@ -79,6 +84,8 @@
 
   &:hover {
     background: var(--color-bg-hover);
+    border-color: var(--color-border-light);
+    color: var(--color-text-primary);
   }
 }
 
@@ -120,15 +127,19 @@
     font-weight: 600;
   }
 
+  &:hover {
+    background: var(--color-bg-tertiary);
+  }
+
   &.selected {
-    background: var(--color-accent-subtle);
-    color: var(--color-text-primary);
+    background: var(--selected-bg);
+    color: var(--selected-fg);
   }
 
   mark {
     background: color-mix(in srgb, var(--color-warning) 30%, transparent);
     color: inherit;
-    border-radius: 2px;
+    border-radius: var(--radius-xs);
   }
 }
 
@@ -154,18 +165,11 @@
 
 .plan-search-footer {
   display: flex;
-  gap: var(--spacing-lg);
+  flex-wrap: wrap;
+  gap: var(--spacing-xs) var(--spacing-lg);
   padding: var(--spacing-sm) var(--spacing-lg);
   border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-primary);
   font-size: 0.75rem;
   color: var(--color-text-muted);
-
-  kbd {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    padding: 0 4px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xs);
-    margin-right: 2px;
-  }
 }

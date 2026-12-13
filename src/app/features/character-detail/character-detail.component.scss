@@ -11,14 +11,19 @@
 
 .external-change-notice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md) var(--spacing-lg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
   color: var(--color-text-primary);
+
+  button {
+    flex-shrink: 0;
+  }
 }
 
 .character-detail {
@@ -67,16 +72,19 @@
 .dirty-pill {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   height: 28px;
   padding: 0 var(--spacing-sm);
   background: var(--color-accent-subtle);
-  border: 1px solid rgba(229, 168, 85, 0.25);
+  border: 1px solid color-mix(in srgb, var(--color-accent-primary) 28%, transparent);
   border-radius: var(--radius-full);
   color: var(--color-accent-secondary);
   font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
   animation: pulseDirty 2.4s ease-in-out infinite;
 }
 
@@ -138,10 +146,11 @@
   position: relative;
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto auto auto;
+  grid-template-rows: auto 1fr auto auto auto auto;
   grid-template-areas:
     'thumb  head'
     'thumb  fields'
+    'thumb  life'
     'thumb  advanced'
     'thumb  danger'
     'body   body';
@@ -182,6 +191,7 @@
       'thumb'
       'head'
       'fields'
+      'life'
       'advanced'
       'danger'
       'body';
@@ -309,7 +319,7 @@
   transition: opacity var(--transition-fast), background var(--transition-fast);
 
   &:hover {
-    background: rgba(180, 40, 40, 0.9);
+    background: var(--color-error);
   }
 }
 
@@ -416,16 +426,16 @@
   display: inline-block;
   margin-top: 2px;
   font-size: 0.75rem;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
+  font-weight: 500;
+  color: var(--color-accent-primary);
   text-decoration: none;
   transition: color 0.15s ease;
 
   &:hover,
   &:focus-visible {
-    color: var(--color-accent-primary);
-    opacity: 1;
+    color: var(--color-accent-secondary);
     text-decoration: underline;
+    text-underline-offset: 2px;
   }
 }
 
@@ -450,8 +460,8 @@
     padding: var(--spacing-md);
     margin: calc(var(--spacing-md) * -1);
     border-radius: var(--radius-md);
-    background: rgba(248, 113, 113, 0.05);
-    border: 1px solid rgba(248, 113, 113, 0.3);
+    background: color-mix(in srgb, var(--color-error) 5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-error) 30%, transparent);
     animation: fieldPulse 2s ease-in-out;
   }
 }
@@ -468,13 +478,14 @@
 
 // Inline hero name input
 .form-control.form-control-hero {
-  font-family: inherit;
-  font-size: 1.625rem;
-  font-weight: 500;
+  height: auto;
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 600;
   letter-spacing: -0.015em;
   padding: var(--spacing-sm);
   line-height: 1.2;
-  background: transparent;
+  background-color: transparent;
   border-color: transparent;
 
   &:hover:not(:focus) {
@@ -488,53 +499,14 @@
   }
 }
 
-// ---------------------------------------------------------------------------
-// Form basics (reused by hero + sidebar)
-// ---------------------------------------------------------------------------
-
-.form-label {
-  display: block;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin-bottom: var(--spacing-xs);
-}
-
-.form-control {
-  width: 100%;
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-text-primary);
-  font-family: inherit;
-  font-size: 0.9375rem;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
-
-  &:hover { border-color: var(--color-border-light); }
-
-  &:focus {
-    outline: none;
-    border-color: var(--color-accent-primary);
-    box-shadow: 0 0 0 3px rgba(229, 168, 85, 0.12);
-  }
-
-  &.error {
-    border-color: var(--color-error);
-    &:focus { box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.15); }
-  }
-
-  &::placeholder { color: var(--color-text-muted); }
-}
-
 @keyframes fieldPulse {
   0%, 100% {
-    box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.2);
-    background: rgba(248, 113, 113, 0.05);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-error) 20%, transparent);
+    background: color-mix(in srgb, var(--color-error) 5%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(248, 113, 113, 0.3);
-    background: rgba(248, 113, 113, 0.1);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-error) 30%, transparent);
+    background: color-mix(in srgb, var(--color-error) 10%, transparent);
   }
 }
 
@@ -585,7 +557,7 @@
     background: var(--color-accent-subtle);
     border-color: var(--color-accent-primary);
     transform: scale(1.04);
-    box-shadow: 0 0 16px rgba(229, 168, 85, 0.25);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--color-accent-primary) 25%, transparent);
   }
 
   &:active:not(:disabled) { transform: scale(0.96); }
@@ -635,7 +607,7 @@
 
     &:hover {
       color: var(--color-error);
-      background: rgba(248, 113, 113, 0.12);
+      background: color-mix(in srgb, var(--color-error) 12%, transparent);
     }
   }
 
@@ -649,7 +621,7 @@
     background: transparent;
     border: 1px dashed var(--color-border);
     border-radius: var(--radius-full);
-    transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+    transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
 
     &::placeholder {
       color: var(--color-text-muted);
@@ -663,6 +635,7 @@
       border-color: var(--color-accent-primary);
       background: var(--color-bg-secondary);
       color: var(--color-text-primary);
+      box-shadow: 0 0 0 3px var(--color-accent-subtle);
     }
   }
 }
@@ -959,9 +932,9 @@
     display: none;
     position: absolute;
     top: calc(100% + 6px);
-    left: -80px;
+    left: 0;
     z-index: 5;
-    width: min(360px, calc(100vw - 80px));
+    width: min(360px, calc(100vw - 32px));
     margin: 0;
     padding: var(--spacing-md);
     border: 1px solid var(--color-border);
@@ -1117,7 +1090,7 @@
   padding: var(--spacing-sm) var(--spacing-md);
   border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-accent-primary);
-  border-radius: var(--radius-md, 6px);
+  border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
   font-size: 0.875rem;
@@ -1139,17 +1112,9 @@
 }
 
 .duplicate-note-close {
-  flex: none;
-  display: inline-flex;
-  padding: 2px;
-  border: none;
-  background: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-
-  &:hover {
-    color: var(--color-text-primary);
-  }
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
 }
 
 // ---------------------------------------------------------------------------
@@ -1217,8 +1182,9 @@
   display: flex;
 
   &[open] .portrait-more-summary {
-    color: var(--color-text-primary);
-    background: var(--color-bg-tertiary);
+    background: var(--selected-bg);
+    border-color: var(--selected-ring);
+    color: var(--selected-fg);
   }
 }
 
@@ -1287,10 +1253,10 @@
   display: flex;
   gap: 2px;
   width: 100%;
-  padding: 2px;
+  padding: 3px;
   background-color: var(--color-bg-tertiary);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
 }
 
 .collection-option {
@@ -1299,7 +1265,7 @@
   padding: 4px 8px;
   background: transparent;
   border: none;
-  border-radius: calc(var(--radius-sm) - 1px);
+  border-radius: calc(var(--radius-md) - 2px);
   color: var(--color-text-secondary);
   font: inherit;
   font-size: 0.8125rem;
@@ -1363,13 +1329,17 @@
   }
 }
 
-// "File & collection": folded metadata under the routine fields.
+// "File & collection" and "Life & timeline": folded metadata under the routine fields.
 .infobox-advanced {
   grid-area: advanced;
   min-width: 0;
   margin-top: var(--spacing-md);
   border-top: 1px solid var(--color-border-subtle);
   padding-top: var(--spacing-sm);
+
+  &.life-section {
+    grid-area: life;
+  }
 }
 
 .infobox-advanced-summary {
@@ -1445,13 +1415,48 @@
 .life-hint-bad { color: var(--color-warning); }
 .residence-row {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) 28px;
-  gap: 4px;
+  grid-template-columns: 76px minmax(0, 1fr) var(--control-height-sm);
+  align-items: center;
+  gap: var(--spacing-xs);
   margin-bottom: var(--spacing-sm);
-  .residence-note { grid-column: 1 / -1; font-size: 0.75rem; height: 28px; }
+
+  .residence-from {
+    height: var(--control-height-sm);
+    min-height: var(--control-height-sm);
+    padding: 0 var(--spacing-sm);
+    font-size: 0.8125rem;
+  }
+
+  .residence-place {
+    height: var(--control-height-sm);
+    min-height: var(--control-height-sm);
+    padding-block: 0;
+    padding-left: var(--spacing-sm);
+    padding-right: 28px;
+    background-position: right 8px center;
+    font-size: 0.8125rem;
+  }
+
+  .residence-note {
+    grid-column: 1 / -1;
+    height: var(--control-height-sm);
+    min-height: var(--control-height-sm);
+    padding: 4px var(--spacing-sm);
+    font-size: 0.8125rem;
+  }
 }
 .residence-remove {
-  display: grid; place-items: center; border: none; background: none; color: var(--color-text-muted); cursor: pointer; border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  transition: color var(--transition-fast), background-color var(--transition-fast);
   &:hover { color: var(--color-text-primary); background: var(--color-bg-hover); }
   .ui-icon { width: 14px; height: 14px; }
 }

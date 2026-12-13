@@ -1,7 +1,11 @@
 <div class="cast-detail">
   <app-page-header [title]="isNewCast ? 'New Cast' : (cast?.name || 'Cast')">
+    <a class="header-back-link" pageHeaderPrefix routerLink="/casts" aria-label="Back to Casts">
+      <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-left" /></svg>
+      <span>Casts</span>
+    </a>
     <div class="cast-editor-actions">
-      <button type="button" class="btn btn-secondary" (click)="cancel()" [disabled]="isSaving">Cancel</button>
+      <button type="button" class="btn btn-ghost" (click)="cancel()" [disabled]="isSaving">Cancel</button>
       <button appProjectReadOnly type="button" class="btn btn-primary" (click)="saveCast()" [disabled]="isSaving || castForm.invalid">
         {{ isSaving ? 'Saving…' : (isNewCast ? 'Create Cast' : 'Save Changes') }}
       </button>
@@ -40,26 +44,18 @@
             }
           </div>
 
-          <!-- Delete Cast Link -->
-          @if (!isNewCast) {
-            <div class="delete-cast-container">
-              <button appProjectReadOnly
-                type="button"
-                class="delete-cast-link"
-                (click)="deleteCast()"
-                >
-                Delete this cast
-              </button>
-            </div>
-          }
-
           <!-- Thumbnail Section -->
           <div class="form-group thumbnail-section">
             <label class="form-label">Thumbnail</label>
             <div class="thumbnail-container">
               <div
                 class="thumbnail-clickable-area"
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="castThumbnail ? 'Change cast thumbnail' : 'Add cast thumbnail'"
                 (click)="selectThumbnail()"
+                (keydown.enter)="selectThumbnail()"
+                (keydown.space)="$event.preventDefault(); selectThumbnail()"
                 [class.uploading]="isUploadingThumbnail"
                 [class.has-thumbnail]="castThumbnail"
                 >
@@ -78,7 +74,7 @@
                       }
                       @if (isUploadingThumbnail) {
                         <span
-                          class="spinner-small"
+                          class="spinner spinner-sm"
                         ></span>
                       }
                       <span class="placeholder-text">
@@ -95,7 +91,7 @@
                   <div class="thumbnail-actions">
                     <button appProjectReadOnly
                       type="button"
-                      class="btn btn-secondary btn-small"
+                      class="btn btn-secondary btn-sm"
                       (click)="removeThumbnail(); $event.stopPropagation()"
                       >
                       Remove
@@ -123,6 +119,19 @@
                 description.md in the cast folder.
               </div>
             </div>
+
+            <!-- Delete Cast Link -->
+            @if (!isNewCast) {
+              <div class="delete-cast-container">
+                <button appProjectReadOnly
+                  type="button"
+                  class="text-action-danger"
+                  (click)="deleteCast()"
+                  >
+                  Delete this cast
+                </button>
+              </div>
+            }
           </div>
 
           <!-- Character Selection - Two Column Layout -->
@@ -139,6 +148,7 @@
                     [(ngModel)]="selectedFilter"
                     [ngModelOptions]="{ standalone: true }"
                     placeholder="Filter selected..."
+                    aria-label="Filter selected characters"
                     class="form-control"
                     />
                 </div>
@@ -207,6 +217,7 @@
                     [(ngModel)]="availableFilter"
                     [ngModelOptions]="{ standalone: true }"
                     placeholder="Filter available..."
+                    aria-label="Filter available characters"
                     class="form-control"
                     />
                 </div>

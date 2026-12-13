@@ -25,15 +25,6 @@
     @media (min-width: 1024px) {
       grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     }
-
-    .gallery-name {
-      padding: var(--spacing-xs);
-      font-size: 0.8125rem;
-    }
-
-    .thumbnail-placeholder-gallery {
-      font-size: 2.5rem;
-    }
   }
 
   // Small thumbnail size
@@ -47,15 +38,6 @@
 
     @media (min-width: 1024px) {
       grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-    }
-
-    .gallery-name {
-      padding: 4px;
-      font-size: 0.75rem;
-    }
-
-    .thumbnail-placeholder-gallery {
-      font-size: 1.5rem;
     }
   }
 }
@@ -77,18 +59,16 @@
   &:hover {
     transform: translateY(-4px) scale(1.02);
     border-color: var(--color-accent-primary);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--shadow-md);
     --portrait-card-footer-bg: var(--color-accent-primary);
-    --portrait-card-name-color: white;
+    --portrait-card-name-color: var(--color-text-inverse);
   }
 }
 
-.character-item.dnd-enabled,
 .gallery-item.dnd-enabled {
   cursor: grab;
 }
 
-.character-item.dnd-enabled:active,
 .gallery-item.dnd-enabled:active {
   cursor: grabbing;
 }

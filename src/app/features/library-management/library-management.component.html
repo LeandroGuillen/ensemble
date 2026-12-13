@@ -41,6 +41,7 @@
       </div>
 
       <button appProjectReadOnly
+        type="button"
         class="btn btn-secondary"
         (click)="showAddSeriesForm()"
         [disabled]="saving"
@@ -48,6 +49,7 @@
         New Series
       </button>
       <button appProjectReadOnly
+        type="button"
         class="btn btn-secondary"
         (click)="showAddSagaForm()"
         [disabled]="saving || seriesList.length === 0"
@@ -56,6 +58,7 @@
         New Saga
       </button>
       <button appProjectReadOnly
+        type="button"
         class="btn btn-primary add-book-btn"
         (click)="showAddBookForm()"
         [disabled]="saving"
@@ -70,7 +73,7 @@
     <div class="library-inner">
       @if (loading) {
         <div class="loading">
-          <div class="spinner"></div>
+          <div class="spinner spinner-lg"></div>
           <p>Loading library...</p>
         </div>
       }
@@ -539,150 +542,166 @@
 
   <!-- Series form overlay -->
   @if (showSeriesForm) {
-    <div class="simple-overlay" (click)="cancelSeriesForm()">
-      <div class="simple-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-        <h2>{{ editingSeries ? "Edit Series" : "New Series" }}</h2>
-        <form [formGroup]="seriesForm" (ngSubmit)="saveSeries()">
-          <div class="form-group">
-            <label for="seriesName">Name *</label>
-            <input
-              id="seriesName"
-              type="text"
-              formControlName="name"
-              class="form-control"
-              placeholder="e.g. Harry Potter"
-            />
-          </div>
-          <div class="form-group">
-            <label for="seriesColor">Accent color</label>
-            <div class="series-color-picker">
+    <div class="modal-overlay" (click)="cancelSeriesForm()">
+      <div class="modal-dialog series-saga-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h3>{{ editingSeries ? "Edit Series" : "New Series" }}</h3>
+          <button type="button" class="close-btn" (click)="cancelSeriesForm()" aria-label="Close">
+            <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <form [formGroup]="seriesForm" (ngSubmit)="saveSeries()">
+            <div class="form-group">
+              <label class="form-label" for="seriesName">Name *</label>
               <input
-                id="seriesColor"
-                type="color"
-                formControlName="color"
-                class="series-color-native"
-                title="Pick a custom color"
+                id="seriesName"
+                type="text"
+                formControlName="name"
+                class="form-control"
+                placeholder="e.g. Harry Potter"
               />
-              <div class="color-preset-swatches">
-                @for (color of colorPresets; track color) {
-                  <button appProjectReadOnly
-                    type="button"
-                    class="color-preset"
-                    [style.background-color]="color"
-                    [class.selected]="seriesForm.get('color')?.value === color"
-                    [title]="color"
-                    (click)="selectSeriesColor(color)"
-                  ></button>
-                }
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="seriesColor">Accent color</label>
+              <div class="series-color-picker">
+                <input
+                  id="seriesColor"
+                  type="color"
+                  formControlName="color"
+                  class="series-color-native"
+                  title="Pick a custom color"
+                />
+                <div class="color-preset-swatches">
+                  @for (color of colorPresets; track color) {
+                    <button appProjectReadOnly
+                      type="button"
+                      class="color-preset"
+                      [style.background-color]="color"
+                      [class.selected]="seriesForm.get('color')?.value === color"
+                      [title]="color"
+                      [attr.aria-label]="'Use color ' + color"
+                      [attr.aria-pressed]="seriesForm.get('color')?.value === color"
+                      (click)="selectSeriesColor(color)"
+                    ></button>
+                  }
+                </div>
               </div>
             </div>
-          </div>
-          <div class="form-group">
-            <label for="seriesDescription">Description</label>
-            <textarea
-              id="seriesDescription"
-              formControlName="description"
-              class="form-control"
-              rows="3"
-            ></textarea>
-          </div>
-          <div class="simple-actions">
-            @if (editingSeries) {
-              <button appProjectReadOnly
+            <div class="form-group">
+              <label class="form-label" for="seriesDescription">Description</label>
+              <textarea
+                id="seriesDescription"
+                formControlName="description"
+                class="form-control"
+                rows="3"
+              ></textarea>
+            </div>
+            <div class="modal-actions">
+              @if (editingSeries) {
+                <button appProjectReadOnly
+                  type="button"
+                  class="btn btn-danger"
+                  (click)="deleteSeries(editingSeries)"
+                  [disabled]="saving"
+                >
+                  Delete
+                </button>
+              }
+              <div class="spacer"></div>
+              <button
                 type="button"
-                class="btn btn-danger"
-                (click)="deleteSeries(editingSeries)"
-                [disabled]="saving"
+                class="btn btn-secondary"
+                (click)="cancelSeriesForm()"
               >
-                Delete
+                Cancel
               </button>
-            }
-            <div class="spacer"></div>
-            <button
-              type="button"
-              class="btn btn-secondary"
-              (click)="cancelSeriesForm()"
-            >
-              Cancel
-            </button>
-            <button appProjectReadOnly
-              type="submit"
-              class="btn btn-primary"
-              [disabled]="saving || seriesForm.invalid"
-            >
-              {{ editingSeries ? "Update" : "Create" }}
-            </button>
-          </div>
-        </form>
+              <button appProjectReadOnly
+                type="submit"
+                class="btn btn-primary"
+                [disabled]="saving || seriesForm.invalid"
+              >
+                {{ editingSeries ? "Update" : "Create" }}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   }
 
   <!-- Saga form overlay -->
   @if (showSagaForm) {
-    <div class="simple-overlay" (click)="cancelSagaForm()">
-      <div class="simple-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-        <h2>{{ editingSaga ? "Edit Saga" : "New Saga" }}</h2>
-        <form [formGroup]="sagaForm" (ngSubmit)="saveSaga()">
-          <div class="form-group">
-            <label for="sagaSeries">Series *</label>
-            <select
-              id="sagaSeries"
-              formControlName="seriesId"
-              class="form-control"
-            >
-              @for (s of seriesList; track s.id) {
-                <option [value]="s.id">{{ s.name }}</option>
-              }
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="sagaName">Name *</label>
-            <input
-              id="sagaName"
-              type="text"
-              formControlName="name"
-              class="form-control"
-              placeholder="e.g. Zamasu Saga"
-            />
-          </div>
-          <div class="form-group">
-            <label for="sagaDescription">Description</label>
-            <textarea
-              id="sagaDescription"
-              formControlName="description"
-              class="form-control"
-              rows="3"
-            ></textarea>
-          </div>
-          <div class="simple-actions">
-            @if (editingSaga) {
-              <button appProjectReadOnly
-                type="button"
-                class="btn btn-danger"
-                (click)="deleteSaga(editingSaga)"
-                [disabled]="saving"
+    <div class="modal-overlay" (click)="cancelSagaForm()">
+      <div class="modal-dialog series-saga-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h3>{{ editingSaga ? "Edit Saga" : "New Saga" }}</h3>
+          <button type="button" class="close-btn" (click)="cancelSagaForm()" aria-label="Close">
+            <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <form [formGroup]="sagaForm" (ngSubmit)="saveSaga()">
+            <div class="form-group">
+              <label class="form-label" for="sagaSeries">Series *</label>
+              <select
+                id="sagaSeries"
+                formControlName="seriesId"
+                class="form-control"
               >
-                Delete
+                @for (s of seriesList; track s.id) {
+                  <option [value]="s.id">{{ s.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sagaName">Name *</label>
+              <input
+                id="sagaName"
+                type="text"
+                formControlName="name"
+                class="form-control"
+                placeholder="e.g. Zamasu Saga"
+              />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sagaDescription">Description</label>
+              <textarea
+                id="sagaDescription"
+                formControlName="description"
+                class="form-control"
+                rows="3"
+              ></textarea>
+            </div>
+            <div class="modal-actions">
+              @if (editingSaga) {
+                <button appProjectReadOnly
+                  type="button"
+                  class="btn btn-danger"
+                  (click)="deleteSaga(editingSaga)"
+                  [disabled]="saving"
+                >
+                  Delete
+                </button>
+              }
+              <div class="spacer"></div>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                (click)="cancelSagaForm()"
+              >
+                Cancel
               </button>
-            }
-            <div class="spacer"></div>
-            <button
-              type="button"
-              class="btn btn-secondary"
-              (click)="cancelSagaForm()"
-            >
-              Cancel
-            </button>
-            <button appProjectReadOnly
-              type="submit"
-              class="btn btn-primary"
-              [disabled]="saving || sagaForm.invalid"
-            >
-              {{ editingSaga ? "Update" : "Create" }}
-            </button>
-          </div>
-        </form>
+              <button appProjectReadOnly
+                type="submit"
+                class="btn btn-primary"
+                [disabled]="saving || sagaForm.invalid"
+              >
+                {{ editingSaga ? "Update" : "Create" }}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   }

@@ -103,13 +103,13 @@ const editorTheme = EditorView.theme({
   '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-sans)', maxHeight: '16em' },
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '4px 10px', color: 'var(--color-text-secondary)' },
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': {
-    backgroundColor: 'var(--color-bg-hover)',
-    color: 'var(--color-text-primary)',
+    backgroundColor: 'var(--selected-bg)',
+    color: 'var(--selected-fg)',
   },
   '.cm-completionDetail': { marginLeft: '0.75em', fontStyle: 'normal', color: 'var(--color-text-muted)', fontSize: '0.85em' },
   '.cm-completionMatchedText': { textDecoration: 'none', color: 'var(--color-accent-primary)' },
   '.cm-panels': { backgroundColor: 'var(--color-bg-secondary)', color: 'var(--color-text-primary)', borderRadius: 'var(--radius-md)' },
-  '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--color-border)', position: 'sticky', top: '0' },
+  '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--color-border)', position: 'sticky', top: '0', zIndex: '10' },
   '.cm-panel.cm-search': {
     display: 'flex',
     flexWrap: 'wrap',
@@ -134,9 +134,13 @@ const editorTheme = EditorView.theme({
       maxWidth: '100%',
       minWidth: '0',
       padding: 'var(--spacing-xs) var(--spacing-sm)',
-      backgroundColor: 'var(--color-bg-primary)',
+      backgroundColor: 'var(--color-bg-tertiary)',
       '&::placeholder': { color: 'var(--color-text-muted)' },
-      '&:focus': { borderColor: 'var(--color-accent-primary)' },
+      '&:focus': {
+        outline: 'none',
+        borderColor: 'var(--color-accent-primary)',
+        boxShadow: '0 0 0 3px var(--color-accent-subtle)',
+      },
     },
     '& .cm-button, & [name=close]': {
       background: 'var(--color-bg-tertiary)',
