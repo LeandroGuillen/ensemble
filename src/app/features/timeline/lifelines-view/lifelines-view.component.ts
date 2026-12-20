@@ -69,7 +69,6 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
   private readonly zone = inject(NgZone);
 
   @ViewChild('chartHost') chartHost?: ElementRef<HTMLElement>;
-  @ViewChild('chart') chart?: ElementRef<SVGSVGElement>;
   @ViewChild('overview') overview?: ElementRef<SVGSVGElement>;
 
   ctx: TimelineContext | null = null;
@@ -96,6 +95,7 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
   readonly left = LEFT;
   readonly right = RIGHT;
   readonly axis = AXIS;
+  readonly headerHeight = AXIS + 1;
   lanes: Lane[] = [];
   groupRows: GroupRow[] = [];
   marks: EventMark[] = [];
@@ -420,13 +420,13 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     return `${shortMonthName(cal, month)} ${formatYear(year)}`;
   }
 
-  private svgPoint(event: MouseEvent): { x: number; y: number } {
-    const rect = this.chart!.nativeElement.getBoundingClientRect();
-    return { x: ((event.clientX - rect.left) * this.width) / rect.width, y: ((event.clientY - rect.top) * this.height) / rect.height };
+  private chartX(event: MouseEvent): number {
+    const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect();
+    return ((event.clientX - rect.left) * this.width) / rect.width;
   }
 
   onMove(event: MouseEvent): void {
-    const point = this.svgPoint(event);
+    const x = this.chartX(event);
     const target = (event.target as Element).closest?.('[data-event]');
     if (target) {
       const item = this.events[Number(target.getAttribute('data-event'))];
@@ -434,7 +434,7 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     } else {
       this.tooltip = null;
     }
-    this.hover = point.x < LEFT ? null : Math.max(this.range[0], Math.min(this.range[1], this.yearAt(point.x)));
+    this.hover = x < LEFT ? null : Math.max(this.range[0], Math.min(this.range[1], this.yearAt(x)));
     this.updateCursor();
   }
 
@@ -445,10 +445,10 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
   }
 
   onClick(event: MouseEvent): void {
-    const point = this.svgPoint(event);
-    if (point.x < LEFT) return;
+    const x = this.chartX(event);
+    if (x < LEFT) return;
     const fine = this.range[1] - this.range[0] < 12;
-    const raw = this.yearAt(point.x);
+    const raw = this.yearAt(x);
     const months = this.calendar?.months.length ?? 12;
     this.pin = fine ? Math.floor(raw * months) / months : Math.floor(raw);
     this.focusId = null;

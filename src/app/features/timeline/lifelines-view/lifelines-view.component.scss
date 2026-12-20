@@ -25,6 +25,12 @@
 .chart { display: block; cursor: crosshair; user-select: none; font-family: var(--font-sans); outline: none;
   &:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
 }
+.chart-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-bg-primary);
+}
 
 .era-band { fill: color-mix(in srgb, var(--color-text-primary) 2.5%, transparent); }
 .era-line { stroke: var(--color-border-light); stroke-dasharray: 2 4; }

@@ -29,7 +29,7 @@
   </div>
 
   <div class="body">
-    <div class="chart-col">
+    <div class="chart-col" [style.scroll-padding-top.px]="headerHeight">
       <div class="chart-host" #chartHost>
         @if (!lines.length) {
           <div class="empty">
@@ -43,11 +43,48 @@
           </div>
         } @else {
           <svg
-            #chart
-            class="chart"
-            [attr.viewBox]="'0 0 ' + width + ' ' + height"
+            class="chart chart-header"
+            [attr.viewBox]="'0 0 ' + width + ' ' + headerHeight"
             [attr.width]="width"
-            [attr.height]="height"
+            [attr.height]="headerHeight"
+            aria-hidden="true"
+            (mousemove)="onMove($event)"
+            (mouseleave)="onLeave()"
+            (click)="onClick($event)"
+          >
+            <defs>
+              <clipPath id="lifelines-header-clip"><rect [attr.x]="left" y="0" [attr.width]="width - left - right" [attr.height]="headerHeight" /></clipPath>
+            </defs>
+
+            <g clip-path="url(#lifelines-header-clip)">
+              @for (band of eraBands; track band.label) {
+                @if (band.x > left + 1) { <line class="era-line" [attr.x1]="band.x" [attr.x2]="band.x" y1="4" [attr.y2]="headerHeight" /> }
+                @if (band.showLabel) { <text class="era-label" [attr.x]="band.x + 6" y="14">{{ band.label }}</text> }
+              }
+              @for (band of bookBands; track band.label) {
+                <rect [attr.x]="band.x" [attr.y]="axis - 4" [attr.width]="band.w" height="3" rx="1.5" [attr.fill]="band.color" />
+                <text class="book-label" [attr.x]="band.x + band.w / 2" y="30" [attr.fill]="band.color">{{ band.label }}</text>
+              }
+            </g>
+
+            <line class="axis-line" [attr.x1]="left" [attr.x2]="width - right" [attr.y1]="axis" [attr.y2]="axis" />
+            @for (tick of ticks; track tick.x) {
+              <line class="tick" [class.major]="tick.major" [attr.x1]="tick.x" [attr.x2]="tick.x" [attr.y1]="axis - 5" [attr.y2]="headerHeight" />
+              <text class="tick-label" [attr.x]="tick.x" [attr.y]="axis - 12">{{ tick.label }}</text>
+            }
+            @if (cursor) {
+              <g class="cursor" [class.pinned]="cursor.pinned" pointer-events="none">
+                <line [attr.x1]="cursor.x" [attr.x2]="cursor.x" [attr.y1]="axis - 4" [attr.y2]="headerHeight" />
+                <rect class="cursor-tag" [attr.x]="cursor.x - cursor.labelWidth / 2" [attr.y]="axis - 28" [attr.width]="cursor.labelWidth" height="18" rx="9" />
+                <text class="cursor-text" [attr.x]="cursor.x" [attr.y]="axis - 15">{{ cursor.label }}</text>
+              </g>
+            }
+          </svg>
+          <svg
+            class="chart"
+            [attr.viewBox]="'0 ' + headerHeight + ' ' + width + ' ' + (height - headerHeight)"
+            [attr.width]="width"
+            [attr.height]="height - headerHeight"
             tabindex="0"
             role="img"
             aria-label="Character lifelines. Use the left and right arrow keys to move the pinned year."
@@ -64,19 +101,14 @@
               @for (band of eraBands; track band.label; let i = $index) {
                 @if (i % 2 === 1) { <rect class="era-band" [attr.x]="band.x" [attr.y]="axis" [attr.width]="band.w" [attr.height]="height - axis" /> }
                 @if (band.x > left + 1) { <line class="era-line" [attr.x1]="band.x" [attr.x2]="band.x" y1="4" [attr.y2]="height" /> }
-                @if (band.showLabel) { <text class="era-label" [attr.x]="band.x + 6" y="14">{{ band.label }}</text> }
               }
               @for (band of bookBands; track band.label) {
                 <rect class="book-band" [attr.x]="band.x" [attr.y]="axis" [attr.width]="band.w" [attr.height]="height - axis" [attr.fill]="band.color" />
-                <rect [attr.x]="band.x" [attr.y]="axis - 4" [attr.width]="band.w" height="3" rx="1.5" [attr.fill]="band.color" />
-                <text class="book-label" [attr.x]="band.x + band.w / 2" y="30" [attr.fill]="band.color">{{ band.label }}</text>
               }
             </g>
 
-            <line class="axis-line" [attr.x1]="left" [attr.x2]="width - right" [attr.y1]="axis" [attr.y2]="axis" />
             @for (tick of ticks; track tick.x) {
               <line class="tick" [class.major]="tick.major" [attr.x1]="tick.x" [attr.x2]="tick.x" [attr.y1]="axis - 5" [attr.y2]="height - 8" />
-              <text class="tick-label" [attr.x]="tick.x" [attr.y]="axis - 12">{{ tick.label }}</text>
             }
 
             @for (group of groupRows; track group.label) {
@@ -159,8 +191,6 @@
             @if (cursor) {
               <g class="cursor" [class.pinned]="cursor.pinned" pointer-events="none">
                 <line [attr.x1]="cursor.x" [attr.x2]="cursor.x" [attr.y1]="axis - 4" [attr.y2]="height - 10" />
-                <rect class="cursor-tag" [attr.x]="cursor.x - cursor.labelWidth / 2" [attr.y]="axis - 28" [attr.width]="cursor.labelWidth" height="18" rx="9" />
-                <text class="cursor-text" [attr.x]="cursor.x" [attr.y]="axis - 15">{{ cursor.label }}</text>
                 @for (pill of cursor.pills; track $index) {
                   <rect class="pill" [attr.x]="pill.x" [attr.y]="pill.y - 9" [attr.width]="pill.w" height="18" rx="5" />
                   <text class="pill-text" [class.muted]="pill.muted" [attr.x]="pill.x + pill.w / 2" [attr.y]="pill.y + 4">{{ pill.text }}</text>
