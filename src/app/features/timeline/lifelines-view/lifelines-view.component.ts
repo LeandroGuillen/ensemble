@@ -9,7 +9,11 @@ import { eraStarts } from '../../../core/utils/chronicle-file.utils';
 import { Lifeline, TimelineItem, bookSpans, buildLifelines, chronicleItem } from '../../../core/utils/timeline.utils';
 import {
   WorldCalendar,
+  dateFromDay,
+  dayNumber,
   dayToYear,
+  daysInYear,
+  formatWorldDate,
   formatYear,
   shortMonthName,
 } from '../../../core/utils/world-date.utils';
@@ -42,12 +46,14 @@ interface GroupRow { y: number; label: string; color: string }
 interface EventMark { index: number; x: number; ys: number[]; minY: number; maxY: number; title: string; dim: boolean }
 interface Tick { x: number; label: string; major: boolean }
 interface Band { x: number; w: number; label: string; color?: string; showLabel: boolean }
+interface BookBand { id: string; name: string; label: string; color: string; x: number; w: number; labelX: number; y: number }
 interface Pill { y: number; x: number; w: number; text: string; muted: boolean }
 
 const LEFT = 180;
 const PLACE_PALETTE = ['#e6b957', '#48a9a6', '#bd819c', '#6fa3e0', '#93c47d', '#d98b4a', '#a58bd0', '#c9b27a', '#5fb3c9', '#e07a7a'];
 const RIGHT = 20;
 const AXIS = 60;
+const BOOK_ROW = 20;
 const LANE = 34;
 const GROUP = 26;
 
@@ -94,16 +100,17 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
   height = 300;
   readonly left = LEFT;
   readonly right = RIGHT;
-  readonly axis = AXIS;
-  readonly headerHeight = AXIS + 1;
+  axis = AXIS;
+  get headerHeight(): number { return this.axis + 1; }
   lanes: Lane[] = [];
   groupRows: GroupRow[] = [];
   marks: EventMark[] = [];
   ticks: Tick[] = [];
+  tickLabels: { x: number; label: string }[] = [];
   eraBands: Band[] = [];
-  bookBands: Band[] = [];
+  bookBands: BookBand[] = [];
   undatedY = 0;
-  cursor: { x: number; label: string; labelWidth: number; pinned: boolean; pills: Pill[] } | null = null;
+  cursor: { x: number; label: string; labelX: number; labelWidth: number; pinned: boolean; pills: Pill[] } | null = null;
   tooltip: { x: number; y: number; title: string; detail: string } | null = null;
 
   overviewWidth = 800;
@@ -194,19 +201,48 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     if (preset === 'books' && this.books.length) {
       const from = Math.min(...this.books.map((b) => b.from));
       const to = Math.max(...this.books.map((b) => b.to));
-      const pad = Math.max(0.5, (to - from) * 0.08);
-      return [Math.max(this.full[0], from - pad), Math.min(this.full[1] + 2, to + pad)];
+      const pad = Math.max(7 / daysInYear(this.calendar!), (to - from) * 0.08);
+      return [Math.max(this.full[0], from - pad), Math.min(this.full[1], to + pad)];
     }
     // Living memory: from the earliest birth among people alive at the end.
     const alive = this.lines.filter((l) => l.died === null || l.died >= this.now - 1);
     const from = alive.length ? Math.min(...alive.map((l) => l.born!)) : this.full[0];
-    return [Math.floor(from) - 3, this.full[1]];
+    return [Math.max(this.full[0], Math.floor(from) - 3), this.full[1]];
   }
 
   applyPreset(preset: Preset, relayout = true): void {
     this.preset = preset;
     this.range = this.presetRange(preset);
     if (relayout) this.layout();
+  }
+
+  private get minSpan(): number {
+    return this.calendar ? 2 / daysInYear(this.calendar) : 1;
+  }
+
+  get canZoomIn(): boolean {
+    return this.range[1] - this.range[0] > this.minSpan + 1e-9;
+  }
+
+  get canZoomOut(): boolean {
+    return this.range[1] - this.range[0] < this.full[1] - this.full[0] - 1e-9;
+  }
+
+  zoom(direction: 'in' | 'out'): void {
+    const [a, b] = this.range;
+    const center = this.pin !== null && this.pin >= a && this.pin <= b ? this.pin : (a + b) / 2;
+    this.zoomAt(center, direction === 'in' ? 0.5 : 2);
+  }
+
+  private zoomAt(center: number, factor: number): void {
+    if (factor < 1 ? !this.canZoomIn : !this.canZoomOut) return;
+    const [a, b] = this.range;
+    const span = Math.min(this.full[1] - this.full[0], Math.max(this.minSpan, (b - a) * factor));
+    const start = Math.max(this.full[0], Math.min(this.full[1] - span, center - span / 2));
+    this.range = [start, start + span];
+    this.preset = null;
+    this.hover = null;
+    this.layout();
   }
 
   setColorBy(value: ColorBy): void {
@@ -256,6 +292,7 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     if (host) this.width = Math.max(520, host.clientWidth);
     const [r0, r1] = this.range;
     const focus = this.focusSet();
+    this.layoutBookBands();
 
     // Groups
     const groups: { label: string; color: string; ids: string[] }[] = [];
@@ -272,7 +309,7 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
       groups.push({ label: 'Oldest first', color: 'var(--color-text-muted)', ids: this.lines.map((l) => l.id) });
     }
 
-    let y = AXIS + 6;
+    let y = this.axis + 6;
     this.groupRows = [];
     this.lanes = [];
     const laneY = new Map<string, number>();
@@ -294,17 +331,27 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     const span = r1 - r0;
     const step = span > 400 ? 50 : span > 150 ? 20 : span > 60 ? 10 : span > 25 ? 5 : span > 6 ? 1 : 0;
     this.ticks = [];
-    if (step) {
+    if (this.showDays) {
+      const yearDays = daysInYear(ctx.calendar);
+      const maxLabels = Math.max(2, Math.floor((this.width - LEFT - RIGHT) / 96));
+      const dayStep = Math.max(1, Math.ceil(span * yearDays / maxLabels));
+      for (let day = Math.ceil(r0 * yearDays / dayStep - 1e-7) * dayStep; day <= r1 * yearDays + 1e-7; day += dayStep) {
+        const date = dateFromDay(day, ctx.calendar);
+        this.ticks.push({ x: this.x(day / yearDays), label: formatWorldDate(date, ctx.calendar), major: date.day === 1 });
+      }
+    } else if (step) {
       for (let t = Math.ceil(r0 / step) * step; t <= r1; t += step) this.ticks.push({ x: this.x(t), label: formatYear(t), major: true });
     } else {
       const months = ctx.calendar.months.length;
-      for (let m = Math.ceil(r0 * months); m <= r1 * months; m++) {
-        const year = Math.floor(m / months);
-        const month = m - year * months + 1;
-        this.ticks.push({ x: this.x(m / months), label: month === 1 ? formatYear(year) : shortMonthName(ctx.calendar, month), major: month === 1 });
+      for (let year = Math.floor(r0); year <= r1; year++) {
+        for (let month = 1; month <= months; month++) {
+          const at = dayToYear(dayNumber({ year, month }, ctx.calendar), ctx.calendar);
+          this.ticks.push({ x: this.x(at), label: month === 1 ? formatYear(year) : shortMonthName(ctx.calendar, month), major: month === 1 });
+        }
       }
     }
     this.ticks = this.ticks.filter((t) => t.x >= LEFT - 1 && t.x <= this.width - RIGHT + 1);
+    this.layoutTickLabels();
 
     this.eraBands = this.eras
       .map((era) => {
@@ -313,14 +360,6 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
         return { x: a, w: b - a, label: era.title, showLabel: b - a > era.title.length * 7 + 14 };
       })
       .filter((band) => band.w > 0);
-    this.bookBands = this.books
-      .map((book) => {
-        const a = this.x(book.from);
-        const w = Math.max(5, this.x(book.to) - a);
-        return { x: a, w, label: book.label, color: book.color, showLabel: true };
-      })
-      .filter((band) => band.x + band.w > LEFT && band.x < this.width - RIGHT);
-
     // Events
     this.marks = [];
     this.events.forEach((event, index) => {
@@ -333,6 +372,47 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
 
     this.updateCursor();
     this.layoutOverview();
+  }
+
+  private layoutTickLabels(): void {
+    const labels: { x: number; label: string; from: number; to: number }[] = [];
+    // Reserve room for year boundaries before filling the gaps with months.
+    const candidates = [...this.ticks.filter((tick) => tick.major), ...this.ticks.filter((tick) => !tick.major)];
+    for (const tick of candidates) {
+      const halfWidth = (Array.from(tick.label).length * 7 + 10) / 2;
+      if (halfWidth * 2 > this.width) continue;
+      const x = Math.max(halfWidth, Math.min(this.width - halfWidth, tick.x));
+      const from = x - halfWidth;
+      const to = x + halfWidth;
+      if (labels.some((label) => from < label.to && to > label.from)) continue;
+      labels.push({ x, label: tick.label, from, to });
+    }
+    this.tickLabels = labels.sort((a, b) => a.x - b.x);
+  }
+
+  private layoutBookBands(): void {
+    const right = this.width - RIGHT;
+    const maxChars = Math.floor((right - LEFT - 12) / 7);
+    const bands = this.books
+      .filter((book) => book.to > this.range[0] && book.from < this.range[1])
+      .map((book) => {
+        const x = Math.max(LEFT, this.x(book.from));
+        const end = Math.min(right, this.x(book.to));
+        const label = book.label.length > maxChars ? `${book.label.slice(0, maxChars - 1)}…` : book.label;
+        const halfLabel = (label.length * 7 + 12) / 2;
+        const labelX = Math.max(LEFT + halfLabel, Math.min(right - halfLabel, (x + end) / 2));
+        return { ...book, x, w: end - x, label, labelX, start: Math.min(x, labelX - halfLabel), end: Math.max(end, labelX + halfLabel) };
+      })
+      .sort((a, b) => a.start - b.start);
+
+    const rowEnds: number[] = [];
+    this.bookBands = bands.map((band) => {
+      const available = rowEnds.findIndex((end) => end <= band.start);
+      const row = available === -1 ? rowEnds.length : available;
+      rowEnds[row] = band.end;
+      return { ...band, y: 29 + row * BOOK_ROW };
+    });
+    this.axis = AXIS + rowEnds.length * BOOK_ROW;
   }
 
   private lane(line: Lifeline, y: number, cy: number, focus: Set<string> | null): Lane {
@@ -408,16 +488,27 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
       return { y: lane.cy, x: right ? x + 6 : x - 6 - w, w, text, muted };
     });
     const label = this.yearLabel(at);
-    this.cursor = { x, label, labelWidth: label.length * 7 + 18, pinned: this.hover === null, pills };
+    const labelWidth = label.length * 7 + 18;
+    const labelX = Math.max(labelWidth / 2 + 4, Math.min(this.width - labelWidth / 2 - 4, x));
+    this.cursor = { x, label, labelX, labelWidth, pinned: this.hover === null, pills };
   }
 
   yearLabel(at: number): string {
     const cal = this.calendar!;
-    const year = Math.floor(at + 1e-9);
-    const span = this.range[1] - this.range[0];
-    if (span > 12) return formatYear(year);
-    const month = Math.min(cal.months.length, Math.floor((at - year) * cal.months.length) + 1);
+    const date = this.dateAt(at);
+    if (this.showDays) return formatWorldDate(date, cal);
+    const { year, month } = date;
+    if (this.range[1] - this.range[0] > 12) return formatYear(year);
     return `${shortMonthName(cal, month)} ${formatYear(year)}`;
+  }
+
+  private get showDays(): boolean {
+    return this.range[1] - this.range[0] <= 0.25 + 1e-9;
+  }
+
+  private dateAt(at: number) {
+    const cal = this.calendar!;
+    return dateFromDay(Math.floor(at * daysInYear(cal) + 1e-7), cal);
   }
 
   private chartX(event: MouseEvent): number {
@@ -446,11 +537,11 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
 
   onClick(event: MouseEvent): void {
     const x = this.chartX(event);
-    if (x < LEFT) return;
+    if (x < LEFT || x > this.width - RIGHT) return;
     const fine = this.range[1] - this.range[0] < 12;
-    const raw = this.yearAt(x);
-    const months = this.calendar?.months.length ?? 12;
-    this.pin = fine ? Math.floor(raw * months) / months : Math.floor(raw);
+    const cal = this.calendar!;
+    const { year, month, day } = this.dateAt(this.yearAt(x));
+    this.pin = dayToYear(dayNumber({ year, month: fine ? month : undefined, day: this.showDays ? day : undefined }, cal), cal);
     this.focusId = null;
     this.eventIndex = null;
     this.layout();
@@ -459,10 +550,21 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
   onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const months = this.calendar?.months.length ?? 12;
+    const cal = this.calendar!;
     const fine = this.range[1] - this.range[0] < 12;
-    const step = (event.shiftKey ? 10 : 1) * (fine ? 1 / months : 1) * (event.key === 'ArrowLeft' ? -1 : 1);
-    this.pin = Math.max(this.full[0], Math.min(this.now, (this.pin ?? this.range[0]) + step));
+    const step = (event.shiftKey ? 10 : 1) * (event.key === 'ArrowLeft' ? -1 : 1);
+    const at = this.pinnedYear;
+    let next = at + step;
+    if (this.showDays) {
+      next = at + dayToYear(step, cal);
+    } else if (fine) {
+      const { year, month } = this.dateAt(at);
+      const months = cal.months.length;
+      const index = month - 1 + step;
+      const yearOffset = Math.floor(index / months);
+      next = dayToYear(dayNumber({ year: year + yearOffset, month: index - yearOffset * months + 1 }, cal), cal);
+    }
+    this.pin = Math.max(this.full[0], Math.min(this.now, next));
     this.eventIndex = null;
     this.focusId = null;
     if (this.pin < this.range[0] || this.pin > this.range[1]) {
@@ -514,14 +616,26 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     const step = span > 400 ? 100 : span > 150 ? 50 : span > 60 ? 20 : span > 20 ? 5 : 1;
     this.overviewTicks = [];
     for (let t = Math.ceil(f0 / step) * step; t <= f1; t += step) this.overviewTicks.push({ x: ox(t), label: formatYear(t) });
-    this.windowX = ox(this.range[0]);
-    this.windowW = Math.max(6, ox(this.range[1]) - ox(this.range[0]));
+    const start = ox(this.range[0]);
+    const end = ox(this.range[1]);
+    this.windowW = Math.max(18, end - start);
+    this.windowX = Math.max(0, Math.min(this.overviewWidth - this.windowW, (start + end - this.windowW) / 2));
   }
 
-  private overviewYear(event: PointerEvent): number {
+  private overviewYear(event: MouseEvent): number {
     const rect = this.overview!.nativeElement.getBoundingClientRect();
     const px = ((event.clientX - rect.left) * this.overviewWidth) / rect.width;
     return this.full[0] + (px / this.overviewWidth) * (this.full[1] - this.full[0]);
+  }
+
+  onOverviewWheel(event: WheelEvent): void {
+    const mode = event.deltaMode;
+    const delta = event.deltaY;
+    if (event.ctrlKey || event.shiftKey || !delta || Math.abs(event.deltaX) >= Math.abs(delta) || this.drag) return;
+    event.preventDefault();
+    const pixels = delta * (mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? 100 : 1);
+    const factor = 2 ** Math.max(-1, Math.min(1, pixels / 100));
+    this.zoomAt(this.overviewYear(event), factor);
   }
 
   onOverviewDown(event: PointerEvent, mode: 'move' | 'left' | 'right' | 'jump'): void {
@@ -543,7 +657,7 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     if (!this.drag) return;
     const delta = this.overviewYear(event) - this.drag.startYear;
     let [a, b] = this.drag.range;
-    const minSpan = 1;
+    const minSpan = this.minSpan;
     if (this.drag.mode === 'move') {
       const w = b - a;
       a = Math.max(this.full[0], Math.min(this.full[1] - w, a + delta));

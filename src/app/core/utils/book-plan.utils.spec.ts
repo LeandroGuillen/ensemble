@@ -49,6 +49,26 @@ describe('parseBookPlan', () => {
     expect(plan.chapters.map((h) => h.code)).toEqual(['2010', '2180']);
   });
 
+  it('recognizes letter-prefixed chapter codes alongside numeric codes', () => {
+    const parsed = parseBookPlan([
+      '## 2010 - Un libro sin título (T)',
+      '## A1 - Mi cadáver (V)',
+      'PoV: valedin Valedín Tundal',
+      '### A2 - Escena',
+      '- Una nota',
+      '## Apuntes - Introducción',
+    ].join('\n'));
+
+    expect(parsed.chapters.map(({ code, title }) => [code, title])).toEqual([
+      ['2010', 'Un libro sin título'],
+      ['A1', 'Mi cadáver'],
+    ]);
+    expect(parsed.chapters[1].pov.map(({ characterId }) => characterId)).toEqual(['valedin']);
+    expect(parsed.chapters[1].children.map(({ kind }) => kind)).toEqual(['scene']);
+    expect(parsed.lines[0].chapterCode).toBe('A1');
+    expect(parsed.outline[2].kind).toBe('section');
+  });
+
   it('reads PoV lines below a chapter heading and leaves them out of the line index', () => {
     const povLine = 'PoV: terom-id Terom Bardez';
     expect(plan.chapters[0].pov).toEqual([

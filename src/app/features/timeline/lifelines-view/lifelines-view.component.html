@@ -10,6 +10,15 @@
         }
       </div>
     </div>
+    @if (lines.length) {
+      <div class="ctl-group">
+        <span class="ctl">Zoom</span>
+        <div class="seg zoom" role="group" aria-label="Timeline zoom">
+          <button type="button" aria-label="Zoom out" title="Zoom out" [disabled]="!canZoomOut" (click)="zoom('out')">−</button>
+          <button type="button" aria-label="Zoom in" title="Zoom in" [disabled]="!canZoomIn" (click)="zoom('in')">+</button>
+        </div>
+      </div>
+    }
     <div class="ctl-group">
       <span class="ctl">Color</span>
       <div class="seg" role="group" aria-label="Color lines by">
@@ -29,8 +38,8 @@
   </div>
 
   <div class="body">
-    <div class="chart-col" [style.scroll-padding-top.px]="headerHeight">
-      <div class="chart-host" #chartHost>
+    <div class="chart-col">
+      <div class="chart-host" #chartHost [style.scroll-padding-top.px]="headerHeight">
         @if (!lines.length) {
           <div class="empty">
             <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#timeline" /></svg>
@@ -61,22 +70,27 @@
                 @if (band.x > left + 1) { <line class="era-line" [attr.x1]="band.x" [attr.x2]="band.x" y1="4" [attr.y2]="headerHeight" /> }
                 @if (band.showLabel) { <text class="era-label" [attr.x]="band.x + 6" y="14">{{ band.label }}</text> }
               }
-              @for (band of bookBands; track band.label) {
-                <rect [attr.x]="band.x" [attr.y]="axis - 4" [attr.width]="band.w" height="3" rx="1.5" [attr.fill]="band.color" />
-                <text class="book-label" [attr.x]="band.x + band.w / 2" y="30" [attr.fill]="band.color">{{ band.label }}</text>
+              @for (band of bookBands; track band.id) {
+                <g>
+                  <title>{{ band.name }}</title>
+                  <line [attr.x1]="band.x" [attr.x2]="band.x + band.w" [attr.y1]="band.y + 5" [attr.y2]="band.y + 5" [attr.stroke]="band.color" stroke-width="3" stroke-linecap="round" />
+                  <text class="book-label" [attr.x]="band.labelX" [attr.y]="band.y" [attr.fill]="band.color">{{ band.label }}</text>
+                </g>
               }
             </g>
 
             <line class="axis-line" [attr.x1]="left" [attr.x2]="width - right" [attr.y1]="axis" [attr.y2]="axis" />
             @for (tick of ticks; track tick.x) {
               <line class="tick" [class.major]="tick.major" [attr.x1]="tick.x" [attr.x2]="tick.x" [attr.y1]="axis - 5" [attr.y2]="headerHeight" />
+            }
+            @for (tick of tickLabels; track tick.x) {
               <text class="tick-label" [attr.x]="tick.x" [attr.y]="axis - 12">{{ tick.label }}</text>
             }
             @if (cursor) {
               <g class="cursor" [class.pinned]="cursor.pinned" pointer-events="none">
                 <line [attr.x1]="cursor.x" [attr.x2]="cursor.x" [attr.y1]="axis - 4" [attr.y2]="headerHeight" />
-                <rect class="cursor-tag" [attr.x]="cursor.x - cursor.labelWidth / 2" [attr.y]="axis - 28" [attr.width]="cursor.labelWidth" height="18" rx="9" />
-                <text class="cursor-text" [attr.x]="cursor.x" [attr.y]="axis - 15">{{ cursor.label }}</text>
+                <rect class="cursor-tag" [attr.x]="cursor.labelX - cursor.labelWidth / 2" [attr.y]="axis - 42" [attr.width]="cursor.labelWidth" height="18" rx="9" />
+                <text class="cursor-text" [attr.x]="cursor.labelX" [attr.y]="axis - 29">{{ cursor.label }}</text>
               </g>
             }
           </svg>
@@ -87,7 +101,7 @@
             [attr.height]="height - headerHeight"
             tabindex="0"
             role="img"
-            aria-label="Character lifelines. Use the left and right arrow keys to move the pinned year."
+            aria-label="Character lifelines. Use the left and right arrow keys to move the pinned date."
             (mousemove)="onMove($event)"
             (mouseleave)="onLeave()"
             (click)="onClick($event)"
@@ -102,7 +116,7 @@
                 @if (i % 2 === 1) { <rect class="era-band" [attr.x]="band.x" [attr.y]="axis" [attr.width]="band.w" [attr.height]="height - axis" /> }
                 @if (band.x > left + 1) { <line class="era-line" [attr.x1]="band.x" [attr.x2]="band.x" y1="4" [attr.y2]="height" /> }
               }
-              @for (band of bookBands; track band.label) {
+              @for (band of bookBands; track band.id) {
                 <rect class="book-band" [attr.x]="band.x" [attr.y]="axis" [attr.width]="band.w" [attr.height]="height - axis" [attr.fill]="band.color" />
               }
             </g>
@@ -198,18 +212,22 @@
               </g>
             }
           </svg>
+          <div class="legend">
+            @for (entry of legend; track entry.label) { <span><i [style.background]="entry.color"></i>{{ entry.label }}</span> }
+            <span><i class="lost-swatch"></i>away / missing</span>
+            <span><i class="reign-swatch"></i>heads a House</span>
+            <span><i class="event-swatch"></i>chronicle event</span>
+          </div>
+          <p class="hint">
+            Hover to read ages · click to pin a date · <kbd>←</kbd> <kbd>→</kbd> move the pin (<kbd>Shift</kbd> ×10) ·
+            click a name to see who they meet · click a joined dot for the event.
+          </p>
         }
       </div>
 
       @if (lines.length) {
-        <div class="legend">
-          @for (entry of legend; track entry.label) { <span><i [style.background]="entry.color"></i>{{ entry.label }}</span> }
-          <span><i class="lost-swatch"></i>away / missing</span>
-          <span><i class="reign-swatch"></i>heads a House</span>
-          <span><i class="event-swatch"></i>chronicle event</span>
-        </div>
-        <div class="overview-wrap">
-          <div class="overview-head"><span>Overview · drag the window to pan, its edges to zoom</span><span>{{ rangeLabel }}</span></div>
+        <div class="overview-wrap" (wheel)="onOverviewWheel($event)">
+          <div class="overview-head"><span>Overview · scroll to zoom · drag the window to pan or its edges to resize</span><span>{{ rangeLabel }}</span></div>
           <svg
             #overview
             class="overview"
@@ -232,10 +250,6 @@
             <rect class="ov-handle" [attr.x]="windowX + windowW - 4" y="12" width="8" height="32" rx="3" (pointerdown)="onOverviewDown($event, 'right')" />
           </svg>
         </div>
-        <p class="hint">
-          Hover to read ages · click to pin a year · <kbd>←</kbd> <kbd>→</kbd> move the pin (<kbd>Shift</kbd> ×10) ·
-          click a name to see who they meet · click a joined dot for the event.
-        </p>
       }
     </div>
 
@@ -278,11 +292,18 @@
           <div class="label">Event</div>
           <div class="event-row static">{{ event.title }}<small>{{ itemDate(event) }} · {{ peopleNames(event) }}</small></div>
         }
-        <div class="label">Pinned year</div>
-        <div class="year">{{ yearLabel(pinnedYear) }}@if (calendar?.suffix) {<small>{{ calendar!.suffix }}</small>}</div>
-        @if (eraAtPin) { <div class="era">{{ eraAtPin }}</div> }
-        @for (book of snap.books; track book.id) {
-          <a class="book-link" [routerLink]="['/book', book.id]" [queryParams]="{ view: 'timeline' }" [style.--book-color]="book.color">{{ book.name }}</a>
+        <div class="label">Pinned date</div>
+        <div>
+          <div class="year">{{ yearLabel(pinnedYear) }}@if (calendar?.suffix) {<small>{{ calendar!.suffix }}</small>}</div>
+          @if (eraAtPin; as era) {
+            <div class="pinned-era"><span>Era</span> {{ era }}</div>
+          }
+        </div>
+        @if (snap.books.length) {
+          <div class="label">Books</div>
+          @for (book of snap.books; track book.id) {
+            <a class="book-link" [routerLink]="['/book', book.id]" [queryParams]="{ view: 'timeline' }" [style.--book-color]="book.color">{{ book.name }}</a>
+          }
         }
         <div class="label">Alive · {{ snap.alive.length }}</div>
         @for (person of snap.alive; track person.id) {

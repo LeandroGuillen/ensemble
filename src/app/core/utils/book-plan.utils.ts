@@ -7,8 +7,8 @@ import {
 } from '../interfaces/book-plan.interface';
 
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
-/** `2180 - Paseo por Nueva Alascar (D)` → code + rest. */
-const CHAPTER_RE = /^(\d{2,5})\s*[-–—]\s*(.*)$/;
+/** `2180 - Paseo por Nueva Alascar (D)` or `A1 - Mi cadáver (V)` → code + rest. */
+const CHAPTER_RE = /^(\d{2,5}|[A-Za-z]\d+)\s*[-–—]\s*(.*)$/;
 const TRAILING_PAREN_RE = /\s*\([^()]*\)\s*$/;
 const POV_RE = /^PoV:\s*(\S+)\s*(.*)$/i;
 const WHEN_RE = /^When:\s*(.*)$/i;
