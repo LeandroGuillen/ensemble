@@ -93,22 +93,33 @@ describe('Characters book scope in the URL', () => {
     component.onBookChange('');
     await harness.fixture.whenStable();
     expect(router.parseUrl(router.url).queryParams).toEqual({ view: 'prompts' });
-    expect(filters.get('characters').selectedBook).toBe('wake');
-    expect(ids(component)).toEqual(['wake-crew']);
+    expect(filters.get('characters').selectedBook).toBe('');
+    expect(ids(component)).toEqual(['fog-crew', 'swell-crew', 'wake-crew']);
     component.onBookChange('fog');
     expect(filters.get('characters').selectedBook).toBe('fog');
     expect(router.parseUrl(router.url).queryParams['book']).toBeUndefined();
   });
 
-  it('keeps the saved book highlighted when clicking All removes an identical scope', async () => {
+  it('shows everyone when clicking All, even with a saved book', async () => {
     const component = await open('/characters?book=wake');
     harness.routeNativeElement!.querySelector<HTMLButtonElement>('.section-book .single-select-options button')!.click();
     await harness.fixture.whenStable();
     harness.detectChanges();
     expect(router.parseUrl(router.url).queryParams).toEqual({});
-    expect(component.selectedBook).toBe('wake');
+    expect(component.selectedBook).toBe('');
     expect(harness.routeNativeElement!.querySelector('.section-book button[aria-pressed="true"]')?.textContent)
-      .toContain('The Wake');
+      .toContain('All');
+  });
+
+  it('stays in the book when filters are cleared, and does not count the book as a filter', async () => {
+    const component = await open('/characters?book=fog');
+    expect(component.activeFilterCount).toBe(2);
+    component.clearFilters();
+    await harness.fixture.whenStable();
+    expect(router.parseUrl(router.url).queryParams).toEqual({ book: 'fog' });
+    expect(component.activeFilterCount).toBe(0);
+    expect(ids(component)).toEqual(['fog-guest', 'fog-crew']);
+    expect(filters.get('characters').selectedBook).toBe('');
   });
 
   it('retains scope when switching to Lore, Drawer and back while using each collection’s saved filters', async () => {

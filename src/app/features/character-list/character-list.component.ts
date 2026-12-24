@@ -739,8 +739,9 @@ export class CharacterListComponent implements OnInit {
   }
 
   onBookChange(selectedBook: string): void {
+    // "All" means everyone: drop the saved book too, or it would replace the one leaving the URL.
+    if (!this.bookParamPresent || !selectedBook) this.characterFilters.patch(this.collection, { selectedBook });
     if (this.bookParamPresent) this.navigateToBookFilter(selectedBook);
-    else this.characterFilters.patch(this.collection, { selectedBook });
   }
 
   private navigateToBookFilter(book: string): void {
@@ -782,7 +783,8 @@ export class CharacterListComponent implements OnInit {
 
   /** Number of filters narrowing the list (search, hidden categories, tags, cast, House, book, PoV, pictures). */
   get activeFilterCount(): number {
-    return activeFilterCount(this.captureFilters(), this.drawerMode);
+    const filters = this.captureFilters();
+    return activeFilterCount(this.bookParamPresent ? { ...filters, selectedBook: '' } : filters, this.drawerMode);
   }
 
   get filterToggleLabel(): string {
@@ -826,8 +828,8 @@ export class CharacterListComponent implements OnInit {
   }
 
   clearFilters(): void {
-    this.characterFilters.clear(this.collection, this.bookParamPresent);
-    if (this.bookParamPresent) this.navigateToBookFilter('');
+    // A book in the URL is where the writer is, not a filter: clearing stays in it.
+    this.characterFilters.clear(this.collection);
   }
 
   private applyFilters(resetSelection = true): void {

@@ -142,12 +142,9 @@ export class CharacterFilterService {
     this.set(collection, next);
   }
 
-  clear(collection: CharacterCollection, keepBook = false): void {
-    const selectedBook = keepBook ? this.get(collection).selectedBook : '';
-    for (const key of Object.keys(LEGACY_KEYS) as LegacyFilter[]) {
-      if (key !== 'selectedBook' || !keepBook) localStorage.removeItem(LEGACY_KEYS[key]);
-    }
-    this.set(collection, { ...EMPTY_CHARACTER_FILTERS, selectedBook });
+  clear(collection: CharacterCollection): void {
+    for (const key of Object.values(LEGACY_KEYS)) localStorage.removeItem(key);
+    this.set(collection, { ...EMPTY_CHARACTER_FILTERS });
   }
 
   get activeStyle(): string {
