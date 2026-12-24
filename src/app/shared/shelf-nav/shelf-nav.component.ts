@@ -10,8 +10,7 @@ import { NavigationScopeService } from '../../core/services/navigation-scope.ser
 import { PinnedBookProgress, PinnedBooksService } from '../../core/services/pinned-books.service';
 import { ProjectService } from '../../core/services/project.service';
 import { getBookDisplayName, getBookSpineLabel, getBookTitle } from '../../core/utils/book-display.utils';
-import { manuscriptChapterCode, parseBookPlan, planChapterProgress } from '../../core/utils/book-plan.utils';
-import { isSameOrInsidePath, pathJoin } from '../../core/utils/path.utils';
+import { pathJoin } from '../../core/utils/path.utils';
 import { groupShelfBooks, ShelfGroup, visibleShelfBooks } from '../../core/utils/shelf-nav.utils';
 import { activeScopeTab, isWorldTab, ScopeTabId, targetBookTab, targetWorldTab } from '../../core/utils/scope-tabs.utils';
 
@@ -53,7 +52,9 @@ export class ShelfNavComponent {
   private lastWorldTab: ScopeTabId = 'people';
   private readonly foldOverrides = new Map<string, boolean>();
   private projectPath = '';
-  private loadToken = 0;
+  private coverToken = 0;
+  private progressToken = 0;
+  private shownCover = '';
   private refreshTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
@@ -63,21 +64,19 @@ export class ShelfNavComponent {
           this.projectPath = project?.path ?? '';
           this.foldOverrides.clear();
         }
-        const previous = this.activeBook;
         this.project = project;
         this.books = project?.metadata.books ?? [];
         this.groups = groupShelfBooks(this.books, project?.metadata.series ?? [], project?.metadata.sagas ?? []);
         this.pinned = new Set(pinned.map(book => book.id));
         this.activeBook = scope.kind === 'book' ? this.books.find(book => book.id === scope.bookId) ?? null : null;
         this.cdr.markForCheck();
-        if (previous !== this.activeBook) {
-          void this.loadActiveBook();
+        const key = this.coverKey();
+        if (key !== this.shownCover) {
+          this.shownCover = key;
+          this.openCover();
           setTimeout(() => this.scrollActiveIntoView());
         }
       });
-    this.pinnedBooks.progress$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(progress => {
-      if (this.activeBook && this.project?.metadata.pinnedBookIds?.[0] === this.activeBook.id) { this.progress = progress; this.cdr.markForCheck(); }
-    });
     this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))
       .subscribe(event => {
         this.url = event.urlAfterRedirects;
@@ -89,20 +88,15 @@ export class ShelfNavComponent {
     const initialTab = activeScopeTab(this.url);
     if (this.scopeService.scope.kind === 'world' && initialTab && isWorldTab(initialTab)) this.lastWorldTab = initialTab;
     this.watcher.fileChanges$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
-      const book = this.activeBook, project = this.project;
-      if (!book || !project) return;
-      const plan = book.plan?.path && pathJoin(project.path, book.plan.path);
-      const dir = book.plan?.manuscriptDir && pathJoin(project.path, book.plan.manuscriptDir);
-      if ((plan && event.path.replace(/\\/g, '/') === plan.replace(/\\/g, '/')) || (dir && isSameOrInsidePath(dir, event.path))) {
-        clearTimeout(this.refreshTimer);
-        this.refreshTimer = setTimeout(() => void this.loadActiveBook(), 400);
-      }
+      if (!this.activeBook || !this.project || !this.pinnedBooks.affectsProgress(this.project, this.activeBook, event)) return;
+      clearTimeout(this.refreshTimer);
+      this.refreshTimer = setTimeout(() => void this.loadProgress(), 400);
     });
     this.destroyRef.onDestroy(() => clearTimeout(this.refreshTimer));
   }
 
-  @HostListener('window:focus') refresh(): void { void this.loadActiveBook(); }
-  get worldLink() { return targetWorldTab(this.lastWorldTab); }
+  @HostListener('window:focus') refresh(): void { void this.loadProgress(); }
+  get worldLink() { return targetWorldTab(this.url, this.lastWorldTab); }
   bookLink(book: Book) { return targetBookTab(book.id, this.url); }
   bookName(book: Book): string { return getBookDisplayName(book); }
   bookTitle(book: Book): string { return getBookTitle(book) === 'Untitled' ? getBookSpineLabel(book) : getBookTitle(book); }
@@ -133,30 +127,35 @@ export class ShelfNavComponent {
   private scrollActiveIntoView(): void {
     this.element.nativeElement.querySelector<HTMLElement>('[data-shelf-active="true"]')?.scrollIntoView?.({ block: 'nearest' });
   }
-  private async loadActiveBook(): Promise<void> {
-    const token = ++this.loadToken, book = this.activeBook, project = this.project;
+  /** What the open cover shows; anything else in the project can change without reading it again. */
+  private coverKey(): string {
+    const book = this.activeBook;
+    return book ? [this.projectPath, book.id, book.coverImage ?? '', book.plan?.path ?? '', book.plan?.manuscriptDir ?? ''].join('|') : '';
+  }
+
+  /** Opening another cover starts blank; a refresh keeps what is shown until the new values arrive. */
+  private openCover(): void {
     this.coverUrl = null;
     this.progress = null;
-    if (!book || !project) return;
-    const cover = book.coverImage?.trim();
-    if (cover) {
-      void this.electron.getImageAsDataUrl(pathJoin(project.path, cover)).then(url => {
-        if (!this.destroyRef.destroyed && token === this.loadToken) { this.coverUrl = url; this.cdr.markForCheck(); }
+    const token = ++this.coverToken;
+    const cover = this.activeBook?.coverImage?.trim();
+    if (cover && this.project) {
+      void this.electron.getImageAsDataUrl(pathJoin(this.project.path, cover)).then(url => {
+        if (this.destroyRef.destroyed || token !== this.coverToken) return;
+        this.coverUrl = url;
+        this.cdr.markForCheck();
       }).catch(() => undefined);
     }
-    const plan = book.plan?.path?.trim();
-    if (!plan) return;
-    try {
-      const read = await this.electron.readFile(pathJoin(project.path, plan));
-      if (!read.success) return;
-      const dir = book.plan?.manuscriptDir?.trim();
-      const files = dir ? await this.electron.readDirectoryRecursive(pathJoin(project.path, dir), '*') : null;
-      const codes = new Set((files?.files ?? []).map(file => manuscriptChapterCode(file.relativePath)).filter((code): code is string => !!code));
-      const counts = planChapterProgress(parseBookPlan(read.content ?? ''), codes);
-      if (!this.destroyRef.destroyed && token === this.loadToken) {
-        this.progress = { total: counts.total, drafted: dir && files?.success ? counts.drafted : null };
-        this.cdr.markForCheck();
-      }
-    } catch { /* A missing plan or image simply has no preview. */ }
+    void this.loadProgress();
+  }
+
+  private async loadProgress(): Promise<void> {
+    const token = ++this.progressToken;
+    const { activeBook: book, project } = this;
+    if (!book || !project) return;
+    const progress = await this.pinnedBooks.readProgress(project, book);
+    if (this.destroyRef.destroyed || token !== this.progressToken) return;
+    this.progress = progress;
+    this.cdr.markForCheck();
   }
 }

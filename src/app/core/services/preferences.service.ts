@@ -5,9 +5,10 @@ import { Injectable } from '@angular/core';
  *
  * Provides type-safe access to localStorage with proper serialization.
  */
-/** Character list views; `prompts` is the List view with each character's linked prompts. */
+/** Sidebar style: the book shelf with scope tabs, or the classic page list. */
 export type NavigationLayout = 'shelf' | 'classic';
 
+/** Character list views; `prompts` is the List view with each character's linked prompts. */
 export type CharacterViewMode = 'grid' | 'list' | 'compact' | 'gallery' | 'prompts';
 
 @Injectable({

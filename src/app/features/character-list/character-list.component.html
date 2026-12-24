@@ -42,7 +42,7 @@
           }
         </button>
 
-        @if (currentBook; as book) {
+        @if (navigationLayout.layout === 'classic' && currentBook; as book) {
           <button
             type="button"
             class="header-filter-toggle header-book-toggle"
@@ -164,7 +164,7 @@
           }
         </button>
 
-        @if (currentBook; as book) {
+        @if (navigationLayout.layout === 'classic' && currentBook; as book) {
           <button
             type="button"
             class="header-filter-toggle header-book-toggle"
@@ -363,6 +363,7 @@
             [selectedTags]="selectedTags"
             [selectedCast]="selectedCast"
             [selectedBook]="selectedBook"
+            [bookIsScope]="bookParamPresent"
             [selectedPictureFilter]="selectedPictureFilter"
             [povOnly]="drawerMode ? false : povOnly"
             [allowPov]="!drawerMode"

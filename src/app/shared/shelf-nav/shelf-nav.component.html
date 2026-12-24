@@ -28,7 +28,7 @@
         }
         @for (entry of visibleBooks(group); track entry.book.id; let index = $index) {
           @if (entry.saga && (index === 0 || visibleBooks(group)[index - 1].saga?.id !== entry.saga.id)) { <div class="saga-label">{{ entry.saga.name }}</div> }
-          <a class="spine" [class.open]="activeBook?.id === entry.book.id" [style.--book-color]="entry.book.color || 'var(--color-accent-primary)'"
+          <a class="spine" [class.open]="activeBook?.id === entry.book.id" [class.has-cover]="activeBook?.id === entry.book.id && !!coverUrl" [style.--book-color]="entry.book.color || 'var(--color-accent-primary)'"
              [routerLink]="bookLink(entry.book).commands || bookLink(entry.book).path" [queryParams]="bookLink(entry.book).queryParams || {}" [title]="bookName(entry.book)"
              [attr.aria-current]="activeBook?.id === entry.book.id ? 'location' : null" [attr.data-shelf-active]="activeBook?.id === entry.book.id ? 'true' : null">
             @if (activeBook?.id === entry.book.id) {

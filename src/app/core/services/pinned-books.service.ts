@@ -143,13 +143,8 @@ export class PinnedBooksService {
   private onFileChange(event: FileChangeEvent): void {
     const project = this.projects.getCurrentProject();
     const book = this.current(project);
-    const planPath = book?.plan?.path?.trim();
-    if (!project || !planPath) return;
-    const changed = normalize(event.path);
-    const dir = book?.plan?.manuscriptDir?.trim();
-    const touchesPlan = changed === normalize(pathJoin(project.path, planPath));
-    const touchesManuscript = !!dir && isSameOrInsidePath(pathJoin(project.path, dir), changed);
-    if (!touchesPlan && !touchesManuscript) return;
+    if (!project) return;
+    if (!book || !this.affectsProgress(project, book, event)) return;
     // Saving a chapter or the plan fires several events; read once they settle.
     if (this.reloadTimer) clearTimeout(this.reloadTimer);
     this.reloadTimer = setTimeout(() => {
@@ -162,24 +157,34 @@ export class PinnedBooksService {
     const token = ++this.loadToken;
     const project = this.projects.getCurrentProject();
     const book = this.current(project);
-    const planPath = book?.plan?.path?.trim();
-    if (!project || !planPath) {
-      this.progressSubject.next(null);
-      return;
-    }
-    let progress: PinnedBookProgress | null = null;
+    const progress = project && book ? await this.readProgress(project, book) : null;
+    if (token === this.loadToken) this.progressSubject.next(progress);
+  }
+
+  /** Chapter counts of any book; null when it has no readable plan file. */
+  async readProgress(project: Project, book: Book): Promise<PinnedBookProgress | null> {
+    const planPath = book.plan?.path?.trim();
+    if (!planPath) return null;
     try {
       const read = await this.electron.readFile(pathJoin(project.path, planPath));
-      if (read.success) {
-        const dir = book?.plan?.manuscriptDir?.trim();
-        const drafted = dir ? await this.draftedCodes(pathJoin(project.path, dir)) : null;
-        const counts = planChapterProgress(parseBookPlan(read.content ?? ''), drafted ?? new Set());
-        progress = { total: counts.total, drafted: drafted ? counts.drafted : null };
-      }
+      if (!read.success) return null;
+      const dir = book.plan?.manuscriptDir?.trim();
+      const drafted = dir ? await this.draftedCodes(pathJoin(project.path, dir)) : null;
+      const counts = planChapterProgress(parseBookPlan(read.content ?? ''), drafted ?? new Set());
+      return { total: counts.total, drafted: drafted ? counts.drafted : null };
     } catch {
-      progress = null;
+      return null;
     }
-    if (token === this.loadToken) this.progressSubject.next(progress);
+  }
+
+  /** Whether a changed file is the book's plan or inside its manuscript folder. */
+  affectsProgress(project: Project, book: Book, event: FileChangeEvent): boolean {
+    const planPath = book.plan?.path?.trim();
+    if (!planPath) return false;
+    const changed = normalize(event.path);
+    const dir = book.plan?.manuscriptDir?.trim();
+    return changed === normalize(pathJoin(project.path, planPath))
+      || (!!dir && isSameOrInsidePath(pathJoin(project.path, dir), changed));
   }
 
   private async draftedCodes(absoluteDir: string): Promise<Set<string>> {

@@ -48,6 +48,10 @@ export function isWorldTab(id: ScopeTabId | null): boolean {
   return scopeTabs({ kind: 'world' }).some(tab => tab.id === id);
 }
 
-export function targetWorldTab(id: ScopeTabId | null): ScopeLink {
-  return scopeTabs({ kind: 'world' }).find(tab => tab.id === id) ?? scopeTabs({ kind: 'world' })[0];
+/** The World keeps a compatible tab too; from a plan or an unrelated page it reopens the last one used. */
+export function targetWorldTab(currentUrl: string, lastTab: ScopeTabId | null): ScopeLink {
+  const active = activeScopeTab(currentUrl);
+  const id = active === 'timeline' ? 'history' : isWorldTab(active) ? active : lastTab;
+  const tabs = scopeTabs({ kind: 'world' });
+  return tabs.find(tab => tab.id === id) ?? tabs[0];
 }

@@ -34,6 +34,8 @@ export class CharacterFilterComponent {
   @Input() selectedTags: string[] = [];
   @Input() selectedCast = '';
   @Input() selectedBook = '';
+  /** The page is already inside this book, so it does not count as a filter to clear. */
+  @Input() bookIsScope = false;
   @Input() selectedPictureFilter: '' | 'with' | 'without' = '';
   @Input() povOnly = false;
   /** '' = all, 'with' = linked to at least one prompt file, 'without' = none. */
@@ -271,7 +273,7 @@ export class CharacterFilterComponent {
       this.selectedTags.length > 0 ||
       this.selectedCast ||
       this.selectedHouse ||
-      this.selectedBook ||
+      (this.selectedBook && !this.bookIsScope) ||
       this.povOnly ||
       this.selectedPictureFilter ||
       this.selectedPromptFilter

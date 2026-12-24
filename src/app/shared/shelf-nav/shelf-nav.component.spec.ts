@@ -21,6 +21,8 @@ describe('ShelfNavComponent', () => {
   let books: Book[];
   let project: Project;
   let electron: jasmine.SpyObj<ElectronService>;
+  let pinnedService: { pinned$: BehaviorSubject<Book[]>; readProgress: jasmine.Spy; affectsProgress: jasmine.Spy };
+  let project$: BehaviorSubject<Project>;
 
   beforeEach(async () => {
     books = Array.from({ length: 24 }, (_, index) => ({ id: `b${index}`, name: `Book ${index}`, color: '#778899', seriesId: `s${Math.floor(index / 6)}`, code: `B${index}` }));
@@ -29,15 +31,19 @@ describe('ShelfNavComponent', () => {
     project = { path: '/fiction', metadata: { projectName: 'Test', version: '1', categories: [], tags: [], settings: { defaultCategory: '' }, books, series: Array.from({ length: 4 }, (_, i) => ({ id: `s${i}`, name: `Series ${i}` })), sagas: [], pinnedBookIds: ['b1'] } } as Project;
     scope$ = new BehaviorSubject<NavigationScope>({ kind: 'book', bookId: 'b7' });
     pinned$ = new BehaviorSubject<Book[]>([books[1]]);
-    electron = jasmine.createSpyObj('ElectronService', ['getImageAsDataUrl', 'readFile', 'readDirectoryRecursive']);
+    electron = jasmine.createSpyObj('ElectronService', ['getImageAsDataUrl']);
+    project$ = new BehaviorSubject(project);
+    pinnedService = {
+      pinned$,
+      readProgress: jasmine.createSpy('readProgress').and.resolveTo({ total: 2, drafted: 1 }),
+      affectsProgress: jasmine.createSpy('affectsProgress').and.returnValue(false),
+    };
     electron.getImageAsDataUrl.and.resolveTo('data:image/png;base64,abc');
-    electron.readFile.and.resolveTo({ success: true, content: '# Part\n## 110 - One\n## 120 - Two' });
-    electron.readDirectoryRecursive.and.resolveTo({ success: true, files: [{ relativePath: '110-one.md', absolutePath: '/fiction/drafts/110-one.md' }] });
     await TestBed.configureTestingModule({ imports: [ShelfNavComponent], providers: [
       provideRouter([]),
-      { provide: ProjectService, useValue: { currentProject$: new BehaviorSubject(project) } },
+      { provide: ProjectService, useValue: { currentProject$: project$ } },
       { provide: NavigationScopeService, useValue: { scope$, scope: scope$.value } },
-      { provide: PinnedBooksService, useValue: { pinned$, progress$: new BehaviorSubject(null) } },
+      { provide: PinnedBooksService, useValue: pinnedService },
       { provide: FileWatcherService, useValue: { fileChanges$: new Subject() } },
       { provide: ElectronService, useValue: electron },
     ] }).compileComponents();
@@ -60,6 +66,15 @@ describe('ShelfNavComponent', () => {
     (el.querySelector('.group-heading[aria-expanded="false"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(el.querySelectorAll('.spine').length).toBe(12);
+  });
+
+  it('keeps the cover while the project is saved or the window comes back', () => {
+    const component = fixture.componentInstance;
+    project$.next({ ...project, metadata: { ...project.metadata, books: books.map(book => ({ ...book })) } });
+    component.refresh();
+    expect(component.coverUrl).toContain('data:image/png');
+    expect(component.progress).toEqual({ total: 2, drafted: 1 });
+    expect(electron.getImageAsDataUrl).toHaveBeenCalledTimes(1);
   });
 
   it('shows every book in a scrollable collapsed rail and expands More', () => {

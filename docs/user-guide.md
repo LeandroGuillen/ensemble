@@ -26,7 +26,7 @@ The sidebar shelf starts with **The World**, followed by your books grouped by
 series. Select a book or the world, then use the tabs above the page to open
 People, Places and Houses. Books also have Plan and Timeline tabs; the world has
 History, and its Houses tab offers Hierarchies. Your current tab stays selected
-when you move between books where possible. **More** holds the remaining pages.
+when you move between books or to The World, where possible. **More** holds the remaining pages.
 With many series, fold them by their names; pinned books stay visible.
 
 In Settings → Appearance, choose **Navigation layout** to switch between the
@@ -83,7 +83,7 @@ Pinned books show a pin and remain visible when their series is folded. The
 current book's open cover shows its status and drafted chapter progress. In the
 classic sidebar, pinned books appear on a card above the Story section.
 
-While a book is pinned, the Characters toolbar has a button with that book's
+In the classic sidebar, while a book is pinned, the Characters toolbar has a button with that book's
 code next to **Filters**: click it to show only the characters in the current
 book, and again to show everyone.
 

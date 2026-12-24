@@ -5,8 +5,8 @@
 .world { --book-color: var(--color-accent-primary); min-height: 42px; margin-bottom: 10px; }
 .world svg { width: 18px; height: 18px; flex: none; }
 .world-copy { display: flex; flex-direction: column; gap: 4px; }
-.world.open, .spine.open { min-height: clamp(120px, 21vh, 190px); align-items: flex-end; padding: 12px; overflow: hidden; border-radius: 3px 6px 6px 3px; background: color-mix(in srgb, var(--book-color) 35%, var(--color-bg-secondary)); box-shadow: 0 0 0 2px var(--book-color); }
-.world.open svg { align-self: flex-start; }
+.world.open, .spine.open { min-height: 64px; padding: 12px; overflow: hidden; border-radius: 3px 6px 6px 3px; background: color-mix(in srgb, var(--book-color) 35%, var(--color-bg-secondary)); box-shadow: 0 0 0 2px var(--book-color); }
+.spine.open.has-cover { min-height: clamp(120px, 21vh, 190px); align-items: flex-end; }
 .world.open strong, .cover-copy strong { font-size: 1.2em; line-height: 1.1; }
 .world small, .cover-copy small { color: var(--color-text-secondary); }
 .world:hover, .spine:hover { background-color: color-mix(in srgb, var(--book-color) 35%, var(--color-bg-tertiary)); filter: brightness(1.08); }

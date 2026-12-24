@@ -17,6 +17,7 @@ describe('shelf groups', () => {
     expect(groups[1].books.map(entry => entry.book.id)).toEqual(['b1', 'b4']);
     expect(groups[1].books[0].saga?.name).toBe('Saga');
     expect(groupShelfBooks([books[2]], [], [])[0].label).toBe('');
+    expect(groupShelfBooks([books[2]], series, []).map(group => group.label)).toEqual(['']);
   });
 
   it('keeps the selected and pinned books visible in a folded group', () => {

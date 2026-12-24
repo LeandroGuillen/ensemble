@@ -37,6 +37,7 @@ import {
   isInteractiveKeyboardTarget,
 } from '../../core/utils/list-keyboard.utils';
 import { getBookDisplayName, getBookSpineLabel } from '../../core/utils/book-display.utils';
+import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { resolvePinnedBooks } from '../../core/services/pinned-books.service';
 import { deleteFailureMessage } from '../../core/trash/trash-record-id';
 import { buildCharacterDeleteMessage } from '../character-detail/character-delete-message.utils';
@@ -103,6 +104,7 @@ export class CharacterListComponent implements OnInit {
   }
 
   private readonly toasts = inject(NotificationService);
+  readonly navigationLayout = inject(NavigationLayoutService);
   /** The last load failed: hide the (empty) list; the toast offers Retry. */
   loadFailed = false;
   @ViewChild('scrollableContent', { static: false })
@@ -155,7 +157,7 @@ export class CharacterListComponent implements OnInit {
   get drawerMode(): boolean { return this.collection === 'drawer'; }
   get loreMode(): boolean { return this.collection === 'lore'; }
   private collectionInitialized = false;
-  private bookParamPresent = false;
+  bookParamPresent = false;
   private displayedProjectPath: string | undefined;
   private displayedSavedFilters: CharacterFilters | undefined;
   selectedPresetId = '';

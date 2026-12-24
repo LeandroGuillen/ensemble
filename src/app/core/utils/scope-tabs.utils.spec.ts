@@ -26,7 +26,12 @@ describe('scope tabs', () => {
     expect(targetBookTab('b2', '/book/b1?view=timeline').queryParams).toEqual({ view: 'timeline' });
     expect(targetBookTab('b2', '/prompts').path).toBe('/book/b2');
     expect(targetBookTab('book with spaces', '/prompts').commands).toEqual(['/book', 'book with spaces']);
-    expect(targetWorldTab('houses').path).toBe('/houses');
-    expect(targetWorldTab('plan').path).toBe('/characters');
+  });
+
+  it('opens The World on the same kind of page, or the last one used', () => {
+    expect(targetWorldTab('/house/a?book=b1', 'people').path).toBe('/houses');
+    expect(targetWorldTab('/book/b1?view=timeline', 'people').path).toBe('/timeline');
+    expect(targetWorldTab('/book/b1', 'places').path).toBe('/locations');
+    expect(targetWorldTab('/prompts', null).path).toBe('/characters');
   });
 });

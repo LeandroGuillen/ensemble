@@ -49,7 +49,7 @@ describe('House editor', () => {
         loadCharacters: async () => undefined, loadThumbnailsForCharacters: async () => undefined, getCachedThumbnail: () => null,
       } },
       { provide: LocationService, useValue: { getLocations: () => of([{ id: 'winterfell', name: 'Winterfell', relativePath: '_winterfell.md' }]), loadLocations: async () => undefined } },
-      { provide: ProjectService, useValue: { currentProject$: of({ metadata: { books: [{ id: 'book', name: 'First Book', color: '#ffffff' }] } }), getCurrentProject: () => ({ path: '/project' }) } },
+      { provide: ProjectService, useValue: { currentProject$: of({ metadata: { books: [{ id: 'book', name: 'First Book', color: '#ffffff' }] } }), getCurrentProject: () => ({ path: '/project' }), getHousesFolder: () => 'houses', getHousesFolderPath: () => '/project/houses' } },
       { provide: ImagePickerService, useValue: { state$: of({ isOpen: false }), close: () => undefined, handleNavigationAway: () => true } },
       { provide: ElectronService, useValue: { onBrowserNavigationCommand: () => undefined, removeBrowserNavigationCommandListener: () => undefined } },
     ] }).compileComponents();
