@@ -3,7 +3,12 @@ import { NotificationService } from '../../core/services/notification.service';
 import { ChangeDetectorRef, Component, DestroyRef, HostListener, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Character } from '../../core/interfaces/character.interface';
+import { Location } from '../../core/interfaces/location.interface';
+import { CharacterService } from '../../core/services/character.service';
+import { LocationService } from '../../core/services/location.service';
+import { ProjectService } from '../../core/services/project.service';
 import { House } from '../../core/interfaces/house.interface';
 import { HouseService } from '../../core/services/house.service';
 import {
@@ -27,14 +32,34 @@ export class HouseListComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly characters = inject(CharacterService);
+  private readonly locations = inject(LocationService);
+  private readonly projects = inject(ProjectService);
 
   records: House[] = [];
+  bookId = '';
+  private people: Character[] = [];
+  private places: Location[] = [];
   crests = new Map<string, string>();
   search = '';
   loading = true;
   selectedHouseIndex = -1;
 
   ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.bookId = params.get('book') || '';
+      this.selectedHouseIndex = -1;
+      this.cdr.markForCheck();
+    });
+    this.characters.getReferenceCharacters().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(people => {
+      this.people = people;
+      this.cdr.markForCheck();
+    });
+    this.locations.getLocations().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(places => {
+      this.places = places;
+      this.cdr.markForCheck();
+    });
     this.houses.houses$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((records) => {
       this.records = records;
       this.crests.clear();
@@ -56,15 +81,25 @@ export class HouseListComponent implements OnInit {
 
   get filtered(): House[] {
     const query = this.search.trim().toLowerCase();
-    return this.records.filter((house) =>
-      `${house.name} ${house.motto} ${house.content}`.toLowerCase().includes(query)
-    );
+    return this.records.filter(house => {
+      if (this.bookId) {
+        const member = house.characterIds.some(id => this.people.some(person => person.id === id && person.books.includes(this.bookId)));
+        const leadership = house.leadership.some(entry => entry.books.includes(this.bookId));
+        const seat = !!house.seatId && this.places.some(place => place.id === house.seatId && place.books.includes(this.bookId));
+        if (!member && !leadership && !seat) return false;
+      }
+      return `${house.name} ${house.motto} ${house.content}`.toLowerCase().includes(query);
+    });
   }
 
   async refresh(): Promise<void> {
     this.loading = true;
     try {
-      await this.houses.loadHouses(true);
+      const project = this.projects.getCurrentProject();
+      await Promise.all([
+        this.houses.loadHouses(true),
+        ...(project ? [this.characters.loadCharacters(project.path), this.locations.loadLocations(project.path)] : []),
+      ]);
     } catch (error) {
       this.toasts.showError(String(error));
     } finally {
@@ -74,11 +109,11 @@ export class HouseListComponent implements OnInit {
   }
 
   createNewHouse(): void {
-    void this.router.navigate(['/house']);
+    void this.router.navigate(['/house'], { queryParams: this.bookId ? { book: this.bookId } : {} });
   }
 
   openHouse(house: House): void {
-    void this.router.navigate(['/house', house.id]);
+    void this.router.navigate(['/house', house.id], { queryParams: this.bookId ? { book: this.bookId } : {} });
   }
 
   @HostListener('document:keydown', ['$event'])

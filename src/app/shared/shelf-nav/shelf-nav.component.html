@@ -1,0 +1,58 @@
+<nav class="shelf" [class.rail]="collapsed" aria-label="Books and world">
+  @if (collapsed) {
+    <a class="rail-world" [class.active]="!activeBook" [routerLink]="worldLink.path" [queryParams]="worldLink.queryParams || {}" title="The World" aria-label="The World" [attr.aria-current]="!activeBook ? 'location' : null">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9c-3-3-4-6-4-9s1-6 4-9Z"/></svg>
+    </a>
+    @for (group of groups; track group.id) {
+      @for (entry of group.books; track entry.book.id) {
+        <a class="rail-book" [class.active]="activeBook?.id === entry.book.id" [style.--book-color]="entry.book.color || 'var(--color-accent-primary)'"
+           [routerLink]="bookLink(entry.book).commands || bookLink(entry.book).path" [queryParams]="bookLink(entry.book).queryParams || {}"
+           [title]="bookName(entry.book)" [attr.aria-label]="'Open book ' + bookName(entry.book)" [attr.aria-current]="activeBook?.id === entry.book.id ? 'location' : null">{{ shortLabel(entry.book) }}</a>
+      }
+    }
+    <button type="button" class="rail-more" (click)="expandRequested.emit()" title="More navigation" aria-label="More navigation">···</button>
+  } @else {
+    <a class="world" [class.open]="!activeBook" [routerLink]="worldLink.path" [queryParams]="worldLink.queryParams || {}"
+       [attr.aria-current]="!activeBook ? 'location' : null" [attr.data-shelf-active]="!activeBook ? 'true' : null">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9c-3-3-4-6-4-9s1-6 4-9Z"/></svg>
+      <span class="world-copy"><strong>The World</strong>@if (!activeBook) { <small>With or without a book</small> }</span>
+    </a>
+    @for (group of groups; track group.id) {
+      <section class="shelf-group">
+        @if (group.label) {
+          @if (foldable && group.series) {
+            <button type="button" class="group-heading" (click)="toggleGroup(group)" [attr.aria-expanded]="isOpen(group)">
+              <span>{{ group.label }}</span><span aria-hidden="true">{{ isOpen(group) ? '−' : '+' }}</span>
+            </button>
+          } @else { <div class="group-heading">{{ group.label }}</div> }
+        }
+        @for (entry of visibleBooks(group); track entry.book.id; let index = $index) {
+          @if (entry.saga && (index === 0 || visibleBooks(group)[index - 1].saga?.id !== entry.saga.id)) { <div class="saga-label">{{ entry.saga.name }}</div> }
+          <a class="spine" [class.open]="activeBook?.id === entry.book.id" [style.--book-color]="entry.book.color || 'var(--color-accent-primary)'"
+             [routerLink]="bookLink(entry.book).commands || bookLink(entry.book).path" [queryParams]="bookLink(entry.book).queryParams || {}" [title]="bookName(entry.book)"
+             [attr.aria-current]="activeBook?.id === entry.book.id ? 'location' : null" [attr.data-shelf-active]="activeBook?.id === entry.book.id ? 'true' : null">
+            @if (activeBook?.id === entry.book.id) {
+              @if (coverUrl) { <img class="cover-image" [src]="coverUrl" alt="" /> }
+              <span class="cover-copy"><strong>{{ bookTitle(entry.book) }}</strong>
+                @if (bookMeta(entry.book); as meta) { <small>{{ meta }}</small> }
+                @if (progressLabel; as label) { <small>{{ label }}</small> }
+                @if (progressPercent !== null) {
+                  <span class="progress" role="progressbar" aria-label="Chapters drafted" aria-valuemin="0" [attr.aria-valuemax]="progress?.total" [attr.aria-valuenow]="progress?.drafted"><span [style.width.%]="progressPercent"></span></span>
+                }
+              </span>
+            } @else { <span class="spine-title">{{ bookTitle(entry.book) }}</span> }
+            @if (pinned.has(entry.book.id)) { <svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-label="Pinned"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg> }
+          </a>
+        }
+      </section>
+    }
+    <div class="more">
+      <button type="button" class="more-toggle" (click)="moreOpen = !moreOpen" [attr.aria-expanded]="moreOpen">{{ moreOpen ? '▾' : '▸' }} More</button>
+      @if (moreOpen) {
+        @for (item of moreItems; track item.path) {
+          <a class="more-item" [class.active]="isActive(item.path)" [routerLink]="item.path" [attr.aria-current]="isActive(item.path) ? 'page' : null">{{ item.label }}</a>
+        }
+      }
+    </div>
+  }
+</nav>

@@ -28,6 +28,7 @@ describe('SidebarComponent update control', () => {
   };
 
   beforeEach(async () => {
+    localStorage.setItem('navigationLayout', 'classic');
     // Render the expanded sidebar so any text label inside the control would be visible.
     localStorage.setItem('sidebar-collapsed', 'false');
     status$ = new BehaviorSubject<UpdateStatus>({ status: 'idle' });
@@ -68,6 +69,7 @@ describe('SidebarComponent update control', () => {
 
   afterEach(() => {
     localStorage.removeItem('sidebar-collapsed');
+    localStorage.removeItem('navigationLayout');
   });
 
   it('renders idle as a static check-circle icon with no text label', () => {

@@ -35,6 +35,7 @@ describe('SidebarComponent pinned book card', () => {
   };
 
   beforeEach(async () => {
+    localStorage.setItem('navigationLayout', 'classic');
     localStorage.setItem('sidebar-collapsed', 'false');
     spyOnProperty(window, 'innerWidth', 'get').and.returnValue(1440);
     pinned$ = new BehaviorSubject<Book[]>([]);
@@ -72,7 +73,7 @@ describe('SidebarComponent pinned book card', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => localStorage.removeItem('sidebar-collapsed'));
+  afterEach(() => { localStorage.removeItem('sidebar-collapsed'); localStorage.removeItem('navigationLayout'); });
 
   it('shows no card while nothing is pinned', () => {
     expect(el().querySelector('[data-testid="sidebar-book"]')).toBeNull();

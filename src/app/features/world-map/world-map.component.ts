@@ -91,7 +91,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild(LocationDetailComponent) details?: LocationDetailComponent;
   private static readonly views = new Map<string, { tx: number; ty: number; k: number }>();
   private currentViewKey: string | null = null;
-  private readonly mapFilters = new Map<string, { search: string; book: string; type: string; picture: string }>();
+  private readonly mapFilters = new Map<string, { search: string; type: string; picture: string }>();
   drawerOpen = false;
   markerMode = this.preferences.getMapMarkerMode();
   setMarkerMode(mode: 'image' | 'icon'): void {
@@ -113,7 +113,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     } else await this.unpin(location.id);
   }
   searchTerm = localStorage.getItem('locationSearchTerm') || '';
-  selectedBook = localStorage.getItem('locationSelectedBook') || '';
+  selectedBook = ''; // The URL is the source of truth for the book scope.
   selectedType = localStorage.getItem('locationSelectedType') || '';
   selectedPictureFilter = localStorage.getItem('locationSelectedPicture') || '';
   readonly locationTypes = LOCATION_TYPES;
@@ -140,12 +140,32 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   }
   filtersChanged(): void {
     if (this.currentViewKey) this.mapFilters.set(this.currentViewKey, {
-      search: this.searchTerm, book: this.selectedBook, type: this.selectedType, picture: this.selectedPictureFilter,
+      search: this.searchTerm, type: this.selectedType, picture: this.selectedPictureFilter,
     });
     this.rebuild();
   }
+  async setBookFilter(book: string): Promise<void> {
+    const previous = this.selectedBook;
+    if (book === previous) return;
+    this.selectedBook = book;
+    try {
+      const navigated = await this.router.navigate([], {
+        relativeTo: this.route, queryParams: { book: book || null }, queryParamsHandling: 'merge',
+      });
+      if (!navigated) this.selectedBook = previous;
+    } catch {
+      this.selectedBook = previous;
+    }
+    this.filtersChanged();
+    this.cdr.markForCheck();
+  }
   clearFilters(): void {
-    this.searchTerm = this.selectedBook = this.selectedType = this.selectedPictureFilter = '';
+    this.searchTerm = this.selectedType = this.selectedPictureFilter = '';
+    void this.setBookFilter('');
+    this.filtersChanged();
+  }
+  private syncBookFromRoute(): void {
+    this.selectedBook = this.route.snapshot.queryParamMap?.get('book') || '';
     this.filtersChanged();
   }
   canLeave(discardAndClose = false): boolean | Promise<boolean> { return this.details?.canLeave(discardAndClose) ?? true; }
@@ -362,9 +382,11 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
       this.cdr.markForCheck();
     };
     updateDrawer();
+    this.syncBookFromRoute();
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
       if (event instanceof NavigationEnd) {
         updateDrawer();
+        this.syncBookFromRoute();
         this.syncMapFromRoute();
       }
     });
@@ -425,7 +447,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     this.closePinMenu();
     if (this.currentViewKey) {
       WorldMapComponent.views.set(this.currentViewKey, { ...this.view });
-      this.mapFilters.set(this.currentViewKey, { search: this.searchTerm, book: this.selectedBook, type: this.selectedType, picture: this.selectedPictureFilter });
+      this.mapFilters.set(this.currentViewKey, { search: this.searchTerm, type: this.selectedType, picture: this.selectedPictureFilter });
     }
     const initialLegacy = !this.currentViewKey && key?.endsWith('::world');
     this.currentViewKey = key;
@@ -435,7 +457,6 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     const filters = key ? this.mapFilters.get(key) : undefined;
     if (filters || !initialLegacy) {
       this.searchTerm = filters?.search || '';
-      this.selectedBook = filters?.book || '';
       this.selectedType = filters?.type || '';
       this.selectedPictureFilter = filters?.picture || '';
     }

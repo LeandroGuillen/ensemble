@@ -1,3 +1,4 @@
+import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
@@ -78,6 +79,7 @@ const SLIDE_IN_MS = 340;
   styleUrl: './book-plan.component.scss',
 })
 export class BookPlanComponent implements OnInit, OnDestroy {
+  readonly navigationLayout = inject(NavigationLayoutService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

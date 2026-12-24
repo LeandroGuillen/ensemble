@@ -133,6 +133,17 @@
 
     <div class="settings-panel">
       <div class="settings-panel-content">
+        @if (activeSection === 'appearance') {
+          <section class="navigation-layout-setting" [settingsSearchable]="['Navigation layout', 'sidebar', 'shelf', 'classic']">
+            <div class="form-group">
+              <label class="form-label" for="navigationLayout">Navigation layout</label>
+              <select id="navigationLayout" class="form-control" [ngModel]="navigationLayout.layout" (ngModelChange)="navigationLayout.setLayout($event)">
+                <option value="shelf">Shelf</option><option value="classic">Classic</option>
+              </select>
+              <small class="form-help">Choose how to navigate. Saved on this computer.</small>
+            </div>
+          </section>
+        }
         @if (isProjectSection(activeSection)) {
           <app-metadata-management [activeSection]="activeSection"></app-metadata-management>
         }

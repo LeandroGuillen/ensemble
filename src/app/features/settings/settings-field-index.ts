@@ -11,6 +11,7 @@ export interface SettingsFieldIndex {
 
 /** Static catalog of searchable settings fields (labels + keywords). Live values are resolved at query time. */
 export const SETTINGS_FIELD_INDEX: SettingsFieldIndex[] = [
+  { id: 'navigation-layout', section: 'appearance', label: 'Navigation layout', keywords: ['sidebar', 'shelf', 'classic'] },
   { id: 'location-details-side', section: 'appearance', label: 'Location details side', keywords: ['locations', 'map', 'sidebar', 'left', 'right'] },
   {
     id: 'project-health',

@@ -1,0 +1,32 @@
+import { activeScopeTab, scopeTabs, targetBookTab, targetWorldTab } from './scope-tabs.utils';
+
+describe('scope tabs', () => {
+  it('builds the world and book tabs with a divider and scoped links', () => {
+    expect(scopeTabs({ kind: 'world' }).map(tab => tab.id)).toEqual(['people', 'places', 'houses', 'history']);
+    const tabs = scopeTabs({ kind: 'book', bookId: 'b1' });
+    expect(tabs.map(tab => tab.id)).toEqual(['plan', 'timeline', 'people', 'places', 'houses']);
+    expect(tabs[1].queryParams).toEqual({ view: 'timeline' });
+    expect(tabs[2].queryParams).toEqual({ book: 'b1' });
+    expect(tabs[2].dividerBefore).toBeTrue();
+  });
+
+  it('marks records and their collection while leaving More pages unmarked', () => {
+    for (const url of ['/characters?book=b1', '/character/a', '/character', '/character-draft/a']) expect(activeScopeTab(url)).toBe('people');
+    for (const url of ['/locations', '/location/a', '/world-map']) expect(activeScopeTab(url)).toBe('places');
+    for (const url of ['/houses', '/house/a', '/house', '/hierarchies']) expect(activeScopeTab(url)).toBe('houses');
+    expect(activeScopeTab('/book/b1')).toBe('plan');
+    expect(activeScopeTab('/book/b1?view=timeline')).toBe('timeline');
+    expect(activeScopeTab('/timeline')).toBe('history');
+    expect(activeScopeTab('/plot-board/example')).toBeNull();
+  });
+
+  it('keeps compatible tabs while changing scope and falls back to plan or People', () => {
+    expect(targetBookTab('b2', '/location/x?book=b1').queryParams).toEqual({ book: 'b2' });
+    expect(targetBookTab('b2', '/timeline').queryParams).toEqual({ view: 'timeline' });
+    expect(targetBookTab('b2', '/book/b1?view=timeline').queryParams).toEqual({ view: 'timeline' });
+    expect(targetBookTab('b2', '/prompts').path).toBe('/book/b2');
+    expect(targetBookTab('book with spaces', '/prompts').commands).toEqual(['/book', 'book with spaces']);
+    expect(targetWorldTab('houses').path).toBe('/houses');
+    expect(targetWorldTab('plan').path).toBe('/characters');
+  });
+});

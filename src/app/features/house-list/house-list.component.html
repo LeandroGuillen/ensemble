@@ -32,9 +32,10 @@
         <div class="empty-icon">
           <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#shield" /></svg>
         </div>
-        <h2>{{ search ? 'No houses found' : 'Your world’s dynasties start here' }}</h2>
-        <p>{{ search ? 'Try another name or motto.' : 'Record their identity, members, and generations of leadership.' }}</p>
-        @if (!search) { <button appProjectReadOnly type="button" class="btn btn-primary" (click)="createNewHouse()">Create First House</button> }
+        <h2>{{ search ? 'No houses found' : bookId ? 'No houses in this book' : 'Your world’s dynasties start here' }}</h2>
+        <p>{{ bookId ? 'Houses appear here when a member, leadership entry, or seat belongs to this book.' : search ? 'Try another name or motto.' : 'Record their identity, members, and generations of leadership.' }}</p>
+        @if (bookId) { <a routerLink="/houses">View all houses</a> }
+        @if (!search && !bookId) { <button appProjectReadOnly type="button" class="btn btn-primary" (click)="createNewHouse()">Create First House</button> }
       </div>
     } @else {
       <div class="house-grid">
@@ -44,6 +45,7 @@
             [class.selected]="selectedHouseIndex === i"
             [attr.data-index]="i"
             [routerLink]="['/house', house.id]"
+            [queryParams]="bookId ? { book: bookId } : {}"
             (click)="selectedHouseIndex = i">
             <div class="crest">
               @if (crests.get(house.id); as crest) { <img [src]="crest" [alt]="house.name + ' crest'" /> }
