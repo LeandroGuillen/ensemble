@@ -53,6 +53,11 @@ interface ProtectedRange {
 }
 
 const WORD = '[\\p{L}\\p{N}\\p{M}_]';
+/** Titles and kinship words: "Captain Orrin" is found by that name, never by "Captain" alone. */
+const TITLES = new Set(('mother father brother sister uncle aunt grandfather grandmother captain commander general sergeant ' +
+  'master mistress lord lady sir king queen prince princess duke duchess count countess baron baroness doctor saint mr mrs miss old young ' +
+  'madre padre hermano hermana tío tía abuelo abuela capitán capitana comandante sargento maestro maestra señor señora don doña ' +
+  'rey reina príncipe princesa duque duquesa conde condesa barón baronesa doctora san santo santa viejo vieja joven').split(' '));
 const LINK_RE = /\[\[([^\[\]\n|#]+)(?:#[^\[\]\n|]*)?(?:\|([^\[\]\n]*))?\]\]/g;
 const FENCE_RE = /^\s*(```|~~~)/;
 const PROPERTY_RE = /^\s*(?:PoV|When):/i;
@@ -142,7 +147,7 @@ function buildTerms(records: MentionRecord[]): Map<string, Map<string, Candidate
     if (record.kind !== 'character') continue;
     const trimmedName = record.name.trim();
     const first = trimmedName.split(/\s+/)[0];
-    if (first && first !== trimmedName) add(first, record, false);
+    if (first && first !== trimmedName && !TITLES.has(first.toLowerCase())) add(first, record, false);
   }
   return terms;
 }

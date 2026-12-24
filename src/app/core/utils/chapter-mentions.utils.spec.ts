@@ -104,6 +104,13 @@ describe('detectChapterMentions', () => {
     expect(chapters[0].mentions).toEqual([jasmine.objectContaining({ id: 'v', source: 'short-name', count: 1 })]);
   });
 
+  it('finds a titled character by the whole name, never by the title alone', () => {
+    const chapters = detectChapterMentions('b1', '## 10 - Day\nCapitán Orrin left. Capitán, wait! Madre knows.\n', [
+      character('o', 'Capitán Orrin'), character('g', 'Madre Quill'),
+    ], noLinks);
+    expect(chapters[0].mentions).toEqual([jasmine.objectContaining({ id: 'o', source: 'name', count: 1 })]);
+  });
+
   it('finds a character short name and omits common words', () => {
     const plan = '## 10 - Day\nMara walks. Rose blooms. The Grey Pilot and Will Keeper wait.\n';
     const chapters = detectChapterMentions('b1', plan, [
