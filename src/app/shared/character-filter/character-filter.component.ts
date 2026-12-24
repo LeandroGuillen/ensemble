@@ -44,6 +44,9 @@ export class CharacterFilterComponent {
   @Input() allowPov = true;
   @Input() isExpanded = false;
   @Input() sidebar = false;
+  @Input() searchLabel = '';
+  /** Show the text box alone. */
+  @Input() textOnly = false;
 
   @Output() searchTermChange = new EventEmitter<string>();
   @Output() categoriesChange = new EventEmitter<string[]>();

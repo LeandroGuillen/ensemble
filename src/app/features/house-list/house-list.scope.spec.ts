@@ -64,7 +64,7 @@ describe('HouseListComponent book scope', () => {
 
     matching.next(new Set());
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('No houses match the character filters');
+    expect(fixture.nativeElement.textContent).toContain('No houses match the filter');
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
       .find(button => button.textContent?.trim() === 'Clear filters')!.click();
     expect(clear).toHaveBeenCalledTimes(1);

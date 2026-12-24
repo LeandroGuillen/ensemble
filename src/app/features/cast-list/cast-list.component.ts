@@ -1,3 +1,4 @@
+import { ScopeSearchService } from '../../shared/scope-filter/scope-search.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { NotificationService } from '../../core/services/notification.service';
 import { DestroyRef, inject, Component, OnInit, NgZone, ChangeDetectorRef } from '@angular/core';
@@ -40,6 +41,7 @@ export class CastListComponent implements OnInit {
   characterThumbnails: Map<string, string> = new Map();
   castThumbnails: Map<string, string> = new Map();
 
+  readonly scopeSearch = inject(ScopeSearchService);
   searchTerm = "";
   viewMode: "grid" | "list" = "grid";
   isLoading = false;
@@ -69,9 +71,15 @@ export class CastListComponent implements OnInit {
 
     // Load saved search term
     const savedSearchTerm = localStorage.getItem("castSearchTerm");
-    if (savedSearchTerm) {
+    if (savedSearchTerm && !this.scopeSearch.active) {
       this.searchTerm = savedSearchTerm;
     }
+    this.scopeSearch.term$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((term) => {
+      if (term === null) return;
+      this.searchTerm = term;
+      this.applyFilters();
+      this.cdr.markForCheck();
+    });
 
     // Ensure characters are loaded for the current project
     this.loadCharactersIfNeeded();
@@ -105,6 +113,7 @@ export class CastListComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((characters) => {
         this.characters = characters;
+        this.applyFilters();
         this.loadCharacterThumbnails(characters);
       });
   }
@@ -210,6 +219,10 @@ export class CastListComponent implements OnInit {
   }
 
   clearSearchTerm(): void {
+    if (this.scopeSearch.active) {
+      this.scopeSearch.clear();
+      return;
+    }
     this.searchTerm = "";
     localStorage.removeItem("castSearchTerm");
     this.applyFilters();

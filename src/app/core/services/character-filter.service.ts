@@ -179,11 +179,13 @@ export class CharacterFilterService {
     characters$: Observable<readonly Character[]>,
     collection: CharacterCollection = 'characters',
     bookId$: Observable<string | null> = of(null),
+    withTerm = true,
   ): Observable<Character[]> {
     return combineLatest([characters$, this.filters$(collection), this.context$(collection), bookId$]).pipe(
       map(([characters, saved, context, bookId]) => {
         const selectedBook = validCharacterFilterBook(bookId, context.books) || saved.selectedBook;
-        return filterCharacters(characters, { ...saved, selectedBook }, context);
+        const searchTerm = withTerm ? saved.searchTerm : '';
+        return filterCharacters(characters, { ...saved, searchTerm, selectedBook }, context);
       }),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
@@ -193,8 +195,9 @@ export class CharacterFilterService {
     characters$: Observable<readonly Character[]>,
     collection: CharacterCollection = 'characters',
     bookId$: Observable<string | null> = of(null),
+    withTerm = true,
   ): Observable<ReadonlySet<string>> {
-    return this.matches$(characters$, collection, bookId$).pipe(
+    return this.matches$(characters$, collection, bookId$, withTerm).pipe(
       map(characters => new Set(characters.map(character => character.id))),
     );
   }

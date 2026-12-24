@@ -1,6 +1,7 @@
 <div class="prompts-page">
   <app-page-header [shelfLabel]="true" [title]="'Prompts'">
     <div class="page-actions">
+      @if (!scopeSearch.active) {
       <div class="search-box">
         <input
           type="text"
@@ -13,6 +14,7 @@
           <button type="button" class="search-clear" (click)="searchTerm = ''" title="Clear search" aria-label="Clear search"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
         }
       </div>
+      }
       <button type="button" class="btn btn-secondary by-character" (click)="openCharactersView()" title="Open the Characters page in Prompts view, with its filters and sorting">
         <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#users" /></svg>
         By character

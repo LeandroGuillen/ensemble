@@ -72,7 +72,8 @@ export class SagaStripComponent {
       this.projects.currentProject$,
       this.mentions.mentions$,
       this.selectedRecord$,
-      this.filterMatches.people$,
+      // Text that names no person is about something else, so it leaves the chapters alone.
+      this.filterMatches.people$.pipe(map(people => people?.size ? people : null)),
       this.navigation.scope$,
       this.selection.openChapter$,
       inject(SagaZoomService).zoomed$,

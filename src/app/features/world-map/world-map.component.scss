@@ -335,6 +335,7 @@
   }
 }
 .map-picker { width: auto; min-width: 100px; max-width: min(240px, 45vw); flex: 0 1 210px; height: var(--control-height); font-size: 0.8125rem; }
+.map-search-gap { flex: 1 1 0; }
 .map-search { flex: 1 1 120px; min-width: 120px; width: auto; max-width: 300px; margin-left: auto; height: var(--control-height); font-size: 0.8125rem; }
 .toolbar-divider { height: 20px; border-left: 1px solid var(--color-border-light); opacity: 0.6; margin: 0 2px; }
 .locations-trigger {

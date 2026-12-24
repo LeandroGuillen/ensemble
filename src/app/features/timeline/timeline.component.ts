@@ -34,7 +34,7 @@ export type TimelineView = 'chronicle' | 'lifelines';
         </div>
       </app-page-header>
       @if (view === 'chronicle') {
-        <app-chronicle-view [matchingPeople]="matchingPeople$ | async" />
+        <app-chronicle-view [matchingPeople]="chroniclePeople$ | async" />
       } @else {
         <app-lifelines-view [matchingPeople]="matchingPeople$ | async" />
       }
@@ -81,7 +81,9 @@ export class TimelineComponent implements OnInit {
   private readonly timeline = inject(TimelineService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly matchingPeople$ = inject(ScopeFilterMatchesService).people$;
+  private readonly filterMatches = inject(ScopeFilterMatchesService);
+  readonly matchingPeople$ = this.filterMatches.people$;
+  readonly chroniclePeople$ = this.filterMatches.peopleWithoutTerm$;
 
   view: TimelineView = 'chronicle';
   refreshing = false;

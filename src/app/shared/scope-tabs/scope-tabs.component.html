@@ -32,7 +32,6 @@
     (click)="palette.open()">
     <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#search" /></svg>
     <span>Search</span>
-    <kbd aria-hidden="true">Ctrl+P</kbd>
   </button>
   <app-scope-filter #scopeFilter [bookId]="scope.kind === 'book' ? scope.bookId : null" />
 </nav>

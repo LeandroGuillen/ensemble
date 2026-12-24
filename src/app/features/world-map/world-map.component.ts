@@ -136,7 +136,8 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   get selectedPin() { return this.state?.map.pins.find(pin => pin.locationId === this.selectedLocationId && this.mapLocations.some(location => location.id === pin.locationId)); }
   get selectedLocationId(): string | null { return this.route.snapshot.paramMap.get('id') || this.details?.locationId || null; }
   get filteredLocations(): Location[] {
-    const q = this.searchTerm.trim().toLowerCase();
+    // The shelf's Filter dims pins instead; a term saved by the box must not hide them.
+    const q = this.navigationLayout.layout === 'shelf' ? '' : this.searchTerm.trim().toLowerCase();
     return this.locations.filter(location => {
       if (this.selectedType === 'unspecified' ? !!location.type : this.selectedType && location.type !== this.selectedType) return false;
       if (this.selectedBook && !location.books.includes(this.selectedBook)) return false;

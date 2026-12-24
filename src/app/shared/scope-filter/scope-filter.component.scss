@@ -18,6 +18,24 @@
   box-shadow: var(--shadow-lg);
 }
 
+.filter-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.filter-trigger svg { width: 16px; height: 16px; }
+.filter-trigger:hover, .filter-trigger[aria-expanded='true'] { color: var(--color-text-primary); background: var(--color-bg-tertiary); }
+.filter-trigger.active { color: var(--color-text-primary); }
+.filter-trigger:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
+
 .filter-trigger .filter-count {
   inline-size: 5ch;
   font-variant-numeric: tabular-nums;

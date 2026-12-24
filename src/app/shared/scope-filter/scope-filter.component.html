@@ -1,5 +1,6 @@
-<button #trigger cdkOverlayOrigin #origin="cdkOverlayOrigin" type="button" class="btn btn-secondary btn-sm filter-trigger"
+<button #trigger cdkOverlayOrigin #origin="cdkOverlayOrigin" type="button" class="filter-trigger" [class.active]="count()"
   aria-haspopup="dialog" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+  <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#filter" /></svg>
   Filter <span class="filter-count">@if (count()) { ({{ count() }}) }</span>
 </button>
   <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open()"
@@ -8,8 +9,10 @@
     (backdropClick)="dismiss()" (overlayKeydown)="$event.key === 'Escape' && dismiss($event)" (detach)="open.set(false)">
     @if (options(); as choices) {
       <section class="filter-popover" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" [attr.aria-label]="filterLabel()">
-        <app-saved-filters [collection]="collection()" [bookId]="bookId()" [options]="choices" />
-        <app-character-filter [sidebar]="true" [categories]="choices.categories" [tags]="choices.tags"
+        @if (!page().textOnly) {
+          <app-saved-filters [collection]="collection()" [bookId]="bookId()" [options]="choices" />
+        }
+        <app-character-filter [sidebar]="true" [searchLabel]="page().searchLabel" [textOnly]="page().textOnly" [categories]="choices.categories" [tags]="choices.tags"
           [houses]="choices.houses" [casts]="choices.casts" [books]="bookId() && collection() === 'drawer' ? [] : choices.books" [bookIsScope]="!!bookId()" [showBookPicker]="!bookId()"
           [searchTerm]="filters().searchTerm" [enabledCategoryIds]="enabledCategories()" [selectedTags]="filters().selectedTags"
           [selectedBook]="bookId() || filters().selectedBook" [selectedCast]="filters().selectedCast"
@@ -20,7 +23,7 @@
           (castChange)="patch({selectedCast: $event})" (houseChange)="patch({selectedHouse: $event})"
           (pictureFilterChange)="patch({selectedPictureFilter: $event})" (promptFilterChange)="patch({selectedPromptFilter: $event})"
           (povOnlyChange)="patch({povOnly: $event})" (clearFilters)="clear()" />
-        @if (count() === 1 && filters().searchTerm) {
+        @if (!page().textOnly && count() === 1 && filters().searchTerm) {
           <button class="btn btn-ghost btn-sm clear-search-filter" type="button" (click)="clear()">Clear filters</button>
         }
       </section>

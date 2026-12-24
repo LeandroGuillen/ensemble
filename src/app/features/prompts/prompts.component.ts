@@ -1,5 +1,6 @@
+import { ScopeSearchService } from '../../shared/scope-filter/scope-search.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -77,6 +78,7 @@ export class PromptsComponent implements OnInit {
   tree: PromptFolderNode = buildPromptTree([]);
   folders: string[] = [];
   searchTerm = '';
+  readonly scopeSearch = inject(ScopeSearchService);
   selectedPath: string | null = null;
   selectedFolder = '';
   collapsed = new Set<string>();
@@ -114,6 +116,12 @@ export class PromptsComponent implements OnInit {
         if (path) this.expandTo(path);
         this.cdr.markForCheck();
       }
+    });
+
+    this.scopeSearch.term$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((term) => {
+      if (term === null) return;
+      this.searchTerm = term;
+      this.cdr.markForCheck();
     });
 
     this.promptService.prompts$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((files) => {

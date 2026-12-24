@@ -10,6 +10,7 @@
       <span pageHeaderSuffix class="result-count" aria-live="polite">{{ filtered.length }} {{ filtered.length === 1 ? 'House' : 'Houses' }}</span>
     }
     <div class="page-actions">
+      @if (navigationLayout.layout !== 'shelf') {
       <div class="search-box">
         <input class="search-input house-search" type="search" aria-label="Search houses" placeholder="Search houses by name or motto…" [ngModel]="search" (ngModelChange)="setSearch($event)" />
         @if (search) {
@@ -18,6 +19,7 @@
           </button>
         }
       </div>
+      }
       <button type="button" class="icon-btn" (click)="refresh()" [disabled]="loading" title="Refresh houses" aria-label="Refresh houses"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg></button>
       <button appProjectReadOnly type="button" class="btn btn-primary" (click)="createNewHouse()" title="New House (N)">
         <svg class="ui-icon plus-glyph" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
@@ -39,7 +41,7 @@
           <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#shield" /></svg>
         </div>
         @if (matchingHouseIds) {
-          <h2>No houses match the character filters</h2>
+          <h2>No houses match the filter</h2>
           <button type="button" class="btn btn-secondary" (click)="clearScopeFilter()">Clear filters</button>
         } @else {
           <h2>{{ search ? 'No houses found' : bookId ? 'No houses in this book' : 'Your world’s dynasties start here' }}</h2>

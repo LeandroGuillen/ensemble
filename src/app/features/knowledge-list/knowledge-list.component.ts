@@ -1,3 +1,4 @@
+import { ScopeSearchService } from '../../shared/scope-filter/scope-search.service';
 import { ListMotionDirective } from '../../shared/list-motion/list-motion.directive';
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import {
@@ -93,6 +94,8 @@ export class KnowledgeListComponent implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly scopeSearch = inject(ScopeSearchService);
+
   @ViewChild('newNoteNameInput') private newNoteNameInput?: ElementRef<HTMLInputElement>;
 
   private readonly searchSubject = new BehaviorSubject<string>('');
@@ -174,6 +177,10 @@ export class KnowledgeListComponent implements OnInit {
       }
     });
 
+    this.scopeSearch.term$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(term => {
+      if (term !== null && term !== this.search) this.onSearchChange(term);
+    });
+
     void this.refresh();
   }
 
@@ -184,7 +191,8 @@ export class KnowledgeListComponent implements OnInit {
   }
 
   clearSearch(): void {
-    this.onSearchChange('');
+    if (this.scopeSearch.active) this.scopeSearch.clear();
+    else this.onSearchChange('');
   }
 
   onGroupByChange(value: KnowledgeGroupBy): void {

@@ -1,3 +1,4 @@
+import { ScopeSearchService } from '../../../shared/scope-filter/scope-search.service';
 import { ProjectWriteProtectionService } from '../../../core/services/project-write-protection.service';
 import { ProjectReadOnlyDirective } from '../../../shared/project-read-only.directive';
 import { Input, Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
@@ -135,6 +136,9 @@ export class ChronicleViewComponent implements OnInit {
   private readonly portraits = new TimelinePortraits(this.characterService);
   private pendingScrollKey: string | null = null;
 
+  readonly scopeSearch = inject(ScopeSearchService);
+
+  /** People passing the filter; the text is matched against each entry instead. */
   @Input() matchingPeople: ReadonlySet<string> | null = null;
 
   isEventDimmed(people: readonly string[]): boolean {
@@ -143,6 +147,11 @@ export class ChronicleViewComponent implements OnInit {
 
   ngOnInit(): void {
     void this.timeline.ensureLoaded();
+    this.scopeSearch.term$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((term) => {
+      if (term === null) return;
+      this.query = term;
+      this.rebuild();
+    });
     this.timeline.context$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((ctx) => {
       this.ctx = ctx;
       this.loaded = !!ctx.chronicle;
@@ -265,6 +274,7 @@ export class ChronicleViewComponent implements OnInit {
   clearFilters(): void {
     this.kind = 'all';
     this.query = '';
+    if (this.scopeSearch.active) this.scopeSearch.clear();
     this.personId = '';
     this.bookId = '';
     this.showDerived = true;

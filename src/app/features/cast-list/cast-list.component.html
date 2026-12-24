@@ -1,7 +1,7 @@
 <div class="cast-list">
   <app-page-header [shelfLabel]="true" [title]="'Casts'">
     <div class="page-actions">
-      <!-- Search -->
+      @if (!scopeSearch.active) {
       <div class="search-box">
         <input
           type="text"
@@ -22,6 +22,7 @@
           </button>
         }
       </div>
+      }
 
       <!-- View Mode Toggle -->
       <div class="view-toggle view-toggle-text">
@@ -85,12 +86,12 @@
             <p>Create your first cast to organize groups of characters.</p>
           }
           @if (searchTerm) {
-            <p>Try a different search term or clear your search to see all casts.</p>
+            <p>Try another name, or clear the text to see all casts.</p>
           }
           <div class="empty-state-actions">
             @if (searchTerm) {
               <button type="button" class="btn btn-secondary" (click)="clearSearchTerm()">
-                Clear Search
+                {{ scopeSearch.active ? 'Clear filter' : 'Clear Search' }}
               </button>
             }
             @if (!searchTerm) {

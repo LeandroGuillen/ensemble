@@ -10,6 +10,7 @@ import { EMPTY_CHARACTER_FILTERS } from '../../core/utils/character-filter.utils
 import { CharacterFilterComponent } from '../character-filter/character-filter.component';
 import { SavedFiltersComponent } from '../saved-filters/saved-filters.component';
 import { scopeFilterCollection } from './filter-collection';
+import { filterPage } from './filter-page';
 import { countScopeFilters } from './scope-filter-matches.service';
 
 @Component({
@@ -23,13 +24,14 @@ export class ScopeFilterComponent {
   private readonly router = inject(Router);
   private readonly service = inject(CharacterFilterService);
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
-  private readonly collection$ = this.router.events.pipe(
+  private readonly url$ = this.router.events.pipe(
     filter((event): event is NavigationEnd => event instanceof NavigationEnd),
     map(event => event.urlAfterRedirects),
     startWith(this.router.url),
-    map(scopeFilterCollection),
-    distinctUntilChanged(),
   );
+  private readonly collection$ = this.url$.pipe(map(scopeFilterCollection), distinctUntilChanged());
+  /** What the text box searches on the open page. */
+  readonly page = toSignal(this.url$.pipe(map(filterPage), distinctUntilChanged()), { requireSync: true });
   readonly collection = toSignal(this.collection$, { requireSync: true });
   readonly filters = toSignal(this.collection$.pipe(
     switchMap(collection => this.service.filters$(collection)),
@@ -40,7 +42,9 @@ export class ScopeFilterComponent {
     drawer: 'Drawer filters',
   })[this.collection()]);
   readonly options = toSignal(this.service.options$);
-  readonly count = computed(() => countScopeFilters(this.filters(), this.bookId()));
+  readonly count = computed(() => this.page().textOnly
+    ? Number(!!this.filters().searchTerm.trim())
+    : countScopeFilters(this.filters(), this.bookId()));
   readonly enabledCategories = computed(() => this.options()?.categories
     .filter(category => !this.filters().disabledCategoryIds.includes(category.id)).map(category => category.id) ?? []);
   readonly open = signal(false);
@@ -59,7 +63,8 @@ export class ScopeFilterComponent {
   }
 
   clear(): void {
-    this.service.clear(this.collection());
+    if (this.page().textOnly) this.patch({ searchTerm: '' });
+    else this.service.clear(this.collection());
   }
 
   dismiss(event?: KeyboardEvent): void {

@@ -1,3 +1,4 @@
+import { ScopeSearchService } from '../../shared/scope-filter/scope-search.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
@@ -32,6 +33,7 @@ describe('KnowledgeListComponent', () => {
   let knowledgeSpy: jasmine.SpyObj<KnowledgeService>;
   let router: Router;
   let protection: ProjectWriteProtectionService;
+  let scopeSearch: { active: boolean; term$: BehaviorSubject<string | null>; clear: jasmine.Spy };
 
   const baseNotes: KnowledgeNote[] = [
     makeNote({
@@ -60,6 +62,7 @@ describe('KnowledgeListComponent', () => {
   beforeEach(async () => {
     notes$ = new BehaviorSubject<KnowledgeNote[]>(baseNotes);
     params$ = new BehaviorSubject(convertToParamMap({}));
+    scopeSearch = { active: false, term$: new BehaviorSubject<string | null>(null), clear: jasmine.createSpy('clear') };
 
     knowledgeSpy = jasmine.createSpyObj<KnowledgeService>('KnowledgeService', [
       'load',
@@ -93,6 +96,7 @@ describe('KnowledgeListComponent', () => {
           },
         },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showError']) },
+        { provide: ScopeSearchService, useValue: scopeSearch },
         { provide: WikiLinkTargetsService, useValue: { recordName$: () => of(undefined) } },
       ],
     }).compileComponents();
@@ -126,6 +130,17 @@ describe('KnowledgeListComponent', () => {
     fixture.detectChanges();
     expect(component.groups.length).toBe(1);
     expect(component.flatNotes.map((n) => n.name)).toEqual(['Candle Oath', 'Salt Guild', 'Wick Binding']);
+  });
+
+  it('follows the top bar filter and has no search box of its own in the shelf', () => {
+    scopeSearch.active = true;
+    scopeSearch.term$.next('tariffs');
+    fixture.componentRef.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(component.flatNotes.map((n) => n.id)).toEqual(['factions/salt-guild.md']);
+    expect(fixture.nativeElement.querySelector('.search-box')).toBeNull();
+    component.clearSearch();
+    expect(scopeSearch.clear).toHaveBeenCalled();
   });
 
   it('makes type sections foldable when there are more than 8 types', () => {

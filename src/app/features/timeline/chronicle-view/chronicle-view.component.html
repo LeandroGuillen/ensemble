@@ -1,5 +1,6 @@
 <div class="chronicle">
   <div class="filters" role="group" aria-label="Filter the chronicle">
+    @if (!scopeSearch.active) {
     <input
       class="form-control search"
       type="search"
@@ -8,6 +9,7 @@
       [(ngModel)]="query"
       (ngModelChange)="rebuild()"
     />
+    }
     <div class="chips">
       @for (filter of kindFilters; track filter.id) {
         <button type="button" class="chip" [attr.data-kind]="filter.id" [attr.aria-pressed]="kind === filter.id" (click)="setKind(filter.id)">

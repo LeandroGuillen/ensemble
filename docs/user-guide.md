@@ -52,11 +52,14 @@ shelf and the classic sidebar. This choice is saved on this computer.
 ### Filter and side panel
 
 In the shelf layout, use **Filter** at the top right to narrow the view by
-people. The button counts active filters and shares them with the People page.
+people, or type in its box to find records by name or text: it searches what the
+page shows (people, places, houses, notes, timeline entries, casts or prompts), so
+pages have no search box of their own. The filter stays on as you change pages.
+The button counts active filters.
 In a book, the current book sets the scope. **Clear** restores the full view.
 **Save this filter** keeps the current filter as a chip: click it to apply it and
 again to clear it. Its **⋯** menu renames, updates or deletes it.
-Houses show matches only. Plan chapters, timeline entries and map pins that
+Houses show matches only: a House matches by its own text or through a member. Plan chapters, timeline entries and map pins that
 fall outside the filter are dimmed and can still be opened.
 
 Click a person or House card to open its side panel. The panel stays open as

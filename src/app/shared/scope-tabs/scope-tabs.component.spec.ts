@@ -54,7 +54,7 @@ describe('ScopeTabsComponent', () => {
     fixture.componentRef.location.nativeElement.style.width = '320px';
     expect(tabs.scrollWidth).toBeGreaterThan(tabs.clientWidth);
     expect(rightGap()).toBeCloseTo(initialRightGap, 0);
-    expect(getComputedStyle(search.querySelector('kbd')!).display).toBe('none');
+    expect(getComputedStyle(search.querySelector('span')!).display).toBe('none');
   });
 
   describe('sentence and menus', () => {

@@ -6,6 +6,7 @@
       </span>
     }
     <div class="page-actions">
+      @if (!scopeSearch.active) {
       <div class="search-box">
         <input
           class="search-input"
@@ -27,6 +28,7 @@
           </button>
         }
       </div>
+      }
       <label class="group-control">
         <span class="group-label">Group by</span>
         <select
@@ -161,7 +163,7 @@
           <a class="btn btn-secondary" routerLink="/knowledge">All knowledge</a>
         }
         @if (search) {
-          <button type="button" class="btn btn-secondary" (click)="clearSearch()">Clear search</button>
+          <button type="button" class="btn btn-secondary" (click)="clearSearch()">{{ scopeSearch.active ? 'Clear filter' : 'Clear search' }}</button>
         }
         @if (!search && !bookId) {
           <button

@@ -1,3 +1,4 @@
+import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { Location as BrowserLocation } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
@@ -706,6 +707,7 @@ describe('WorldMapComponent', () => {
   });
 
   it('filters the map and roads together without deleting hidden pins when placing matches', async () => {
+    TestBed.inject(NavigationLayoutService).setLayout('classic');
     const a = { ...loc('a', 'Harbor', 'settlement'), aliases: ['Port'], content: 'On the coast', thumbnail: 'harbor.png' };
     locations$.next([a, loc('b', 'Castle', 'building'), loc('c', 'Village', 'settlement')]);
     setState({ pins: [{ locationId: 'a', x: 0, y: 0 }, { locationId: 'b', x: 200, y: 0 }], roads: [{ from: 'a', to: 'b' }], notes: '' });
@@ -727,6 +729,7 @@ describe('WorldMapComponent', () => {
     expect(component.mapLocations.map(location => location.id)).toEqual(['a', 'b', 'c']);
     component.clearFilters();
     expect(component.placed.length).toBe(2);
+    TestBed.inject(NavigationLayoutService).setLayout('shelf');
   });
 
   it('uses custom icons and renders location images with an icon fallback', async () => {

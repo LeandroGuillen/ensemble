@@ -5,12 +5,12 @@
       <input
         type="text"
         class="search-input"
-        placeholder="Filter by name or a.k.a."
-        aria-label="Filter characters by name or a.k.a."
+        [placeholder]="searchLabel || 'Filter by name or a.k.a.'"
+        [attr.aria-label]="searchLabel || 'Filter characters by name or a.k.a.'"
         [(ngModel)]="searchTerm"
         (input)="onSearchChange()"
         (click)="$event.stopPropagation()"
-        title="Filter characters by name or a.k.a."
+        [title]="searchLabel || 'Filter characters by name or a.k.a.'"
         />
       @if (searchTerm) {
         <button
@@ -51,7 +51,7 @@
       </div>
     }
 
-    @if (hasActiveFilters()) {
+    @if (!textOnly && hasActiveFilters()) {
       <button
         class="clear-all-btn"
         (click)="onClearFilters(); $event.stopPropagation()"
@@ -64,7 +64,7 @@
   </div>
 
   <!-- Expanded State: All Filter Options -->
-  @if (sidebar || isExpanded) {
+  @if (!textOnly && (sidebar || isExpanded)) {
     <div class="filter-body">
       <!-- Category Filter -->
       @if (categories.length > 0) {
