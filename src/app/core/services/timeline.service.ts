@@ -59,6 +59,7 @@ export interface TimelineContext {
 export interface TimelinePlan {
   bookId: string;
   relativePath: string;
+  text: string;
   parsed: ParsedBookPlan;
 }
 
@@ -95,6 +96,17 @@ export class TimelineService {
       return out;
     }),
     shareReplay({ bufferSize: 1, refCount: false })
+  );
+
+  /** Every book's raw plan text, including unsaved edits in the plan open on the book page. */
+  readonly planTexts$: Observable<ReadonlyMap<string, string>> = combineLatest([this.diskPlans, this.bookPlan.state$]).pipe(
+    map(([plans, open]) => {
+      const out = new Map<string, string>();
+      for (const [bookId, plan] of plans) out.set(bookId, plan.text);
+      if (open && !open.error) out.set(open.bookId, open.text);
+      return out;
+    }),
+    shareReplay({ bufferSize: 1, refCount: true })
   );
 
   private readonly characterService = inject(CharacterService);
@@ -217,7 +229,10 @@ export class TimelineService {
         const relativePath = book.plan?.path?.trim();
         if (!relativePath) return;
         const read = await this.electron.readFile(pathJoin(project.path, relativePath));
-        if (read.success) plans.set(book.id, { bookId: book.id, relativePath, parsed: parseBookPlan(read.content ?? '') });
+        if (read.success) {
+          const text = read.content ?? '';
+          plans.set(book.id, { bookId: book.id, relativePath, text, parsed: parseBookPlan(text) });
+        }
       })
     );
     if (this.projects.getCurrentProject()?.path === project.path) this.diskPlans.next(plans);
@@ -240,8 +255,10 @@ export class TimelineService {
     if (!book) return;
     const plans = new Map(this.diskPlans.value);
     const read = event.type === 'unlink' ? null : await this.electron.readFile(event.path);
-    if (read?.success) plans.set(book.id, { bookId: book.id, relativePath: book.plan!.path.trim(), parsed: parseBookPlan(read.content ?? '') });
-    else plans.delete(book.id);
+    if (read?.success) {
+      const text = read.content ?? '';
+      plans.set(book.id, { bookId: book.id, relativePath: book.plan!.path.trim(), text, parsed: parseBookPlan(text) });
+    } else plans.delete(book.id);
     this.diskPlans.next(plans);
   }
 
@@ -344,7 +361,7 @@ export class TimelineService {
     const text = setChapterWhen(read.content ?? '', chapter, value);
     await this.write(absolute, text);
     const plans = new Map(this.diskPlans.value);
-    plans.set(bookId, { bookId, relativePath, parsed: parseBookPlan(text) });
+    plans.set(bookId, { bookId, relativePath, text, parsed: parseBookPlan(text) });
     this.diskPlans.next(plans);
   }
 }

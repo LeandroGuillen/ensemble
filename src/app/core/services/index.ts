@@ -25,3 +25,4 @@ export { ZoomService } from "./zoom.service";
 export { ImageGenerationService } from "./image-generation/image-generation.service";
 export { NavigationScopeService } from "./navigation-scope.service";
 export { CharacterFilterService } from "./character-filter.service";
+export { ChapterMentionsService } from "./chapter-mentions.service";
