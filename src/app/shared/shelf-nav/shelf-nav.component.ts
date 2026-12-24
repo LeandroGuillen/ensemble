@@ -7,17 +7,19 @@ import { Book, Project } from '../../core/interfaces/project.interface';
 import { ElectronService } from '../../core/services/electron.service';
 import { FileWatcherService } from '../../core/services/file-watcher.service';
 import { NavigationScopeService } from '../../core/services/navigation-scope.service';
-import { PinnedBookProgress, PinnedBooksService } from '../../core/services/pinned-books.service';
+import { BookEditDialogService } from '../../core/services/book-edit-dialog.service';
+import { BookProgress, CurrentBookService } from '../../core/services/current-book.service';
 import { ProjectService } from '../../core/services/project.service';
 import { getBookDisplayName, getBookLabel, getBookSpineLabel } from '../../core/utils/book-display.utils';
 import { pathJoin } from '../../core/utils/path.utils';
 import { groupShelfBooks, ShelfBook, ShelfGroup, visibleShelfBooks } from '../../core/utils/shelf-nav.utils';
 import { activeScopeTab, isWorldTab, ScopeLink, ScopeTabId, targetBookTab, targetWorldTab } from '../../core/utils/scope-tabs.utils';
+import { ProjectReadOnlyDirective } from '../project-read-only.directive';
 
 interface BookDetails {
   key: string;
   coverUrl: string | null;
-  progress: PinnedBookProgress | null;
+  progress: BookProgress | null;
 }
 
 const MORE_ITEMS = [
@@ -29,7 +31,7 @@ const MORE_ITEMS = [
 
 @Component({
   selector: 'app-shelf-nav',
-  imports: [RouterLink],
+  imports: [RouterLink, ProjectReadOnlyDirective],
   templateUrl: './shelf-nav.component.html',
   styleUrls: ['./shelf-nav.component.scss'],
 })
@@ -46,13 +48,13 @@ export class ShelfNavComponent {
   private readonly router = inject(Router);
   private readonly projects = inject(ProjectService);
   private readonly scopeService = inject(NavigationScopeService);
-  private readonly pinnedBooks = inject(PinnedBooksService);
+  private readonly currentBooks = inject(CurrentBookService);
+  readonly bookEditDialog = inject(BookEditDialogService);
   private readonly electron = inject(ElectronService);
   private readonly watcher = inject(FileWatcherService);
   project: Project | null = null;
   groups: ShelfGroup[] = [];
   books: Book[] = [];
-  pinned = new Set<string>();
   activeBook: Book | null = null;
   readonly bookDetails = new Map<string, BookDetails>();
   bookLinks = new Map<string, ScopeLink>();
@@ -73,8 +75,8 @@ export class ShelfNavComponent {
   private refreshTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    combineLatest([this.projects.currentProject$, this.scopeService.scope$, this.pinnedBooks.pinned$])
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([project, scope, pinned]) => {
+    combineLatest([this.projects.currentProject$, this.scopeService.scope$])
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([project, scope]) => {
         const previousBookId = this.activeBook?.id;
         const changedProject = (project?.path ?? '') !== this.projectPath;
         if (changedProject) {
@@ -86,7 +88,6 @@ export class ShelfNavComponent {
         this.project = project;
         this.books = project?.metadata.books ?? [];
         this.groups = groupShelfBooks(this.books, project?.metadata.series ?? [], project?.metadata.sagas ?? []);
-        this.pinned = new Set(pinned.map(book => book.id));
         this.activeBook = scope.kind === 'book' ? this.books.find(book => book.id === scope.bookId) ?? null : null;
         if (this.activeBook?.seriesId) this.visitedSeries.add(this.activeBook.seriesId);
         this.updateVisibleGroups();
@@ -122,7 +123,7 @@ export class ShelfNavComponent {
     if (this.scopeService.scope.kind === 'world' && initialTab && isWorldTab(initialTab)) this.lastWorldTab = initialTab;
     this.updateLinks();
     this.watcher.fileChanges$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
-      if (!this.activeBook || !this.project || !this.pinnedBooks.affectsProgress(this.project, this.activeBook, event)) return;
+      if (!this.activeBook || !this.project || !this.currentBooks.affectsProgress(this.project, this.activeBook, event)) return;
       clearTimeout(this.refreshTimer);
       this.refreshTimer = setTimeout(() => void this.loadProgress(), 400);
     });
@@ -141,13 +142,13 @@ export class ShelfNavComponent {
     const statuses: Record<string, string> = { draft: 'Draft', 'in-progress': 'In progress', published: 'Published', archived: 'Archived' };
     return [book.code?.trim(), book.status ? statuses[book.status] : ''].filter(Boolean).join(' · ');
   }
-  progressLabel(progress: PinnedBookProgress | null | undefined): string {
+  progressLabel(progress: BookProgress | null | undefined): string {
     if (!progress?.total) return '';
     return progress.drafted === null
       ? `${progress.total} ${progress.total === 1 ? 'chapter' : 'chapters'}`
       : `${progress.drafted} of ${progress.total} drafted`;
   }
-  progressPercent(progress: PinnedBookProgress | null | undefined): number | null {
+  progressPercent(progress: BookProgress | null | undefined): number | null {
     return progress && progress.drafted !== null && progress.total ? Math.round(100 * progress.drafted / progress.total) : null;
   }
   get foldable(): boolean { return (this.project?.metadata.series?.length ?? 0) > 3; }
@@ -166,7 +167,7 @@ export class ShelfNavComponent {
   private updateVisibleGroups(): void {
     this.visibleGroups = this.groups.map(group => ({
       ...group,
-      visible: visibleShelfBooks(group, this.isOpen(group), this.activeBook?.id ?? null, this.pinned),
+      visible: visibleShelfBooks(group, this.isOpen(group), this.activeBook?.id ?? null),
     }));
   }
 
@@ -230,7 +231,7 @@ export class ShelfNavComponent {
     if (!book?.plan?.path?.trim() || !project) return;
     const details = this.bookDetails.get(book.id);
     if (!details) return;
-    const progress = await this.pinnedBooks.readProgress(project, book);
+    const progress = await this.currentBooks.readProgress(project, book);
     if (this.destroyRef.destroyed || token !== this.progressToken || book.id !== this.activeBook?.id) return;
     details.progress = progress;
     this.cdr.markForCheck();

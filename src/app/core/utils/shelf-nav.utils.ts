@@ -17,6 +17,6 @@ export function groupShelfBooks(books: Book[], series: Series[], sagas: Saga[]):
   return groups;
 }
 
-export function visibleShelfBooks(group: ShelfGroup, open: boolean, activeId: string | null, pinned: Set<string>): ShelfBook[] {
-  return open ? group.books : group.books.filter(({ book }) => book.id === activeId || pinned.has(book.id));
+export function visibleShelfBooks(group: ShelfGroup, open: boolean, activeId: string | null): ShelfBook[] {
+  return open ? group.books : group.books.filter(({ book }) => book.id === activeId);
 }

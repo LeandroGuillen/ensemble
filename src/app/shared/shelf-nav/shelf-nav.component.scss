@@ -55,9 +55,9 @@ button.group-heading, .more-toggle, .more-item {
 button.group-heading:hover, .more-toggle:hover { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
 .saga-label { padding: 4px 3px 2px 8px; color: var(--color-text-muted); font-size: .75em; }
 
+.spine-item { position: relative; margin-bottom: 3px; }
 .spine {
   display: block;
-  margin-bottom: 3px;
   border-inline-start: 4px solid var(--book-color);
 }
 
@@ -74,7 +74,6 @@ button.group-heading:hover, .more-toggle:hover { background: var(--color-bg-tert
 .spine.open .spine-details { grid-template-rows: 1fr; }
 .spine-details-clip { min-height: 0; overflow: hidden; }
 .spine-details-content { display: grid; gap: 4px; padding: 0 8px 8px; }
-.spine-details-content:empty { padding: 0; }
 .cover-slot { display: block; position: relative; height: clamp(85px, 16vh, 145px); }
 .cover-image {
   position: absolute;
@@ -87,12 +86,37 @@ button.group-heading:hover, .more-toggle:hover { background: var(--color-bg-tert
   transition: opacity 200ms ease-out;
 }
 .cover-image.loaded { opacity: 1; }
-.pin { width: 14px; height: 14px; flex: none; }
 .book-meta, .progress-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .progress-label { min-height: 1lh; }
 .progress { visibility: hidden; height: 4px; background: var(--color-bg-tertiary); border-radius: 2px; overflow: hidden; }
 .progress.ready { visibility: visible; }
 .progress span { display: block; height: 100%; background: var(--book-color); }
+// The button sits over this space: a button cannot live inside the book's link.
+.spine-edit-space { height: 26px; }
+.spine-edit {
+  position: absolute;
+  left: 8px;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: .85em;
+  animation: spine-edit-in 200ms ease-out;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.spine-edit .ui-icon { width: 13px; height: 13px; }
+.spine-edit:hover:not(:disabled) { background: color-mix(in srgb, var(--color-text-primary) 10%, transparent); color: var(--color-text-primary); }
+.spine-edit:disabled { cursor: default; opacity: .5; }
+@keyframes spine-edit-in { from { opacity: 0; } }
 .more-toggle, .rail-more { border: 0; background: none; color: var(--color-text-secondary); cursor: pointer; font: inherit; padding: 8px 2px; }
 .more-toggle { display: flex; align-items: center; gap: 5px; width: 100%; text-align: left; }
 .more-toggle .ui-icon { width: 14px; height: 14px; transition: transform 200ms ease-out; }
@@ -120,5 +144,5 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--color-accent-pr
 
 @media (prefers-reduced-motion: reduce) {
   .world, .spine, .spine-details, .cover-image, .rail-book, button.group-heading,
-  .more-toggle, .more-toggle .ui-icon, .more-items, .more-item { transition: none; }
+  .more-toggle, .more-toggle .ui-icon, .more-items, .more-item, .spine-edit { transition: none; animation: none; }
 }

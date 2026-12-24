@@ -4,7 +4,7 @@ import { of } from 'rxjs';
 import { SidebarComponent } from './sidebar.component';
 import { ProjectService } from '../../core/services';
 import { ElectronService } from '../../core/services/electron.service';
-import { PinnedBooksService } from '../../core/services/pinned-books.service';
+import { CurrentBookService } from '../../core/services/current-book.service';
 import { UpdateService } from '../../core/services/update.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { CharacterEditDialogService } from '../../core/services/character-edit-dialog.service';
@@ -42,7 +42,7 @@ describe('SidebarComponent adaptive layout and current section', () => {
           useValue: { updateStatus$: of({ status: 'idle' }), checkForUpdates: () => Promise.resolve({ success: true }) },
         },
         { provide: ProjectService, useValue: { currentProject$: of({ metadata: { projectName: 'Test Project', books: [] } }) } },
-        { provide: PinnedBooksService, useValue: { pinned$: of([]), progress$: of(null), draggingBookId$: of(null) } },
+        { provide: CurrentBookService, useValue: { book$: of(null), progress$: of(null) } },
         { provide: ElectronService, useValue: { getVersion: () => Promise.resolve('1.0.0') } },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showError']) },
         { provide: CharacterEditDialogService, useValue: jasmine.createSpyObj('CharacterEditDialogService', ['openCreateDraft']) },

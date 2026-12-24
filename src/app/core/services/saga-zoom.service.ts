@@ -14,7 +14,7 @@ export class SagaZoomService {
   readonly zoomed$ = this.state.asObservable();
   readonly zoomed = toSignal(this.zoomed$, { requireSync: true });
 
-  private readonly overlayEscapes = new WeakSet<Event>();
+  private readonly overlayEscapes = new WeakMap<Event, Element[]>();
   private readonly externalOverlayEscapes = new WeakSet<Event>();
   private readonly fieldEscapes = new WeakSet<Event>();
 
@@ -32,7 +32,7 @@ export class SagaZoomService {
       this.fieldEscapes.add(event);
     }
     const overlays = this.openOverlays(root);
-    if (overlays.length) this.overlayEscapes.add(event);
+    if (overlays.length) this.overlayEscapes.set(event, overlays);
     if (overlays.some(overlay => overlay.matches('.filter-popover') || !overlay.closest('.routed-page, .cdk-overlay-pane'))) {
       this.externalOverlayEscapes.add(event);
     }
@@ -48,6 +48,11 @@ export class SagaZoomService {
 
   blocksPageShortcut(event: Event): boolean {
     return this.zoomed() || this.externalOverlayEscapes.has(event);
+  }
+
+  /** Another dialog was open over this one when Escape was pressed; that one closes. */
+  escapeIsForOtherDialog(event: Event, dialog: Element): boolean {
+    return !!this.overlayEscapes.get(event)?.some(overlay => !dialog.contains(overlay));
   }
 
   canUseEscape(event: KeyboardEvent): boolean {

@@ -29,7 +29,8 @@ Located in `src/app/core/services/`:
 - **ElectronService**: IPC bridge to Electron main process for all file system operations (including directory operations)
 - **ProjectService**: Manages work folder selection and `ensemble.json` (categories, tags, settings, `lastSession`, pinboards). `loadProject()` first asks the main process for the folder to open (`resolveProjectFolder`, `lib/demo-project.js`): the committed demo (`.ensemble-demo` marker) inside a git checkout opens as a writable copy under `<userData>/demo-projects/`
 - **ProjectIconService**: Sidebar project icon (`ensemble.json` → `projectIcon`, a project-relative image path). Images picked from outside the project are copied to `<imagesFolder>/project-icon.<ext>`
-- **PinnedBooksService**: Books pinned to the sidebar (`ensemble.json` → `pinnedBookIds`, ordered; the first is the current book). In classic navigation the sidebar shows the current book as a card just above the Story section with chapter progress (plan chapters vs `<code>-*` files in `manuscriptDir`, re-read when the plan changes on disk and when the window regains focus); the rest are chips. Pin/unpin from the book page header, or drag a book from the Books page onto the sidebar (`startBookDrag()`/`draggingBookId$` light up the pin area while dragging); deleting a book unpins it
+- **CurrentBookService**: The open book, or the last one opened in this project (localStorage), and its chapter progress (plan chapters vs `<code>-*` files in `manuscriptDir`, re-read when the plan changes on disk and when the window regains focus). The classic sidebar shows it as a card just above the Story section; the shelf uses `readProgress()` for the open book
+- **PlanCommandService**: Puts every book's plan in the global Search (`CommandPaletteService.addSource()`: words, chapter codes, `@name`, `!todo`; the open book first). `openPlanSearch()` (Ctrl+J on the plan) opens the palette for one plan only. Also publishes "Edit book" for the open book
 - **CharacterService**: CRUD operations for convention-based character folders under `characters/`
 - **LocationService**: CRUD operations for location files (`_*.md`), recursive scan under `locations/`, flat-file format
 - **PortraitCacheService**: Small (max 640 px) copies of portraits, place pictures and crests as `blob:` URLs, keyed by file path and shared by every book and page. Edit pages load the original through `getImageAsDataUrl`. Refresh and in-app picture changes read the file again
@@ -42,7 +43,7 @@ Located in `src/app/core/services/`:
 - **KnowledgeService**: Plain-Markdown worldbuilding notes under `settings.knowledgeFolder` (default `worldbuilding/`), preserving existing frontmatter and line endings byte-for-byte, watching external edits, and staging deletes via `UndoDeleteService`; `KnowledgeCommandService` publishes Knowledge actions and notes to the Command Palette.
 - **PlotBoardService**: Discovers and manages plot-board Markdown files anywhere under the project (`*.pinboard.md`, plus legacy `*.plotboard.md`)
 - **BookPlanService**: Loads, autosaves (1s idle) and watches a book's plan file (`Book.plan.path`); external edits reload when there are no unsaved changes, otherwise they surface as a conflict
-- **BookEditActionsService**: Create/update/delete books from the Edit Book modal; shared by the Books page (`/library`) and the book page
+- **BookEditActionsService**: Create/update/delete books from the Edit Book modal; shared by the Books page (`/library`) and `BookEditDialogComponent`, which `BookEditDialogService.open(bookId)` shows over any page (the "Edit book" button on the open book's card in the shelf; the book page's header in classic)
 - **MetadataService**: Validates characters against project metadata (categories/tags)
 - **FileWatcherService**: Monitors work folder for external file changes (using chokidar)
 - **WikiLinkTargetsService**: `[[wikilink]]` resolver and completion entries (characters, locations, Houses) for the Markdown description editors; `recordName$()` feeds the `excerpt` / `wikiText` preview pipes so `[[C#]]` shows the `C#` record it opens
@@ -148,7 +149,7 @@ Each project has this structure:
 
 ```
 project-folder/
-├── ensemble.json           # Project metadata: categories, tags, settings (incl. calendar), lastSession, pinboards, pinnedBookIds
+├── ensemble.json           # Project metadata: categories, tags, settings (incl. calendar), lastSession, pinboards
 ├── chronicle.md            # Timeline chronicle: `#` eras, `## <date> · <title>` entries (path configurable)
 ├── .ensemble-trash/        # Staged deletes before OS trash (exclude from backups/exports)
 ├── comfyui-workflows/      # ComfyUI API-format workflow JSON (optional; image generation; path configurable)
@@ -301,7 +302,7 @@ The default sidebar shelf and the scope tabs use `NavigationScopeService` (URL-d
 - `/metadata` - Manage categories/tags
 - `/ai-settings` - AI provider configuration
 - `/library` - Books page (series, sagas and books; clicking a book opens `/book/:id`)
-- `/book/:id` - Book page: the book's plan (outline + focused Markdown editor, `?line=` jumps); `?view=timeline` shows its chapters in story time (`StoryTimeComponent`) with continuity checks; "Edit book…" opens the Edit Book modal
+- `/book/:id` - Book page: the book's plan (outline + focused Markdown editor, `?line=` jumps); `?view=timeline` shows its chapters in story time (`StoryTimeComponent`) with continuity checks
 - `/timeline` - Timeline: Chronicle (default) and Lifelines (`?view=lifelines`)
 - `/hierarchies` - Tiered charts for Characters and Lore figures (`?id=` opens a named hierarchy)
 - `/concepts` - Concepts (titled notes in `concepts.md`)

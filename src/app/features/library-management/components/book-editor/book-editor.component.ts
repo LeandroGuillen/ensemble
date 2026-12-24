@@ -1,6 +1,6 @@
 import { SagaZoomService } from '../../../../core/services/saga-zoom.service';
 import { ProjectReadOnlyDirective } from '../../../../shared/project-read-only.directive';
-import { inject, Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChanges, HostListener } from '@angular/core';
+import { ElementRef, inject, Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChanges, HostListener } from '@angular/core';
 
 import { AbstractControl, FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { Book, Saga, Series } from '../../../../core/interfaces/project.interface';
@@ -34,6 +34,7 @@ function codeOrTitleRequired(): ValidatorFn {
 })
 export class BookEditorComponent implements OnInit, OnChanges {
   private readonly sagaZoom = inject(SagaZoomService);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   @Input() book: Book | null = null;
   @Input() seriesList: Series[] = [];
   @Input() sagasList: Saga[] = [];
@@ -122,7 +123,9 @@ export class BookEditorComponent implements OnInit, OnChanges {
 
   @HostListener('document:keydown.escape', ['$event'])
   onEscapeKey(event: Event): void {
-    if (this.sagaZoom?.blocksPageShortcut(event)) return;
+    // Over any page (Edit book on the shelf) it is a dialog of its own, not part of the page.
+    const host = this.element?.nativeElement.closest('app-book-edit-dialog');
+    if (host ? this.sagaZoom.escapeIsForOtherDialog(event, host) : this.sagaZoom?.blocksPageShortcut(event)) return;
     if (this.isVisible && !this.pickingPov) {
       event.preventDefault();
       this.onCancel();

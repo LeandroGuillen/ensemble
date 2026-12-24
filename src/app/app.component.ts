@@ -18,6 +18,9 @@ import { HierarchyService } from "./core/services/hierarchy.service";
 import { KnowledgeCommandService } from "./core/services/knowledge-command.service";
 import { KnowledgeService } from "./core/services/knowledge.service";
 import { PromptService } from "./core/services/prompt.service";
+import { BookEditDialogService } from "./core/services/book-edit-dialog.service";
+import { PlanCommandService } from "./core/services/plan-command.service";
+import { BookEditDialogComponent } from "./shared/book-edit-dialog/book-edit-dialog.component";
 import { ProjectService, ElectronService, ThemeService, SkinService, LoggingService, ZoomService, AddNameCommandService, AddConceptCommandService, CharacterCommandService, CharacterService, LocationCommandService, LocationService, FileWatcherService } from "./core/services";
 import { distinctUntilChanged, filter, map, skip } from "rxjs/operators";
 import { remapCharacterRoute } from "./core/utils/character-id.utils";
@@ -42,7 +45,7 @@ import { PendingEditsService } from "./core/services/pending-edits.service";
 
 @Component({
     selector: "app-root",
-    imports: [SagaMapComponent, RecordPanelComponent, SagaStripComponent, ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
+    imports: [BookEditDialogComponent, SagaMapComponent, RecordPanelComponent, SagaStripComponent, ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
     templateUrl: "./app.component.html",
     styleUrls: ["./app.component.scss"]
 })
@@ -73,6 +76,8 @@ export class AppComponent implements OnInit {
   private watcherTransition: Promise<void> = Promise.resolve();
   private hierarchyCommandService?: HierarchyCommandService;
   private knowledgeCommandService?: KnowledgeCommandService;
+  private planCommandService?: PlanCommandService;
+  readonly bookEditDialog = inject(BookEditDialogService);
   private readonly destroyRef = inject(DestroyRef);
   @ViewChild('routedPage') private routedPage?: ElementRef<HTMLElement>;
   private pageTab: ScopeTabId | null = null;
@@ -247,6 +252,8 @@ export class AppComponent implements OnInit {
           this.houseCommandService.deactivate();
           this.hierarchyCommandService?.deactivate();
           this.knowledgeCommandService?.deactivate();
+          this.planCommandService?.deactivate();
+          this.bookEditDialog.close();
           this.router.navigate(["/project-selector"]);
         } else if (project) {
           // Initialize theme and skin when project loads
@@ -263,6 +270,8 @@ export class AppComponent implements OnInit {
           this.hierarchyCommandService.activate();
           this.knowledgeCommandService ??= this.injector.get(KnowledgeCommandService);
           this.knowledgeCommandService.activate();
+          this.planCommandService ??= this.injector.get(PlanCommandService);
+          this.planCommandService.activate();
           void this.characterService.loadCharacters(project.path).catch((error) => {
             this.logger.error('Failed to load characters for command palette', error);
           });
@@ -287,6 +296,8 @@ export class AppComponent implements OnInit {
           this.houseCommandService.deactivate();
           this.hierarchyCommandService?.deactivate();
           this.knowledgeCommandService?.deactivate();
+          this.planCommandService?.deactivate();
+          this.bookEditDialog.close();
         }
       });
 

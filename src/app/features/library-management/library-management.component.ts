@@ -38,7 +38,6 @@ import {
   BookFormData,
 } from "../../core/services/book-edit-actions.service";
 import { Router } from "@angular/router";
-import { BOOK_DRAG_TYPE, PinnedBooksService } from "../../core/services/pinned-books.service";
 import { setBookDragImage } from "./book-drag-image";
 import { insertionIndexAt } from "./book-drop-position";
 
@@ -71,7 +70,6 @@ interface BookGhost {
 export class LibraryManagementComponent implements OnInit {
   private readonly sagaZoom = inject(SagaZoomService);
   private readonly toasts = inject(NotificationService);
-  private readonly pinnedBooks = inject(PinnedBooksService);
   private readonly destroyRef = inject(DestroyRef);
 
   books: Book[] = [];
@@ -556,12 +554,9 @@ export class LibraryManagementComponent implements OnInit {
   onBookDragStart(event: DragEvent, book: Book): void {
     this.dragKind = "book";
     this.draggedBookId = book.id;
-    // Dropping on the sidebar pins the book (a copy); shelves move it.
-    this.pinnedBooks.startBookDrag(book.id);
     if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = "copyMove";
+      event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("text/plain", book.id);
-      event.dataTransfer.setData(BOOK_DRAG_TYPE, book.id);
       setBookDragImage(event.dataTransfer, book);
     }
     // Where the book sits now: its ghost starts there, so picking a book up
@@ -838,7 +833,6 @@ export class LibraryManagementComponent implements OnInit {
   }
 
   private clearBookDragState(): void {
-    this.pinnedBooks.endBookDrag();
     if (this.liftTimer) {
       clearTimeout(this.liftTimer);
       this.liftTimer = null;

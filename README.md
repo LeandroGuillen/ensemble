@@ -45,7 +45,7 @@ Ensemble keeps your cast, your world and your plot in one folder of Markdown fil
 
 - **Books**: group your work in books, each with a cover, a status, a plan file and a manuscript folder.
 - **Book plan**: outline phases, chapters and scenes from chapter headings like `## 2180 - Title`, with a point-of-view portrait, TODO and OJO counts and a focus mode for one chapter.
-- **Book plan search**: jump to a year, a character or a marker with `Ctrl+J`.
+- **Book plan search**: find a chapter, any text, a character (`@name`) or a marker (`!todo`) in every plan from Search (`Ctrl+P`); `Ctrl+J` searches the open plan only.
 - **Plan conflicts**: when the plan file changed outside Ensemble, the app offers to keep your version or reload from disk.
 - **Plot board**: lay plot threads out in a grid of rows and move between cells with the keyboard.
 - **Timeline**: a Chronicle of your world's history (eras, dated events, births, deaths and reigns), Lifelines showing everyone's life and age on one chart, and a story-time view of each book with continuity checks, all on your own calendar.

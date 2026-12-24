@@ -185,6 +185,58 @@
   white-space: nowrap;
 }
 
+.multiline .command-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  white-space: normal;
+}
+
+.command-label mark {
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--color-warning) 30%, transparent);
+  color: inherit;
+}
+
+.command-section {
+  padding: var(--spacing-md) var(--spacing-md) var(--spacing-xs);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.command-badge {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: 0.6875rem;
+}
+
+.command-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--spacing-sm);
+  padding: var(--spacing-xs) var(--spacing-md);
+  border-bottom: 1px solid var(--color-border-subtle);
+
+  button {
+    padding: 4px 6px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.75rem;
+
+    &:hover { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
+  }
+
+  code { color: var(--color-accent-primary); }
+}
+
 .command-metadata {
   font-size: 0.75rem;
   color: var(--color-text-muted);

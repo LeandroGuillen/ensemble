@@ -28,6 +28,15 @@ export interface PlanSearchGroup {
 
 export const PLAN_SEARCH_MARKERS: readonly PlanMarker[] = ['todo', 'ojo', 'oculto', 'relectura', 'lugar', 'objetivo'];
 
+export const PLAN_MARKER_LABELS: Record<PlanMarker, string> = {
+  todo: 'TODO',
+  ojo: 'OJO',
+  oculto: 'oculto',
+  relectura: 'RE-LECTURA',
+  lugar: 'lugar',
+  objetivo: 'objetivo',
+};
+
 interface ParsedQuery {
   words: string[];
   codes: string[];

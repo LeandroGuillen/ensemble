@@ -5,7 +5,8 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { ShelfNavComponent } from './shelf-nav.component';
 import { ProjectService } from '../../core/services/project.service';
 import { NavigationScopeService } from '../../core/services/navigation-scope.service';
-import { PinnedBooksService } from '../../core/services/pinned-books.service';
+import { CurrentBookService } from '../../core/services/current-book.service';
+import { BookEditDialogService } from '../../core/services/book-edit-dialog.service';
 import { FileWatcherService } from '../../core/services/file-watcher.service';
 import { ElectronService } from '../../core/services/electron.service';
 import { NavigationScope } from '../../core/utils/navigation-scope.utils';
@@ -17,24 +18,21 @@ class EmptyPageComponent {}
 describe('ShelfNavComponent', () => {
   let fixture: ComponentFixture<ShelfNavComponent>;
   let scope$: BehaviorSubject<NavigationScope>;
-  let pinned$: BehaviorSubject<Book[]>;
   let books: Book[];
   let project: Project;
   let electron: jasmine.SpyObj<ElectronService>;
-  let pinnedService: { pinned$: BehaviorSubject<Book[]>; readProgress: jasmine.Spy; affectsProgress: jasmine.Spy };
+  let currentBooks: { readProgress: jasmine.Spy; affectsProgress: jasmine.Spy };
   let project$: BehaviorSubject<Project>;
 
   beforeEach(async () => {
     books = Array.from({ length: 24 }, (_, index) => ({ id: `b${index}`, name: `Book ${index}`, color: '#778899', seriesId: `s${Math.floor(index / 6)}`, code: `B${index}` }));
     books[7].coverImage = 'covers/seven.png';
     books[7].plan = { path: 'plans/seven.md', manuscriptDir: 'drafts' } as Book['plan'];
-    project = { path: '/fiction', metadata: { projectName: 'Test', version: '1', categories: [], tags: [], settings: { defaultCategory: '' }, books, series: Array.from({ length: 4 }, (_, i) => ({ id: `s${i}`, name: `Series ${i}` })), sagas: [], pinnedBookIds: ['b1'] } } as Project;
+    project = { path: '/fiction', metadata: { projectName: 'Test', version: '1', categories: [], tags: [], settings: { defaultCategory: '' }, books, series: Array.from({ length: 4 }, (_, i) => ({ id: `s${i}`, name: `Series ${i}` })), sagas: [] } } as Project;
     scope$ = new BehaviorSubject<NavigationScope>({ kind: 'book', bookId: 'b7' });
-    pinned$ = new BehaviorSubject<Book[]>([books[1]]);
     electron = jasmine.createSpyObj('ElectronService', ['getImageAsDataUrl']);
     project$ = new BehaviorSubject(project);
-    pinnedService = {
-      pinned$,
+    currentBooks = {
       readProgress: jasmine.createSpy('readProgress').and.resolveTo({ total: 2, drafted: 1 }),
       affectsProgress: jasmine.createSpy('affectsProgress').and.returnValue(false),
     };
@@ -43,7 +41,7 @@ describe('ShelfNavComponent', () => {
       provideRouter([]),
       { provide: ProjectService, useValue: { currentProject$: project$ } },
       { provide: NavigationScopeService, useValue: { scope$, scope: scope$.value } },
-      { provide: PinnedBooksService, useValue: pinnedService },
+      { provide: CurrentBookService, useValue: currentBooks },
       { provide: FileWatcherService, useValue: { fileChanges$: new Subject() } },
       { provide: ElectronService, useValue: electron },
     ] }).compileComponents();
@@ -55,17 +53,26 @@ describe('ShelfNavComponent', () => {
     fixture.detectChanges();
   });
 
-  it('folds a long shelf while retaining the active and pinned books', () => {
+  it('folds a long shelf while retaining the open book', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelectorAll('.group-heading[aria-expanded="true"]').length).toBe(1);
     expect(el.querySelector('.spine.open')?.textContent).toContain('Book 7');
     expect(el.querySelector('.spine.open img')?.getAttribute('src')).toContain('data:image/png');
     expect(el.querySelector('.spine.open')?.textContent).toContain('1 of 2 drafted');
-    expect(el.querySelectorAll('.spine').length).toBe(7);
-    expect(el.querySelector('.pin')).not.toBeNull();
+    expect(el.querySelectorAll('.spine').length).toBe(6);
     (el.querySelector('.group-heading[aria-expanded="false"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(el.querySelectorAll('.spine').length).toBe(12);
+  });
+
+  it('edits the open book from its card, without opening a link', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const buttons = el.querySelectorAll<HTMLButtonElement>('.spine-edit');
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].closest('a')).toBeNull();
+    expect(buttons[0].parentElement!.querySelector('.spine.open')).not.toBeNull();
+    buttons[0].click();
+    expect(TestBed.inject(BookEditDialogService).bookId()).toBe('b7');
   });
 
   it('keeps the cover while the project is saved or the window comes back', () => {

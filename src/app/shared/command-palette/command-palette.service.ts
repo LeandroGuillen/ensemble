@@ -16,6 +16,22 @@ export interface Command {
   thumbnail?: string;
   metadata?: string;
   group?: string;
+  /** Heading shown above the first of a run of results with the same section. */
+  section?: string;
+  /** [from, to) ranges of `label` to mark. */
+  highlights?: Array<[number, number]>;
+  badges?: string[];
+  /** Let a long label wrap instead of cutting it to one line. */
+  multiline?: boolean;
+}
+
+/** Results worked out from what is typed, instead of a fixed list of commands. */
+export interface CommandSource {
+  search(query: string): Command[];
+  /** Used when the palette is opened for this source alone. */
+  placeholder?: string;
+  /** Queries offered as buttons when the palette is opened for this source alone. */
+  hints?: Array<{ query: string; label: string }>;
 }
 
 /** Display order for command groups. Unknown groups sort after these, before ungrouped. */
@@ -54,6 +70,10 @@ export class CommandPaletteService {
   private durableCommands: Command[] = [];
   private transientActive = false;
 
+  private readonly sources: CommandSource[] = [];
+  /** The only source searched while the palette is open for it; null for the usual palette. */
+  private soloSource: CommandSource | null = null;
+
   private pickResolver: ((command: Command | null) => void) | null = null;
   private promptResolver: ((value: string | null) => void) | null = null;
   private modeCloseSub: Subscription | null = null;
@@ -61,6 +81,7 @@ export class CommandPaletteService {
   constructor(private readonly protection: ProjectWriteProtectionService) { }
 
   open(): void {
+    this.soloSource = null;
     // Normal open must always show the durable registry, never a leftover pick/prompt list.
     if (!this.transientActive) {
       this.publishDurable();
@@ -69,8 +90,44 @@ export class CommandPaletteService {
     this.isOpenSubject.next(true);
   }
 
+  /** Opens the palette for one source alone, without the commands. */
+  openSource(source: CommandSource): void {
+    if (this.transientActive) return;
+    this.soloSource = source;
+    this.placeholderSubject.next(source.placeholder ?? 'Search...');
+    this.enterLabelSubject.next('Open');
+    this.promptModeSubject.next(false);
+    this.isOpenSubject.next(true);
+  }
+
+  /** Adds results to every search of the usual palette. Returns a function that removes them. */
+  addSource(source: CommandSource): () => void {
+    this.sources.push(source);
+    return () => {
+      const index = this.sources.indexOf(source);
+      if (index !== -1) this.sources.splice(index, 1);
+    };
+  }
+
+  get solo(): CommandSource | null {
+    return this.soloSource;
+  }
+
+  get isOpen(): boolean {
+    return this.isOpenSubject.value;
+  }
+
+  /** Live results for the usual palette; none in pick and prompt mode or before typing. */
+  searchSources(query: string): Command[] {
+    return this.transientActive || !query.trim() ? [] : this.sources.flatMap((source) => source.search(query));
+  }
+
   close(): void {
     this.isOpenSubject.next(false);
+    if (this.soloSource) {
+      this.soloSource = null;
+      this.resetChrome();
+    }
   }
 
   toggle(): void {
@@ -200,6 +257,7 @@ export class CommandPaletteService {
   }
 
   private beginTransientMode(): void {
+    this.soloSource = null;
     this.transientActive = true;
   }
 

@@ -141,6 +141,35 @@ export class CommandPaletteComponent implements OnInit {
     }
   }
 
+  get hints(): Array<{ query: string; label: string }> {
+    return this.commandPaletteService.solo?.hints ?? [];
+  }
+
+  applyHint(query: string): void {
+    this.searchQuery = query;
+    this.onSearchChange();
+    this.searchInput?.nativeElement.focus();
+  }
+
+  /** The heading above this result, when it starts a section. */
+  sectionAt(index: number): string | undefined {
+    const section = this.filteredCommands[index].section;
+    return section && section !== this.filteredCommands[index - 1]?.section ? section : undefined;
+  }
+
+  /** The label split at its marked ranges. */
+  labelParts(command: Command): Array<{ text: string; hit: boolean }> {
+    const parts: Array<{ text: string; hit: boolean }> = [];
+    let position = 0;
+    for (const [from, to] of command.highlights ?? []) {
+      if (from > position) parts.push({ text: command.label.slice(position, from), hit: false });
+      parts.push({ text: command.label.slice(from, to), hit: true });
+      position = to;
+    }
+    if (position < command.label.length) parts.push({ text: command.label.slice(position), hit: false });
+    return parts;
+  }
+
   get dialogLabel(): string {
     return this.promptMode ? 'Enter a value' : 'Search and commands';
   }
@@ -206,7 +235,12 @@ export class CommandPaletteComponent implements OnInit {
 
     const query = this.searchQuery.toLowerCase().trim();
 
-    if (!query) {
+    const solo = this.commandPaletteService.solo;
+    if (!this.isOpen) {
+      this.filteredCommands = [];
+    } else if (solo) {
+      this.filteredCommands = solo.search(this.searchQuery);
+    } else if (!query) {
       this.filteredCommands = [...this.commands];
     } else {
       this.filteredCommands = this.commands
@@ -228,6 +262,7 @@ export class CommandPaletteComponent implements OnInit {
           if (aInLabel !== bInLabel) return aInLabel ? -1 : 1;
           return aLabel.localeCompare(bLabel);
         });
+      this.filteredCommands.push(...this.commandPaletteService.searchSources(this.searchQuery));
     }
 
     if (this.selectedIndex >= this.filteredCommands.length) {

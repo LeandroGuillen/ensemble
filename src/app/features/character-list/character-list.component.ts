@@ -44,7 +44,7 @@ import {
 } from '../../core/utils/list-keyboard.utils';
 import { getBookDisplayName, getBookSpineLabel } from '../../core/utils/book-display.utils';
 import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
-import { resolvePinnedBooks } from '../../core/services/pinned-books.service';
+import { CurrentBookService } from '../../core/services/current-book.service';
 import { deleteFailureMessage } from '../../core/trash/trash-record-id';
 import { buildCharacterDeleteMessage } from '../character-detail/character-delete-message.utils';
 import { CharacterFilterComponent } from '../../shared/character-filter/character-filter.component';
@@ -164,7 +164,7 @@ export class CharacterListComponent implements OnInit {
   selectedTags: string[] = [];
   selectedCast = '';
   selectedBook = '';
-  /** The sidebar's current book (first pinned), for the quick filter; null when none is pinned. */
+  /** The sidebar's current book, for the quick filter; null until one is opened. */
   currentBook: Book | null = null;
   selectedPictureFilter: '' | 'with' | 'without' = '';
   /** '' = all, 'with' / 'without' = has / lacks a linked prompt file. */
@@ -316,9 +316,12 @@ export class CharacterListComponent implements OnInit {
     // Load saved gallery thumbnail size preference
     this.galleryThumbnailSize = this.preferences.getGalleryThumbnailSize();
 
+    if (this.navigationLayout.layout === 'classic') {
+      this.injector.get(CurrentBookService).book$.pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(book => (this.currentBook = book));
+    }
     this.projectService.currentProject$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(project => {
       this.currentProject = project;
-      this.currentBook = resolvePinnedBooks(project)[0] ?? null;
       if (project) {
         this.filterExpanded = project.metadata.lastSession?.lastCharacterListFilterExpanded ?? false;
         this.characterStyles = this.projectService.getCharacterStyles();
@@ -738,7 +741,7 @@ export class CharacterListComponent implements OnInit {
     this.characterFilters.patch(this.collection, { selectedCast: this.selectedCast });
   }
 
-  /** True while the list shows only the sidebar's current (first pinned) book. */
+  /** True while the list shows only the sidebar's current book. */
   get currentBookFilterOn(): boolean {
     return !!this.currentBook && this.selectedBook === this.currentBook.id;
   }

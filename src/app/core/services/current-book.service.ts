@@ -1,63 +1,41 @@
 import { Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, Observable, distinctUntilChanged, map, shareReplay } from 'rxjs';
+import { BehaviorSubject, combineLatest } from 'rxjs';
 import { Book, Project } from '../interfaces/project.interface';
 import { manuscriptChapterCode, parseBookPlan, planChapterProgress } from '../utils/book-plan.utils';
 import { isSameOrInsidePath, pathJoin } from '../utils/path.utils';
 import { ElectronService } from './electron.service';
 import { FileChangeEvent, FileWatcherService } from './file-watcher.service';
+import { NavigationScopeService } from './navigation-scope.service';
 import { ProjectService } from './project.service';
 
-/** Chapter counts of the current book's plan; `drafted` is null without a manuscript folder. */
-export interface PinnedBookProgress {
+/** Chapter counts of a book's plan; `drafted` is null without a manuscript folder. */
+export interface BookProgress {
   total: number;
   drafted: number | null;
 }
 
-/** Pinned books of a project, in order, dropping ids of books that no longer exist. */
-export function resolvePinnedBooks(project: Project | null | undefined): Book[] {
-  const books = project?.metadata?.books ?? [];
-  const seen = new Set<string>();
-  const pinned: Book[] = [];
-  for (const id of project?.metadata?.pinnedBookIds ?? []) {
-    const book = books.find((candidate) => candidate.id === id);
-    if (book && !seen.has(id)) {
-      seen.add(id);
-      pinned.push(book);
-    }
-  }
-  return pinned;
-}
+const LAST_BOOK_KEY = 'ensemble:last-book:';
 
 const normalize = (path: string): string => path.replace(/\\/g, '/');
 
-/** Drag data type for a book dragged from the Books page (value: the book id). */
-export const BOOK_DRAG_TYPE = 'application/x-ensemble-book';
-
 /**
- * Books pinned to the sidebar (`ensemble.json` → `pinnedBookIds`). The first
- * pinned book is the current one: the sidebar shows it as a card with its
- * chapter progress, read from the plan file and the manuscript folder.
+ * The book being worked in, or the last one opened when the user is in The World,
+ * with its chapter progress (read from the plan file and the manuscript folder).
+ * The classic sidebar shows it as a card.
  */
 @Injectable({ providedIn: 'root' })
-export class PinnedBooksService {
+export class CurrentBookService {
   private readonly projects = inject(ProjectService);
+  private readonly scope = inject(NavigationScopeService);
   private readonly electron = inject(ElectronService);
   private readonly watcher = inject(FileWatcherService);
 
-  /** Pinned books in order; the first is the current book. */
-  readonly pinned$: Observable<Book[]> = this.projects.currentProject$.pipe(
-    map((project) => resolvePinnedBooks(project)),
-    distinctUntilChanged((a, b) => a.length === b.length && a.every((book, i) => book === b[i])),
-    shareReplay({ bufferSize: 1, refCount: true })
-  );
+  private readonly bookSubject = new BehaviorSubject<Book | null>(null);
+  readonly book$ = this.bookSubject.asObservable();
 
-  private readonly draggingSubject = new BehaviorSubject<string | null>(null);
-  /** Id of the book being dragged from the Books page, so the sidebar can offer itself as a drop target. */
-  readonly draggingBookId$ = this.draggingSubject.asObservable();
-
-  private readonly progressSubject = new BehaviorSubject<PinnedBookProgress | null>(null);
-  /** Progress of the current book; null when it has no plan file (or none is pinned). */
+  private readonly progressSubject = new BehaviorSubject<BookProgress | null>(null);
+  /** Progress of the current book; null when it has no plan file (or none was opened yet). */
   readonly progress$ = this.progressSubject.asObservable();
 
   /** Identity of what the progress was read from, to reload only when it changes. */
@@ -66,8 +44,13 @@ export class PinnedBooksService {
   private reloadTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
-    this.projects.currentProject$.pipe(takeUntilDestroyed()).subscribe((project) => {
-      const key = this.keyFor(project);
+    combineLatest([this.projects.currentProject$, this.scope.scope$]).pipe(takeUntilDestroyed()).subscribe(([project, scope]) => {
+      const find = (id: string | null): Book | undefined => project?.metadata?.books?.find((candidate) => candidate.id === id);
+      const open = scope.kind === 'book' ? find(scope.bookId) : undefined;
+      if (project && open) this.remember(project.path, open.id);
+      const book = open ?? (project ? find(this.lastBookId(project.path)) : undefined) ?? null;
+      if (book !== this.bookSubject.value) this.bookSubject.next(book);
+      const key = this.keyFor(project, book);
       if (key !== this.sourceKey) {
         this.sourceKey = key;
         void this.loadProgress();
@@ -85,64 +68,28 @@ export class PinnedBooksService {
     if (this.sourceKey) void this.loadProgress();
   }
 
-  startBookDrag(bookId: string): void {
-    this.draggingSubject.next(bookId);
+  private lastBookId(projectPath: string): string | null {
+    try {
+      return localStorage.getItem(LAST_BOOK_KEY + projectPath);
+    } catch {
+      return null;
+    }
   }
 
-  endBookDrag(): void {
-    if (this.draggingSubject.value !== null) this.draggingSubject.next(null);
+  private remember(projectPath: string, bookId: string): void {
+    try {
+      localStorage.setItem(LAST_BOOK_KEY + projectPath, bookId);
+    } catch { /* Without storage only the open book is known. */ }
   }
 
-  /** The book being dragged right now, if any. */
-  get draggingBookId(): string | null {
-    return this.draggingSubject.value;
-  }
-
-  isPinned(bookId: string): boolean {
-    return this.ids().includes(bookId);
-  }
-
-  /** Pins a book as the current one (or moves an already pinned book to the front). */
-  async pin(bookId: string): Promise<void> {
-    await this.save([bookId, ...this.ids().filter((id) => id !== bookId)]);
-  }
-
-  async unpin(bookId: string): Promise<void> {
-    await this.save(this.ids().filter((id) => id !== bookId));
-  }
-
-  async toggle(bookId: string): Promise<void> {
-    await (this.isPinned(bookId) ? this.unpin(bookId) : this.pin(bookId));
-  }
-
-  /** Makes a pinned book the current one. No write when it already is. */
-  async makeCurrent(bookId: string): Promise<void> {
-    const ids = this.ids();
-    if (ids[0] === bookId || !ids.includes(bookId)) return;
-    await this.pin(bookId);
-  }
-
-  private ids(): string[] {
-    return resolvePinnedBooks(this.projects.getCurrentProject()).map((book) => book.id);
-  }
-
-  private async save(ids: string[]): Promise<void> {
-    await this.projects.updateMetadata({ pinnedBookIds: ids });
-  }
-
-  private current(project: Project | null | undefined): Book | null {
-    return resolvePinnedBooks(project)[0] ?? null;
-  }
-
-  private keyFor(project: Project | null | undefined): string {
-    const book = this.current(project);
+  private keyFor(project: Project | null | undefined, book: Book | null): string {
     if (!project || !book) return '';
     return [project.path, book.id, book.plan?.path ?? '', book.plan?.manuscriptDir ?? ''].join('|');
   }
 
   private onFileChange(event: FileChangeEvent): void {
     const project = this.projects.getCurrentProject();
-    const book = this.current(project);
+    const book = this.bookSubject.value;
     if (!project) return;
     if (!book || !this.affectsProgress(project, book, event)) return;
     // Saving a chapter or the plan fires several events; read once they settle.
@@ -156,13 +103,13 @@ export class PinnedBooksService {
   private async loadProgress(): Promise<void> {
     const token = ++this.loadToken;
     const project = this.projects.getCurrentProject();
-    const book = this.current(project);
+    const book = this.bookSubject.value;
     const progress = project && book ? await this.readProgress(project, book) : null;
     if (token === this.loadToken) this.progressSubject.next(progress);
   }
 
   /** Chapter counts of any book; null when it has no readable plan file. */
-  async readProgress(project: Project, book: Book): Promise<PinnedBookProgress | null> {
+  async readProgress(project: Project, book: Book): Promise<BookProgress | null> {
     const planPath = book.plan?.path?.trim();
     if (!planPath) return null;
     try {

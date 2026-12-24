@@ -54,7 +54,7 @@ describe('BookPlanComponent Escape in the editor', () => {
 
   const press = (init: KeyboardEventInit = {}): KeyboardEvent => {
     const component = Object.create(BookPlanComponent.prototype);
-    Object.assign(component, { state: {}, view: 'plan', searchOpen: false, showEditor: false, navigationLayout: { layout } });
+    Object.assign(component, { state: {}, view: 'plan', commandPalette: { isOpen: false }, bookEditDialog: { bookId: () => null }, navigationLayout: { layout } });
     const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, ...init });
     component.onKeydown(event);
     return event;

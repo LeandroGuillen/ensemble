@@ -12,10 +12,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
-import { Book, Saga, Series } from '../../core/interfaces/project.interface';
+import { Book } from '../../core/interfaces/project.interface';
 import { Character } from '../../core/interfaces/character.interface';
 import { PlanHeading, PlanMarker, PlanPov } from '../../core/interfaces/book-plan.interface';
-import { BookEditActionsService, BookFormData } from '../../core/services/book-edit-actions.service';
+import { BookEditDialogService } from '../../core/services/book-edit-dialog.service';
 import { BookPlanService, BookPlanState } from '../../core/services/book-plan.service';
 import { CharacterPickerService } from '../../core/services/character-picker.service';
 import { CharacterService } from '../../core/services/character.service';
@@ -23,7 +23,7 @@ import { ElectronService } from '../../core/services/electron.service';
 import { LoggingService } from '../../core/services/logging.service';
 import { MetadataService } from '../../core/services/metadata.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { PinnedBooksService } from '../../core/services/pinned-books.service';
+import { PlanCommandService } from '../../core/services/plan-command.service';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { ProjectService } from '../../core/services/project.service';
 import { WikiLinkTargetsService } from '../../core/services/wiki-link-targets.service';
@@ -37,7 +37,7 @@ import {
   planFocusTargets,
 } from '../../core/utils/book-plan.utils';
 import { PlanCharacterLinkScan, scanPlanCharacterLinks } from '../../core/utils/plan-character-links.utils';
-import { PlanSearchCharacter } from '../../core/utils/plan-search.utils';
+import { PLAN_MARKER_LABELS } from '../../core/utils/plan-search.utils';
 import { pathJoin } from '../../core/utils/path.utils';
 import { ResolvedWikiLink } from '../../core/utils/wiki-links.utils';
 import { CommandPaletteService } from '../../shared/command-palette/command-palette.service';
@@ -47,8 +47,6 @@ import {
   WikiLinkSuggestion,
 } from '../../shared/markdown-editor/markdown-editor.component';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
-import { BookEditorComponent } from '../library-management/components/book-editor/book-editor.component';
-import { PLAN_MARKER_LABELS, PlanSearchComponent } from './plan-search/plan-search.component';
 import { PovChipComponent } from './pov-chip.component';
 import { StoryTimeComponent } from './story-time/story-time.component';
 import { OverscrollDirection, OverscrollState, OverscrollTracker } from './overscroll';
@@ -64,8 +62,7 @@ const SLIDE_OUT_MS = 220;
 const SLIDE_IN_MS = 340;
 
 /**
- * Book page: the book's plan (outline + focused Markdown editor). Clicking a book opens it;
- * "Edit book…" opens the Edit Book modal.
+ * Book page: the book's plan (outline + focused Markdown editor). Clicking a book opens it.
  */
 @Component({
   selector: 'app-book-plan',
@@ -78,8 +75,6 @@ const SLIDE_IN_MS = 340;
     RouterLink,
     PageHeaderComponent,
     MarkdownEditorComponent,
-    BookEditorComponent,
-    PlanSearchComponent,
     PovChipComponent,
     StoryTimeComponent,
   ],
@@ -98,10 +93,8 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   private readonly characterService = inject(CharacterService);
   private readonly characterPicker = inject(CharacterPickerService);
   private readonly electronService = inject(ElectronService);
-  private readonly bookEditActions = inject(BookEditActionsService);
+  private readonly bookEditDialog = inject(BookEditDialogService);
   private readonly notifications = inject(NotificationService);
-  private readonly pinnedBooks = inject(PinnedBooksService);
-  private pinnedBookIds = new Set<string>();
   /** Plan read/save errors persist until resolved: one sticky toast per error, dismissed when it clears. */
   private planError: string | null = null;
   private planErrorToastId: string | null = null;
@@ -118,6 +111,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     }
   }
   private readonly commandPalette = inject(CommandPaletteService);
+  private readonly planCommands = inject(PlanCommandService);
   private readonly wikiLinkTargets = inject(WikiLinkTargetsService);
   private readonly logger = inject(LoggingService);
   private readonly preferences = inject(PreferencesService);
@@ -207,19 +201,12 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     this.editor?.focus();
   }
 
-  searchOpen = false;
-  searchQuery = '';
-  characters: PlanSearchCharacter[] = [];
+  characters: { id: string; name: string; aliases?: string[] }[] = [];
   private characterNames = new Map<string, string>();
   private charactersById = new Map<string, Character>();
   /** PoV character id → portrait (book-specific when the character has one for this book). */
   povThumbnails: ReadonlyMap<string, string> = new Map();
   private povThumbnailsKey = '';
-
-  showEditor = false;
-  savingBook = false;
-  seriesList: Series[] = [];
-  sagasList: Saga[] = [];
 
   linkResolver: (target: string) => ResolvedWikiLink | null = () => null;
   linkSuggestions: WikiLinkSuggestion[] = [];
@@ -237,19 +224,17 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
   private back: number[] = [];
   private forward: number[] = [];
-  private paletteKey = '';
   /** Document position at the top of the editor, tracked while scrolling (the page is already detached on destroy). */
   private lastTopPos: number | null = null;
   /** Position to scroll back to the top together with `pendingLine` (returning to the page). */
   private pendingTopPos: number | null = null;
   /** Line to reveal once the plan is loaded. */
   private pendingLine: number | null = null;
+  /** The pending line is a jump within the open plan, so "back" returns from it. */
+  private pendingIsJump = false;
   private savedFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
 
   ngOnInit(): void {
-    this.pinnedBooks.pinned$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((books) => (this.pinnedBookIds = new Set(books.map((b) => b.id))));
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -274,6 +259,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
           if (requestedLine !== null) {
             this.pendingLine = requestedLine;
             this.pendingTopPos = null;
+            this.pendingIsJump = !this.loading && previousView === 'plan';
           } else if (previousView === 'timeline' && this.view === 'plan') {
             this.pendingLine ??= this.cursorLine;
           }
@@ -290,8 +276,6 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     this.destroyRef.onDestroy(() => this.syncPlanErrorToast(null));
 
     this.metadataService.metadata$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((metadata) => {
-      this.seriesList = metadata?.series || [];
-      this.sagasList = metadata?.sagas || [];
       this.book = (metadata?.books || []).find((b) => b.id === this.bookId) ?? this.book;
     });
 
@@ -369,7 +353,6 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     this.linkPreview = null;
     this.linkReport = null;
     this.loading = true;
-    if (this.switchingBook) this.searchOpen = false;
     this.book = this.projectService.getBooks().find((b) => b.id === this.bookId) ?? null;
     this.back = [];
     this.forward = [];
@@ -420,7 +403,6 @@ export class BookPlanComponent implements OnInit, OnDestroy {
       if (!state.error) this.pendingLine ??= this.cursorLine;
     }
     this.targets = planFocusTargets(state.parsed);
-    this.registerPaletteCommands(state);
     void this.loadPovThumbnails();
     this.updateCursor(this.pendingLine ?? this.cursorLine);
     this.applyPendingLine();
@@ -431,7 +413,9 @@ export class BookPlanComponent implements OnInit, OnDestroy {
         this.state?.bookId !== this.bookId || this.state.error) return;
     const bookId = this.bookId;
     const line = this.pendingLine;
+    const isJump = this.pendingIsJump;
     this.pendingLine = null;
+    this.pendingIsJump = false;
     if (this.route.snapshot.queryParamMap.has('line')) {
       // Clear it so asking for the same line again (e.g. from Ctrl+P) navigates again.
       void this.router.navigate([], {
@@ -446,7 +430,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     // Wait for the editor to exist / receive the new text.
     setTimeout(() => {
       if (!this.destroyRef.destroyed && this.bookId === bookId && this.view === 'plan') {
-        this.jumpToLine(line, false, topPos ?? undefined);
+        this.jumpToLine(line, isJump, topPos ?? undefined);
       }
     });
   }
@@ -786,26 +770,16 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     this.jumpToLine(line, false);
   }
 
-  openSearch(query = ''): void {
-    if (!this.state) return;
-    this.searchQuery = query;
-    this.searchOpen = true;
-  }
-
-  onSearchPick(line: number): void {
-    this.searchOpen = false;
-    this.jumpToLine(line);
-  }
-
-  onSearchDismiss(): void {
-    this.searchOpen = false;
-    this.editor?.focus();
+  /** The global Search, limited to this plan. */
+  openSearch(): void {
+    if (this.state) this.planCommands.openPlanSearch(this.bookId);
   }
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
     if (this.sagaZoom?.blocksPageShortcut(event)) return;
-    if (this.switchingBook || this.searchOpen || this.showEditor || !this.state || this.view !== 'plan') return;
+    if (this.switchingBook || !this.state || this.view !== 'plan') return;
+    if (this.commandPalette.isOpen || this.bookEditDialog.bookId()) return;
     const mod = event.ctrlKey || event.metaKey;
 
     let handled = true;
@@ -891,87 +865,8 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/library']);
   }
 
-  // --- Pin to the sidebar ---
-
-  get isPinned(): boolean {
-    return !!this.book && this.pinnedBookIds.has(this.book.id);
-  }
-
-  async togglePinned(): Promise<void> {
-    if (!this.book) return;
-    try {
-      await this.pinnedBooks.toggle(this.book.id);
-    } catch (error) {
-      this.notifications.showError(
-        `Could not ${this.isPinned ? 'unpin' : 'pin'} the book: ${error instanceof Error ? error.message : String(error)}`
-      );
-    }
-  }
-
-  // --- Edit book modal ---
-
   openBookEditor(): void {
-    this.showEditor = true;
-  }
-
-  closeBookEditor(): void {
-    this.showEditor = false;
-  }
-
-  async onBookSave(data: BookFormData): Promise<void> {
-    if (!this.book) return;
-    try {
-      this.savingBook = true;
-      await this.bookPlan.flush();
-      this.book = await this.bookEditActions.save(this.book, data);
-      this.showEditor = false;
-      this.notifications.showSuccess('Book updated successfully');
-      await this.bookPlan.open(this.book.id);
-      await this.bookPlan.refreshDrafts();
-    } catch (error) {
-      this.logger.error('Failed to save book:', error);
-      this.notifications.showError(`Failed to save book: ${error}`);
-    } finally {
-      this.savingBook = false;
-    }
-  }
-
-  async onBookDelete(book: Book): Promise<void> {
-    try {
-      this.savingBook = true;
-      if (!(await this.bookEditActions.confirmAndDelete(book))) return;
-      this.showEditor = false;
-      this.notifications.showSuccess(`Book "${getBookDisplayName(book)}" deleted successfully`);
-      await this.router.navigate(['/library']);
-    } catch (error) {
-      this.logger.error('Failed to delete book:', error);
-      this.notifications.showError(`Failed to delete book: ${error}`);
-    } finally {
-      this.savingBook = false;
-    }
-  }
-
-  /** Chapters in the global palette (Ctrl+P), so "2185" works from anywhere. */
-  private registerPaletteCommands(state: BookPlanState): void {
-    const key = state.bookId + state.parsed.chapters.map((c) => `${c.line}:${c.heading}`).join('|');
-    if (key === this.paletteKey) return;
-    this.paletteKey = key;
-    const book = this.projectService.getBooks().find((b) => b.id === state.bookId);
-    const bookLabel = book ? getBookDisplayName(book) : state.bookId;
-    this.commandPalette.replaceGroup(
-      'Plan',
-      state.parsed.chapters.map((chapter) => ({
-        id: `plan-${state.bookId}-${chapter.code}-${chapter.line}`,
-        label: `${chapter.code} ${chapter.title}`,
-        metadata: `${bookLabel} plan`,
-        icon: 'book-open',
-        group: 'Plan',
-        keywords: [chapter.heading, ...chapter.pov.map((p) => this.povName(p.characterId, p.name))],
-        action: () => {
-          void this.router.navigate(['/book', state.bookId], { queryParams: { line: chapter.line } });
-        },
-      }))
-    );
+    if (this.book) this.bookEditDialog.open(this.book.id);
   }
 }
 

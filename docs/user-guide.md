@@ -27,7 +27,9 @@ grouped by series. Select a book or the world, then use the tabs above the page:
 People, Places, Houses, Knowledge and Timeline, plus Plan in a book. The tabs,
 **Search** and **Filter** keep their place wherever you are. Your current tab stays
 selected when you move between books or to The World, where possible. **More** holds the remaining pages.
-With many series, fold them by their names; pinned books stay visible.
+With many series, fold them by their names; the open book stays visible.
+**Edit book** on the open book's card changes its title, cover, status, plan file
+and the rest, from any page.
 The gear at the bottom of the sidebar opens Settings, Theme and skin, Keyboard
 shortcuts and Switch project.
 The sentence after the tabs names what you are looking at and where,
@@ -117,14 +119,19 @@ a character **per book**:
 - per-book **category**, **tags** and **portrait** overrides change how they
   look in that book without altering their main profile.
 
-**Pin** a book from its page or drag it from the Books page onto the shelf.
-Pinned books show a pin and remain visible when their series is folded. The
-current book's open cover shows its status and drafted chapter progress. In the
-classic sidebar, pinned books appear on a card above the Story section.
+The open book's card in the sidebar shows its cover, status and drafted chapter
+progress, and **Edit book** opens its details. In the classic sidebar, the last book
+you opened appears on a card above the Story section, and **Edit book…** is on the
+book's page.
 
-In the classic sidebar, while a book is pinned, the Characters toolbar has a button with that book's
+In the classic sidebar, the Characters toolbar has a button with that book's
 code next to **Filters**: click it to show only the characters in the current
 book, and again to show everyone.
+
+**Search** (Ctrl+P or `/`) also looks inside every book's plan, the open book's
+first. Type words, a chapter code such as `2180`, a character with `@name`, or a
+marker such as `!todo`, `!ojo` or `!oculto`; pick a result to open the plan at that
+line. On a plan, **Ctrl+J** opens the same box for that plan only.
 
 On a book's plan screen, **Link characters** previews links for exact-case,
 whole-word character names and aliases in that plan. Confirm to add them as one

@@ -30,7 +30,6 @@ describe('Book plan chapter restoration', () => {
       router: { navigate: jasmine.createSpy('navigate') },
     });
     spyOn<any>(component, 'syncPlanErrorToast');
-    spyOn<any>(component, 'registerPaletteCommands');
     spyOn<any>(component, 'loadPovThumbnails');
     void (component as any).load();
     flushMicrotasks();

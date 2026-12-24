@@ -20,10 +20,10 @@ describe('shelf groups', () => {
     expect(groupShelfBooks([books[2]], series, []).map(group => group.label)).toEqual(['']);
   });
 
-  it('keeps the selected and pinned books visible in a folded group', () => {
+  it('keeps the selected book visible in a folded group', () => {
     const group = groupShelfBooks(books, series, sagas)[1];
-    expect(visibleShelfBooks(group, false, 'b1', new Set(['b4'])).map(entry => entry.book.id)).toEqual(['b1', 'b4']);
-    expect(visibleShelfBooks(group, false, null, new Set()).length).toBe(0);
-    expect(visibleShelfBooks(group, true, null, new Set()).length).toBe(2);
+    expect(visibleShelfBooks(group, false, 'b1').map(entry => entry.book.id)).toEqual(['b1']);
+    expect(visibleShelfBooks(group, false, null).length).toBe(0);
+    expect(visibleShelfBooks(group, true, null).length).toBe(2);
   });
 });

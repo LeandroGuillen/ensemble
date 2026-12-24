@@ -25,6 +25,7 @@
   </main>
 
   <app-text-search></app-text-search>
+  @if (bookEditDialog.bookId()) { <app-book-edit-dialog /> }
   <app-command-palette></app-command-palette>
   <app-keyboard-shortcuts-dialog></app-keyboard-shortcuts-dialog>
   <app-notification></app-notification>

@@ -33,35 +33,44 @@
             @let isOpen = activeBook?.id === book.id;
             @let details = bookDetails.get(book.id);
             @let link = bookLinks.get(book.id);
-            <a class="spine" [class.open]="isOpen" [style.--book-color]="book.color || 'var(--color-accent-primary)'"
-               [routerLink]="link?.commands || link?.path" [queryParams]="link?.queryParams || {}" [title]="bookName(book)"
-               [attr.aria-current]="isOpen ? 'location' : null" [attr.data-shelf-active]="isOpen ? 'true' : null">
-              <span class="spine-heading">
-                <span class="spine-title">{{ bookTitle(book) }}</span>
-                @if (pinned.has(book.id)) { <svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-label="Pinned"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg> }
-              </span>
-              <span class="spine-details" [attr.aria-hidden]="isOpen ? null : 'true'">
-                <span class="spine-details-clip">
-                  <span class="spine-details-content">
-                    @if (book.coverImage?.trim()) {
-                      <span class="cover-slot">
-                        @if (details?.coverUrl; as coverUrl) { <img class="cover-image" [src]="coverUrl" alt="" (load)="revealCover($event)" /> }
-                      </span>
-                    }
-                    @if (bookMeta(book); as meta) { <small class="book-meta">{{ meta }}</small> }
-                    @if (book.plan?.path?.trim()) {
-                      @let progress = details?.progress;
-                      <small class="progress-label">{{ progressLabel(progress) }}</small>
-                      <span class="progress" [class.ready]="progress?.drafted != null && progress?.total"
-                        [attr.role]="progress?.drafted != null && progress?.total ? 'progressbar' : null" aria-label="Chapters drafted"
-                        [attr.aria-valuemin]="0" [attr.aria-valuemax]="progress?.total" [attr.aria-valuenow]="progress?.drafted">
-                        <span [style.width.%]="progressPercent(progress)"></span>
-                      </span>
-                    }
+            <div class="spine-item">
+              <a class="spine" [class.open]="isOpen" [style.--book-color]="book.color || 'var(--color-accent-primary)'"
+                 [routerLink]="link?.commands || link?.path" [queryParams]="link?.queryParams || {}" [title]="bookName(book)"
+                 [attr.aria-current]="isOpen ? 'location' : null" [attr.data-shelf-active]="isOpen ? 'true' : null">
+                <span class="spine-heading">
+                  <span class="spine-title">{{ bookTitle(book) }}</span>
+                </span>
+                <span class="spine-details" [attr.aria-hidden]="isOpen ? null : 'true'">
+                  <span class="spine-details-clip">
+                    <span class="spine-details-content">
+                      @if (book.coverImage?.trim()) {
+                        <span class="cover-slot">
+                          @if (details?.coverUrl; as coverUrl) { <img class="cover-image" [src]="coverUrl" alt="" (load)="revealCover($event)" /> }
+                        </span>
+                      }
+                      @if (bookMeta(book); as meta) { <small class="book-meta">{{ meta }}</small> }
+                      @if (book.plan?.path?.trim()) {
+                        @let progress = details?.progress;
+                        <small class="progress-label">{{ progressLabel(progress) }}</small>
+                        <span class="progress" [class.ready]="progress?.drafted != null && progress?.total"
+                          [attr.role]="progress?.drafted != null && progress?.total ? 'progressbar' : null" aria-label="Chapters drafted"
+                          [attr.aria-valuemin]="0" [attr.aria-valuemax]="progress?.total" [attr.aria-valuenow]="progress?.drafted">
+                          <span [style.width.%]="progressPercent(progress)"></span>
+                        </span>
+                      }
+                      <span class="spine-edit-space"></span>
+                    </span>
                   </span>
                 </span>
-              </span>
-            </a>
+              </a>
+              @if (isOpen) {
+                <button appProjectReadOnly type="button" class="spine-edit" (click)="bookEditDialog.open(book.id)"
+                  [attr.aria-label]="'Edit book ' + bookName(book)">
+                  <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>
+                  Edit book
+                </button>
+              }
+            </div>
           }
         </section>
       }

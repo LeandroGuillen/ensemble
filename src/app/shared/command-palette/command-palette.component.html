@@ -27,6 +27,15 @@
           <kbd aria-hidden="true">Esc</kbd>
         </button>
       </div>
+      @if (hints.length) {
+        <div class="command-hints">
+          @for (hint of hints; track hint.query) {
+            <button type="button" tabindex="-1" (mousedown)="$event.preventDefault()" (click)="applyHint(hint.query)">
+              <code>{{ hint.query }}</code> {{ hint.label }}
+            </button>
+          }
+        </div>
+      }
       <p class="sr-only" role="status" aria-live="polite">{{ resultAnnouncement }}</p>
       @if (filteredCommands.length > 0) {
         <div
@@ -37,8 +46,10 @@
           [attr.aria-label]="dialogLabel + ' results'"
           (mousemove)="onListMouseMove($event)">
           @for (command of filteredCommands; track command.id; let i = $index) {
+            @if (sectionAt(i); as section) { <div class="command-section" role="presentation">{{ section }}</div> }
             <div
               class="command-item"
+              [class.multiline]="command.multiline"
               role="option"
               [id]="optionId(i)"
               [attr.aria-selected]="i === selectedIndex"
@@ -60,7 +71,7 @@
                 <span class="command-icon"><svg class="ui-icon" aria-hidden="true"><use [attr.href]="'assets/ui-icons.svg#' + command.icon" /></svg></span>
               }
               <div class="command-content">
-                <span class="command-label">{{ command.label }}</span>
+                <span class="command-label">@if (command.highlights?.length) {@for (part of labelParts(command); track $index) {@if (part.hit) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}} @else {{{ command.label }}}</span>
                 @if (matchingAlias(command); as aka) {
                   <span class="command-aka">a.k.a. <span class="command-aka-hit">{{ aka }}</span></span>
                 }
@@ -68,6 +79,7 @@
                   <span class="command-metadata">{{ command.metadata }}</span>
                 }
               </div>
+              @for (badge of command.badges ?? []; track badge) { <span class="command-badge">{{ badge }}</span> }
             </div>
           }
         </div>
@@ -88,6 +100,9 @@
           <span class="shortcut-item"><kbd>PgUp</kbd><kbd>PgDn</kbd> Jump</span>
           <span class="shortcut-item"><kbd>Enter</kbd> {{ enterLabel }}</span>
           <span class="shortcut-item"><kbd>ESC</kbd> Close</span>
+          @if (!promptMode && !hints.length) {
+            <span class="shortcut-item"><kbd>&#64;name</kbd><kbd>!todo</kbd> In the plans</span>
+          }
         </div>
       </div>
     </div>

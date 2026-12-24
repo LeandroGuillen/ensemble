@@ -109,4 +109,46 @@ describe('CommandPaletteComponent accessibility', () => {
     expect(ran).toEqual(['c']);
     flush();
   }));
+
+  it('adds live results after the commands, under their section, with the match marked', fakeAsync(() => {
+    const remove = service.addSource({ search: query => [
+      { id: 'p1', label: `Meets ${query}`, highlights: [[6, 6 + query.length]], section: 'Plan of Ashes', badges: ['TODO'], action: () => ran.push('p1') },
+      { id: 'p2', label: 'Second', section: 'Plan of Ashes', action: () => ran.push('p2') },
+    ] });
+    service.open();
+    render();
+    tick();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelectorAll('[role="option"]').length).toBe(3);
+
+    fixture.componentInstance.searchQuery = 'mara';
+    fixture.componentInstance.onSearchChange();
+    render();
+    expect(Array.from(root.querySelectorAll('.command-label')).map(el => el.textContent)).toEqual(['Mara Vell', 'Mara Vell (Lore)', 'Meets mara', 'Second']);
+    expect(Array.from(root.querySelectorAll('.command-section')).map(el => el.textContent)).toEqual(['Plan of Ashes']);
+    expect(root.querySelector('mark')?.textContent).toBe('mara');
+    expect(root.querySelector('.command-badge')?.textContent).toBe('TODO');
+    remove();
+    flush();
+  }));
+
+  it('searches one source alone, and is the usual palette again afterwards', fakeAsync(() => {
+    service.openSource({
+      placeholder: 'Search the plan', hints: [{ query: '!todo', label: 'TODOs' }],
+      search: query => [{ id: 'x', label: `Only ${query}`, action: () => undefined }],
+    });
+    render();
+    tick();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('input')?.placeholder).toBe('Search the plan');
+    root.querySelector<HTMLButtonElement>('.command-hints button')!.click();
+    render();
+    expect(root.querySelector('.command-label')?.textContent).toBe('Only !todo');
+    key('Escape');
+    service.open();
+    render();
+    expect(root.querySelectorAll('[role="option"]').length).toBe(3);
+    expect(root.querySelector('.command-hints')).toBeNull();
+    flush();
+  }));
 });

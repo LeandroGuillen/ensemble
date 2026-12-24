@@ -26,10 +26,5 @@ describe('KeyboardShortcutsDialogComponent', () => {
     expect(text).toContain('Previous / next chapter');
     expect(text).toContain('Alt');
     expect(text).toMatch(/PgUp\/PgDn|PGUP\/PGDN/i);
-
-    expect(text).toContain('Plan search');
-    expect(text).toContain('Move selection by 10 results');
-    expect(text).toContain('Next / previous result group');
-    expect(text).toMatch(/Tab \/ Shift\+Tab/i);
   });
 });

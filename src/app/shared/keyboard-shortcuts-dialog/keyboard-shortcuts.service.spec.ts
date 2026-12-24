@@ -67,21 +67,6 @@ describe('KeyboardShortcutsService registry', () => {
     expect(
       bookPlan.find((s) => s.keys.length === 1 && s.keys[0] === 'PgUp/PgDn')?.description
     ).toMatch(/focus mode/i);
-
-    const planSearch = byCat('Plan search');
-    expect(
-      planSearch.find(
-        (s) => s.keys.join('+') === 'PgUp/PgDn' && /move selection by 10/i.test(s.description)
-      )
-    ).toBeTruthy();
-    expect(
-      planSearch.find(
-        (s) =>
-          s.keys.length === 1 &&
-          s.keys[0] === 'Tab / Shift+Tab' &&
-          /next \/ previous result group/i.test(s.description)
-      )
-    ).toBeTruthy();
   });
 
   it('returns copies so callers cannot mutate the registry', () => {

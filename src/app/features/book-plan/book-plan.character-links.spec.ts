@@ -4,7 +4,7 @@ import { RecordSelectionService } from '../../core/services/record-selection.ser
 import { TestBed } from '@angular/core/testing';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { BookEditActionsService } from '../../core/services/book-edit-actions.service';
+import { BookEditDialogService } from '../../core/services/book-edit-dialog.service';
 import { BookPlanService } from '../../core/services/book-plan.service';
 import { CharacterPickerService } from '../../core/services/character-picker.service';
 import { CharacterService } from '../../core/services/character.service';
@@ -12,7 +12,7 @@ import { ElectronService } from '../../core/services/electron.service';
 import { LoggingService } from '../../core/services/logging.service';
 import { MetadataService } from '../../core/services/metadata.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { PinnedBooksService } from '../../core/services/pinned-books.service';
+import { PlanCommandService } from '../../core/services/plan-command.service';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { ProjectService } from '../../core/services/project.service';
 import { WikiLinkTargetsService } from '../../core/services/wiki-link-targets.service';
@@ -128,10 +128,10 @@ describe('Book plan character linking text', () => {
     TestBed.configureTestingModule({
       imports: [BookPlanComponent],
       providers: [
-        ...[ActivatedRoute, Router, BookEditActionsService, BookPlanService,
+        ...[ActivatedRoute, Router, BookEditDialogService, BookPlanService,
           CharacterPickerService, CharacterService, ElectronService, LoggingService,
           MetadataService, NotificationService, ProjectService, WikiLinkTargetsService,
-          CommandPaletteService, PinnedBooksService].map(provide => ({ provide, useValue: {} })),
+          CommandPaletteService, PlanCommandService].map(provide => ({ provide, useValue: {} })),
         { provide: PreferencesService, useValue: { getPlanOutlineSide: () => 'left', getNavigationLayout: () => 'classic' } },
         { provide: RecordSelectionService, useValue: { setOpenChapter: () => {} } },
       ],
