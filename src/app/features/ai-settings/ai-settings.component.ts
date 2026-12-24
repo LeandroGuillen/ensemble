@@ -12,6 +12,7 @@ import { ImageWorkflow } from '../../core/interfaces/image-generation.interface'
 import { AiService, AiTestConnectionResult } from '../../core/services/ai.service';
 import { ImageGenerationService } from '../../core/services/image-generation/image-generation.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { ProjectService } from '../../core/services/project.service';
 import type { SettingsSectionId } from '../settings/settings-section';
 import { SettingsSearchableDirective } from '../settings/settings-searchable.directive';
 
@@ -56,7 +57,8 @@ export class AiSettingsComponent implements OnInit {
     private fb: FormBuilder,
     private aiService: AiService,
     private imageGenerationService: ImageGenerationService,
-    private notifications: NotificationService
+    private notifications: NotificationService,
+    private projectService: ProjectService
   ) {
     this.aiForm = this.createForm();
     const imageSettings = this.imageGenerationService.getSettings();
@@ -110,6 +112,10 @@ export class AiSettingsComponent implements OnInit {
 
   get imageProvider(): ImageGenerationProviderId {
     return this.imageForm.get('provider')?.value || 'invokeai';
+  }
+
+  get workflowsFolder(): string {
+    return this.projectService.getWorkflowsFolder();
   }
 
   get usesLocalWorkflowProvider(): boolean {
@@ -310,7 +316,7 @@ export class AiSettingsComponent implements OnInit {
     }
   }
 
-  /** Reload ComfyUI workflows from the project's comfyui-workflows/ folder. */
+  /** Reload ComfyUI workflows from the project's configured workflows folder. */
   async refreshComfyWorkflows(showResult = true): Promise<void> {
     this.imageWorkflowBusy = true;
     try {

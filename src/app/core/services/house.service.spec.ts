@@ -60,9 +60,18 @@ describe('HouseService', () => {
     electron.getImageAsDataUrl.and.resolveTo(null);
     notifications = jasmine.createSpyObj('NotificationService', ['showError', 'showWarning']);
     undoDelete = jasmine.createSpyObj('UndoDeleteService', ['register', 'dismissAll']);
+    const housesFolder = () => {
+      const raw = project$.value?.metadata?.settings?.housesFolder?.trim() || 'houses';
+      return raw.replace(/^\/+|\/+$/g, '').replace(/\/+/g, '/') || 'houses';
+    };
     TestBed.configureTestingModule({ providers: [HouseService,
       { provide: ElectronService, useValue: electron },
-      { provide: ProjectService, useValue: { currentProject$: project$, getCurrentProject: () => project$.value } },
+      { provide: ProjectService, useValue: {
+        currentProject$: project$,
+        getCurrentProject: () => project$.value,
+        getHousesFolder: housesFolder,
+        getHousesFolderPath: () => `${project$.value.path}/${housesFolder()}`,
+      } },
       { provide: FileWatcherService, useValue: { fileChanges$: events } },
       { provide: LoggingService, useValue: jasmine.createSpyObj('LoggingService', ['error']) },
       { provide: NotificationService, useValue: notifications },
@@ -302,6 +311,59 @@ describe('HouseService', () => {
     await service.loadHouses(true);
     expect(service.getById('old-house')!.leadership.map(entry => entry.id)).toEqual(ids);
     expect(service.getById('old-house')!.leadership[0].period).toBe('Years 1–20');
+  });
+
+  describe('custom Houses folder', () => {
+    beforeEach(() => {
+      project$.next({ path: '/project', metadata: { books: [], settings: { housesFolder: ' //noble//houses/ ' } } });
+    });
+
+    it('loads, creates, watches and renames Houses in the configured folder', async () => {
+      const created = await service.createHouse(data());
+      const root = '/project/noble/houses';
+      expect(created.filePath).toBe(`${root}/house-stark/house-stark.md`);
+      expect(created.relativePath).toBe('house-stark/house-stark.md');
+      expect(service.getById(created.id)).toBeTruthy();
+
+      disk.set(created.filePath, created.raw.replace('Winter is coming', 'New custom motto'));
+      events.next({ path: created.filePath, filename: 'house-stark.md', type: 'change' });
+      await service.loadHouses();
+      const reloaded = service.getById(created.id)!;
+      expect(reloaded.motto).toBe('New custom motto');
+
+      const renamed = await service.updateHouse(reloaded.id, { ...reloaded, name: 'House Winter' }, reloaded.raw);
+      expect(renamed.name).toBe('House Winter');
+      expect(renamed.filePath).toBe(created.filePath);
+      expect(service.getById(created.id)!.name).toBe('House Winter');
+
+      await service.loadHouses(true);
+      expect(service.getSnapshot().map(house => house.id)).toEqual([created.id]);
+    });
+
+    it('ignores watcher events from the old default folder', async () => {
+      const oldPath = '/project/houses/stark/stark.md';
+      disk.set(oldPath, generateMarkdown({ type: 'house', id: 'old-house', ...data('Old House') }, 'History'));
+      await service.loadHouses(true);
+      expect(service.getSnapshot()).toEqual([]);
+      events.next({ path: oldPath, filename: 'stark.md', type: 'change' });
+      await service.loadHouses();
+      expect(service.getSnapshot()).toEqual([]);
+    });
+
+    it('force reloads from the newly configured folder', async () => {
+      const oldPath = '/project/noble/houses/stark/stark.md';
+      disk.set(oldPath, generateMarkdown({ type: 'house', id: 'old-house', ...data('Old House') }, 'History'));
+      await service.loadHouses(true);
+      expect(service.getById('old-house')).toBeTruthy();
+
+      project$.next({ path: '/project', metadata: { books: [], settings: { housesFolder: 'other-houses' } } });
+      const newPath = '/project/other-houses/tully/tully.md';
+      disk.set(newPath, generateMarkdown({ type: 'house', id: 'new-house', ...data('House Tully') }, 'History'));
+      await service.forceReloadHouses();
+
+      expect(service.getById('old-house')).toBeUndefined();
+      expect(service.getById('new-house')).toBeTruthy();
+    });
   });
 
   it('refreshes externally added, edited and removed Markdown records', async () => {

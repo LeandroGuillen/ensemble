@@ -49,7 +49,7 @@ describe('BacklinkService', () => {
           },
         },
         { provide: HouseService, useValue: { houses$: of([]), getSnapshot: () => [], loadHouses: async () => {} } },
-        { provide: ProjectService, useValue: { currentProject$: of(project), getCurrentProject: () => project } },
+        { provide: ProjectService, useValue: { currentProject$: of(project), getCurrentProject: () => project, getHousesFolder: () => 'houses' } },
         { provide: FileWatcherService, useValue: { fileChanges$: new Subject() } },
         { provide: ElectronService, useValue: { readFile: async () => '' } },
         { provide: LoggingService, useValue: { error: () => {} } },

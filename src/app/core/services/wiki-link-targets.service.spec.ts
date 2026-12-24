@@ -13,7 +13,12 @@ describe('WikiLinkTargetsService', () => {
   const heir = { id: 'd-heir', name: 'Secret Heir', relativePath: '@drafts/secret-heir/secret-heir.md' };
   const project = { path: '/w', metadata: { settings: {} } };
 
-  function targetsFor(primary: WikiLinkRoute, drafts: object[] = [heir], settings: object = {}): Promise<WikiLinkTargets> {
+  function targetsFor(
+    primary: WikiLinkRoute,
+    drafts: object[] = [heir],
+    settings: object = {},
+    houses: object[] = []
+  ): Promise<WikiLinkTargets> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -25,8 +30,11 @@ describe('WikiLinkTargetsService', () => {
           },
         },
         { provide: LocationService, useValue: { getLocations: () => of([]), loadLocations: async () => {} } },
-        { provide: HouseService, useValue: { houses$: of([]), loadHouses: async () => {} } },
-        { provide: ProjectService, useValue: { currentProject$: of({ ...project, metadata: { settings } }) } },
+        { provide: HouseService, useValue: { houses$: of(houses), loadHouses: async () => {} } },
+        { provide: ProjectService, useValue: {
+          currentProject$: of({ ...project, metadata: { settings } }),
+          getHousesFolder: () => (settings as { housesFolder?: string }).housesFolder || 'houses',
+        } },
         { provide: LoggingService, useValue: { error: () => {} } },
       ],
     });
@@ -43,7 +51,7 @@ describe('WikiLinkTargetsService', () => {
       } },
       { provide: LocationService, useValue: { getLocations: () => of([]), loadLocations: async () => {} } },
       { provide: HouseService, useValue: { houses$: of([]), loadHouses: async () => {} } },
-      { provide: ProjectService, useValue: { currentProject$: project$ } },
+      { provide: ProjectService, useValue: { currentProject$: project$, getHousesFolder: () => 'houses' } },
       { provide: LoggingService, useValue: { error: () => {} } },
     ] });
     const seen: ((target: string) => string | undefined)[] = [];
@@ -73,6 +81,14 @@ describe('WikiLinkTargetsService', () => {
     expect(seen.length).toBe(6);
     expect(seen[5]('Mara#7')).toBeUndefined();
     subscription.unsubscribe();
+  });
+
+  it('resolves a [[link]] with the configured Houses folder prefix', async () => {
+    const house = { id: 'h-vell', name: 'House Vell', relativePath: 'vell/vell.md' };
+    const { resolve } = await targetsFor('house', [], { housesFolder: 'noble-houses' }, [house]);
+    expect(resolve('House Vell')).toEqual(jasmine.objectContaining({ state: 'resolved', id: 'h-vell', route: 'house' }));
+    expect(resolve('noble-houses/vell/vell#History')).toEqual(jasmine.objectContaining({ state: 'resolved', id: 'h-vell', route: 'house' }));
+    expect(resolve('houses/vell/vell').state).toBe('missing');
   });
 
   it('resolves a draft name to the draft route', async () => {

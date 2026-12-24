@@ -60,6 +60,16 @@ describe('Project health checks', () => {
     expect(findings[1].fix).toBeDefined();
   });
 
+  it('resolves a Houses link with the configured folder prefix', () => {
+    const data = snapshot();
+    data.housesFolder = 'noble-houses';
+    data.houses = [{ id: 'house', name: 'House Vell', relativePath: 'vell/vell.md', content: '',
+      characterIds: [], leadership: [] } as any];
+    data.documents = [{ name: 'Note', content: 'See [[noble-houses/vell/vell]].', route: ['/note'] }];
+    const links = checkProjectHealth(data).filter(item => item.group === 'Wiki links');
+    expect(links).toEqual([]);
+  });
+
   it('checks the selected portrait style without falling back to another style', () => {
     const data = snapshot();
     data.characters = [character('a', { thumbnails: { default: 'x.png' } }), character('b', { thumbnails: { ink: 'x.png' } })];

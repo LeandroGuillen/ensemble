@@ -107,7 +107,7 @@ export class WikiLinkRenameService {
     const after = await firstValueFrom(this.targets.targets$(route === 'character-draft' ? 'character' : route));
     const named = after.resolve(saved.name);
     const folder = route === 'character' || route === 'character-draft' ? project.metadata.settings?.charactersFolder || 'characters'
-      : route === 'location' ? project.metadata.settings?.locationsFolder || 'locations' : 'houses';
+      : route === 'location' ? project.metadata.settings?.locationsFolder || 'locations' : this.projects.getHousesFolder();
     const replacement = named.state === 'resolved' && named.id === saved.id && named.route === route && !/[#|\[\]]/.test(saved.name)
       ? saved.name : `${folder}/${saved.relativePath.replace(/\.md$/i, '')}`;
     const changes: { path: string; expected: string; content: string }[] = [];

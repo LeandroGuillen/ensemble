@@ -21,6 +21,11 @@ import {
 import { SETTINGS_FIELD_INDEX, SettingsFieldIndex } from './settings-field-index';
 import { SettingsSearchService } from './settings-search.service';
 import { TimelineSettingsComponent } from '../timeline-settings/timeline-settings.component';
+import {
+  DEFAULT_HOUSES_FOLDER,
+  DEFAULT_KNOWLEDGE_FOLDER,
+  DEFAULT_WORKFLOWS_FOLDER,
+} from '../../core/constants/project.constants';
 
 interface SettingsNavLeaf {
   id: SettingsSectionId;
@@ -392,6 +397,9 @@ export class SettingsComponent implements OnInit, OnDestroy {
       charactersFolder: settings?.charactersFolder || 'characters',
       locationsFolder: settings?.locationsFolder || 'locations',
       promptsFolder: settings?.promptsFolder || 'prompts',
+      housesFolder: settings?.housesFolder || DEFAULT_HOUSES_FOLDER,
+      workflowsFolder: settings?.workflowsFolder || DEFAULT_WORKFLOWS_FOLDER,
+      knowledgeFolder: settings?.knowledgeFolder || DEFAULT_KNOWLEDGE_FOLDER,
       castsFolder: settings?.castsFolder || 'characters/casts',
       namesFile: settings?.namesFile || 'characters/names.md',
       imagesFolder: settings?.imagesFolder || 'img',

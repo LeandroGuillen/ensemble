@@ -4,6 +4,7 @@ import {
   extractWikiLinks,
   resolveWikiLinkTarget,
 } from './wiki-links.utils';
+import { DEFAULT_HOUSES_FOLDER } from '../constants/project.constants';
 
 /** Where a backlink came from. Lore and drafts are character records with a flag. */
 export type BacklinkSourceType = 'character' | 'lore' | 'draft' | 'location' | 'house' | 'book';
@@ -170,11 +171,12 @@ export function collectionsFrom(
     houses: WikiLinkTarget[];
     charactersFolder?: string;
     locationsFolder?: string;
+    housesFolder?: string;
   }
 ): WikiLinkCollection[] {
   return [
     { targets: targets.characters, folder: targets.charactersFolder || 'characters', route: 'character', singular: 'Character' },
     { targets: targets.locations, folder: targets.locationsFolder || 'locations', route: 'location', singular: 'Location' },
-    { targets: targets.houses, folder: 'houses', route: 'house', singular: 'House' },
+    { targets: targets.houses, folder: targets.housesFolder || DEFAULT_HOUSES_FOLDER, route: 'house', singular: 'House' },
   ];
 }

@@ -26,6 +26,9 @@ import {
   DEFAULT_LOCATIONS_FOLDER,
   DEFAULT_IMAGES_FOLDER,
   DEFAULT_PROMPTS_FOLDER,
+  DEFAULT_HOUSES_FOLDER,
+  DEFAULT_WORKFLOWS_FOLDER,
+  DEFAULT_KNOWLEDGE_FOLDER,
   DEFAULT_CASTS_FOLDER,
   DEFAULT_NAMES_FILE,
   DEFAULT_CATEGORIES,
@@ -126,6 +129,55 @@ export class ProjectService {
     const project = requireProject(this.currentProjectSubject.value);
     const folder = project.metadata?.settings?.promptsFolder?.trim() || DEFAULT_PROMPTS_FOLDER;
     const normalized = normalizeRelativeFolder(folder, DEFAULT_PROMPTS_FOLDER);
+    return pathJoin(project.path, normalized);
+  }
+
+  /**
+   * Returns the normalized relative Houses folder for the current project.
+   * Uses settings.housesFolder if set, otherwise defaults to 'houses'.
+   */
+  getHousesFolder(): string {
+    const project = requireProject(this.currentProjectSubject.value);
+    const folder = project.metadata?.settings?.housesFolder?.trim() || DEFAULT_HOUSES_FOLDER;
+    return normalizeRelativeFolder(folder, DEFAULT_HOUSES_FOLDER);
+  }
+
+  /**
+   * Returns the absolute path to the Houses folder for the current project.
+   * Uses settings.housesFolder if set, otherwise defaults to 'houses'.
+   */
+  getHousesFolderPath(): string {
+    const project = requireProject(this.currentProjectSubject.value);
+    return pathJoin(project.path, this.getHousesFolder());
+  }
+
+  /**
+   * Returns the normalized relative ComfyUI workflows folder for the current project.
+   * Uses settings.workflowsFolder if set, otherwise defaults to 'comfyui-workflows'.
+   */
+  getWorkflowsFolder(): string {
+    const project = requireProject(this.currentProjectSubject.value);
+    const folder = project.metadata?.settings?.workflowsFolder?.trim() || DEFAULT_WORKFLOWS_FOLDER;
+    return normalizeRelativeFolder(folder, DEFAULT_WORKFLOWS_FOLDER);
+  }
+
+  /**
+   * Returns the absolute path to the ComfyUI workflows folder for the current project.
+   * Uses settings.workflowsFolder if set, otherwise defaults to 'comfyui-workflows'.
+   */
+  getWorkflowsFolderPath(): string {
+    const project = requireProject(this.currentProjectSubject.value);
+    return pathJoin(project.path, this.getWorkflowsFolder());
+  }
+
+  /**
+   * Returns the absolute path to the knowledge folder for the current project.
+   * Uses settings.knowledgeFolder if set, otherwise defaults to 'worldbuilding'.
+   */
+  getKnowledgeFolderPath(): string {
+    const project = requireProject(this.currentProjectSubject.value);
+    const folder = project.metadata?.settings?.knowledgeFolder?.trim() || DEFAULT_KNOWLEDGE_FOLDER;
+    const normalized = normalizeRelativeFolder(folder, DEFAULT_KNOWLEDGE_FOLDER);
     return pathJoin(project.path, normalized);
   }
 

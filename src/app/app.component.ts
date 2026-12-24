@@ -20,7 +20,13 @@ import { KeyboardShortcutsDialogComponent } from "./shared/keyboard-shortcuts-di
 import { KeyboardShortcutsService } from "./shared/keyboard-shortcuts-dialog/keyboard-shortcuts.service";
 import { ModalService, ConfirmationRequest } from "./core/services/modal.service";
 import { Book } from "./core/interfaces/project.interface";
-import { HIERARCHIES_FILE, WORLD_MAP_FILE } from "./core/constants/project.constants";
+import {
+  DEFAULT_HOUSES_FOLDER,
+  DEFAULT_KNOWLEDGE_FOLDER,
+  DEFAULT_WORKFLOWS_FOLDER,
+  HIERARCHIES_FILE,
+  WORLD_MAP_FILE,
+} from "./core/constants/project.constants";
 import { TextSearchComponent } from "./shared/text-search/text-search.component";
 import { PendingEditsService } from "./core/services/pending-edits.service";
 
@@ -147,7 +153,9 @@ export class AppComponent implements OnInit {
           project.metadata.settings?.charactersFolder?.trim() || 'characters',
           project.metadata.settings?.locationsFolder?.trim() || 'locations',
           project.metadata.settings?.promptsFolder?.trim() || 'prompts',
-          'houses',
+          project.metadata.settings?.housesFolder?.trim() || DEFAULT_HOUSES_FOLDER,
+          project.metadata.settings?.workflowsFolder?.trim() || DEFAULT_WORKFLOWS_FOLDER,
+          project.metadata.settings?.knowledgeFolder?.trim() || DEFAULT_KNOWLEDGE_FOLDER,
           // Watch these project files directly at the root.
           WORLD_MAP_FILE,
           HIERARCHIES_FILE,

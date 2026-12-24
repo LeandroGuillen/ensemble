@@ -29,7 +29,7 @@ describe('ProjectHealthService', () => {
   beforeEach(() => {
     project = { path: '/throwaway', metadata: { settings: {}, books: [], pinboards: [] } };
     projects = { getCurrentProject: () => project, updatePinboardById: jasmine.createSpy().and.resolveTo(),
-      getCastsFolderPath: () => '/throwaway/casts' };
+      getCastsFolderPath: () => '/throwaway/casts', getHousesFolder: () => 'houses' };
     electron = { fileExists: jasmine.createSpy().and.resolveTo(false), readFile: jasmine.createSpy(),
       writeFileAtomic: jasmine.createSpy().and.resolveTo({ success: true }), createDirectory: jasmine.createSpy() };
     notifications = { showUndo: jasmine.createSpy(), showError: jasmine.createSpy() };

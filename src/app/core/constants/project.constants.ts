@@ -20,6 +20,9 @@ export const DEFAULT_CHARACTERS_FOLDER = 'characters';
 export const DEFAULT_LOCATIONS_FOLDER = 'locations';
 export const DEFAULT_IMAGES_FOLDER = 'img';
 export const DEFAULT_PROMPTS_FOLDER = 'prompts';
+export const DEFAULT_HOUSES_FOLDER = 'houses';
+export const DEFAULT_WORKFLOWS_FOLDER = 'comfyui-workflows';
+export const DEFAULT_KNOWLEDGE_FOLDER = 'worldbuilding';
 
 export const DEFAULT_CHARACTER_STYLE_ID = 'default';
 

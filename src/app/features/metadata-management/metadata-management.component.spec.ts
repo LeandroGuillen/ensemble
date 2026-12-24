@@ -8,6 +8,7 @@ import { ProjectIconService } from '../../core/services/project-icon.service';
 import { CharacterService } from '../../core/services/character.service';
 import { CastService } from '../../core/services/cast.service';
 import { LocationService } from '../../core/services/location.service';
+import { HouseService } from '../../core/services/house.service';
 import { PromptService } from '../../core/services/prompt.service';
 import { BackstageService } from '../../core/services/backstage.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -97,6 +98,7 @@ describe('MetadataManagementComponent pending autosave on leave', () => {
   let metadataService: { metadata$: BehaviorSubject<any>; loadMetadata: jasmine.Spy; updateSettings: jasmine.Spy };
   let projectService: { currentProject$: BehaviorSubject<any>; getCurrentProject: jasmine.Spy; getCharacterStyles: jasmine.Spy; updateMetadata: jasmine.Spy };
   let promptService: { forceReload: jasmine.Spy };
+  let houseService: { forceReloadHouses: jasmine.Spy };
   let logger: { error: jasmine.Spy; warn: jasmine.Spy };
   let toasts: { showError: jasmine.Spy };
 
@@ -105,6 +107,9 @@ describe('MetadataManagementComponent pending autosave on leave', () => {
     charactersFolder: 'characters',
     locationsFolder: 'locations',
     promptsFolder: 'prompts',
+    housesFolder: 'houses',
+    workflowsFolder: 'comfyui-workflows',
+    knowledgeFolder: 'worldbuilding',
     castsFolder: 'characters/casts',
     namesFile: 'characters/names.md',
     imagesFolder: 'img',
@@ -129,6 +134,7 @@ describe('MetadataManagementComponent pending autosave on leave', () => {
       }),
     };
     promptService = { forceReload: jasmine.createSpy('forceReload').and.resolveTo() };
+    houseService = { forceReloadHouses: jasmine.createSpy('forceReloadHouses').and.resolveTo() };
     logger = { error: jasmine.createSpy('error'), warn: jasmine.createSpy('warn') };
     toasts = { showError: jasmine.createSpy('showError') };
 
@@ -141,6 +147,7 @@ describe('MetadataManagementComponent pending autosave on leave', () => {
         { provide: CharacterService, useValue: { forceReloadCharacters: jasmine.createSpy().and.resolveTo() } },
         { provide: CastService, useValue: { forceReloadCasts: jasmine.createSpy().and.resolveTo() } },
         { provide: LocationService, useValue: { forceReloadLocations: jasmine.createSpy().and.resolveTo() } },
+        { provide: HouseService, useValue: houseService },
         { provide: PromptService, useValue: promptService },
         { provide: BackstageService, useValue: { loadBackstageData: jasmine.createSpy().and.resolveTo() } },
         { provide: ThemeService, useValue: { getAvailableThemes: () => [], currentTheme$: of(null), setTheme: jasmine.createSpy().and.resolveTo() } },
@@ -238,6 +245,44 @@ describe('MetadataManagementComponent pending autosave on leave', () => {
     expect(promptService.forceReload).toHaveBeenCalled();
     tick(1000);
     expect(metadataService.updateSettings).toHaveBeenCalledTimes(1);
+  }));
+
+  it('saves the Houses, ComfyUI Workflows and Knowledge folders and reloads Houses', fakeAsync(() => {
+    component.settingsForm.patchValue({
+      housesFolder: 'noble-houses',
+      workflowsFolder: 'custom-workflows',
+      knowledgeFolder: 'notes/world',
+    });
+    tick(200);
+    fixture.destroy();
+    flushMicrotasks();
+
+    expect(metadataService.updateSettings).toHaveBeenCalledTimes(1);
+    const saved = metadataService.updateSettings.calls.mostRecent().args[0];
+    expect(saved.housesFolder).toBe('noble-houses');
+    expect(saved.workflowsFolder).toBe('custom-workflows');
+    expect(saved.knowledgeFolder).toBe('notes/world');
+    expect(houseService.forceReloadHouses).toHaveBeenCalledTimes(1);
+    expect(promptService.forceReload).not.toHaveBeenCalled();
+    tick(1000);
+    expect(metadataService.updateSettings).toHaveBeenCalledTimes(1);
+  }));
+
+  it('normalizes blank new folder fields to their defaults', fakeAsync(() => {
+    component.settingsForm.patchValue({
+      housesFolder: '  ',
+      workflowsFolder: '',
+      knowledgeFolder: ' ',
+    });
+    tick(200);
+    fixture.destroy();
+    flushMicrotasks();
+
+    const saved = metadataService.updateSettings.calls.mostRecent().args[0];
+    expect(saved.housesFolder).toBe('houses');
+    expect(saved.workflowsFolder).toBe('comfyui-workflows');
+    expect(saved.knowledgeFolder).toBe('worldbuilding');
+    expect(houseService.forceReloadHouses).not.toHaveBeenCalled();
   }));
 
   it('quit / reload / project switch (flushAll) saves edits still waiting on the debounce, once', fakeAsync(() => {

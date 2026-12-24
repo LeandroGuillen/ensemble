@@ -38,7 +38,7 @@ export class ProjectHealthService {
     const style = styleId || project.metadata.lastSession?.lastCharacterListStyle || project.metadata.settings.defaultCharacterStyle || 'default';
     const data: HealthSnapshot = { metadata: { ...project.metadata, settings: { ...project.metadata.settings, defaultCharacterStyle: style } },
       characters: records.filter(record => !record.draft), drafts: records.filter(record => record.draft),
-      locations, houses,
+      locations, houses, housesFolder: this.projects.getHousesFolder(),
       casts, boards: [], documents: [] };
     const additional: HealthFinding[] = [];
     const jobs: (() => Promise<void>)[] = [];
