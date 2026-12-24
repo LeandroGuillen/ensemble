@@ -23,3 +23,4 @@ export { AddConceptCommandService } from "./add-concept-command.service";
 export { ImagePickerService } from "./image-picker.service";
 export { ZoomService } from "./zoom.service";
 export { ImageGenerationService } from "./image-generation/image-generation.service";
+export { NavigationScopeService } from "./navigation-scope.service";
