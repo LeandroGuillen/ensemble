@@ -38,7 +38,8 @@ class FakePortraitCache {
     return Promise.resolve(url);
   }
   invalidate(path: string): void { this.invalidated.push(path); this.entries.delete(path); }
-  invalidateAll(): void { this.entries.clear(); }
+  refreshes = 0;
+  invalidateAll(): void { this.refreshes++; this.entries.clear(); }
   prioritize(paths: string[]): void { this.prioritized.push(paths); }
   resolvePending(path: string, value: string | null, cache = true): void {
     if (cache && value) this.entries.set(path, value);
@@ -314,6 +315,13 @@ describe('CharacterService', () => {
           : '---\nid: draft\nname: Draft\n---\n',
       }));
       await service.forceReloadCharacters();
+      expect(portraitCache.refreshes).toBe(1);
+      // A main file added outside the app reloads the list, not every picture.
+      const reload = spyOn(service, 'forceReloadCharacters').and.callThrough();
+      const root = projectService.getCharactersFolderPath();
+      await (service as any).handleFileChange({ type: 'add', path: `${root}/new-face/new-face.md`, filename: 'new-face.md' });
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(portraitCache.refreshes).toBe(1);
       expect(service.getCharactersSnapshot().map(c => c.id)).toEqual(['active']);
       expect(service.getLoreFiguresSnapshot().map(c => c.id)).toEqual(['founder']);
       expect(service.getDraftsSnapshot().map(c => c.id).sort()).toEqual(['draft', 'legacy-draft']);

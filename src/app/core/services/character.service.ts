@@ -294,9 +294,10 @@ export class CharacterService {
   }
 
   /**
-   * Forces a reload of characters from disk (useful for testing or external changes)
+   * Forces a reload of characters from disk. `keepPictures` is for reloads the user did
+   * not ask for: the file watcher already drops every picture that changed.
    */
-  async forceReloadCharacters(): Promise<void> {
+  async forceReloadCharacters(options: { keepPictures?: boolean } = {}): Promise<void> {
     this.hasLoadedForCurrentProject = false;
     
     // Get project path from current state or from projectService
@@ -309,7 +310,7 @@ export class CharacterService {
     
     if (projectPath) {
       this.clearThumbnailCache();
-      this.portraitCache.invalidateAll();
+      if (!options.keepPictures) this.portraitCache.invalidateAll();
       // Clear current characters before reloading
       this.charactersSubject.next([]);
       this.loreSubject.next([]);
@@ -1442,7 +1443,7 @@ export class CharacterService {
         expiresAt: stageResult.expiresAt,
         hasConflict,
         reload: async () => {
-          await this.forceReloadCharacters();
+          await this.forceReloadCharacters({ keepPictures: true });
         },
         restoreReferences: async (snapshot) => {
           if (!snapshot) {
@@ -1543,7 +1544,7 @@ export class CharacterService {
       // Repartition the public collections instead of leaving the
       // record in the collection it occupied before the edit.
       if (!!refreshedCharacter.draft !== isDraft || !!refreshedCharacter.lore !== !!existingCharacter.lore) {
-        await this.forceReloadCharacters();
+        await this.forceReloadCharacters({ keepPictures: true });
         return this.findRecord(refreshedCharacter.id) || null;
       }
 
@@ -1763,7 +1764,7 @@ export class CharacterService {
           await this.refreshCharacter(character.id);
           this.logger.log(`Character reloaded: ${character.name}`);
         } else if (isPotentialMainFile) {
-          await this.forceReloadCharacters();
+          await this.forceReloadCharacters({ keepPictures: true });
           this.logger.log('Characters reloaded due to new file');
         }
       }

@@ -14,9 +14,8 @@ import { ElectronService } from './electron.service';
 import { ProjectService } from './project.service';
 import { LoggingService } from './logging.service';
 
-/** Primary glob for new files; legacy/alternate: `*.plotboard.md` */
-export const PLOTBOARD_FILE_GLOB = '*.pinboard.md';
-export const PLOTBOARD_ALT_FILE_GLOB = '*.plotboard.md';
+/** New files are `*.pinboard.md`; `*.plotboard.md` is the older name. */
+const PLOTBOARD_FILE_GLOB = '*.{pinboard,plotboard}.md';
 
 /** Empty = create new plot boards at project root */
 const DEFAULT_NEW_RELATIVE_DIR = '';
@@ -66,26 +65,17 @@ export class PlotBoardService {
 
   /**
    * Recursively find all plot board files (*.pinboard.md and *.plotboard.md).
+   * Hidden folders (`.git`, `.obsidian`, …) are not part of the project's content.
    */
   async discoverPlotboardFiles(): Promise<string[]> {
     const project = this.projectService.getCurrentProject();
     if (!project?.path) return [];
 
-    const [a, b] = await Promise.all([
-      this.electronService.readDirectoryRecursive(project.path, PLOTBOARD_FILE_GLOB),
-      this.electronService.readDirectoryRecursive(project.path, PLOTBOARD_ALT_FILE_GLOB),
-    ]);
-
-    const merged = new Set<string>();
-    for (const res of [a, b]) {
-      if (res.success && res.files) {
-        for (const f of res.files) {
-          merged.add(this.normalizeRelativePath(f.relativePath));
-        }
-      }
-    }
-
-    return [...merged].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
+    const result = await this.electronService.readDirectoryRecursive(project.path, PLOTBOARD_FILE_GLOB, {
+      skipHiddenFolders: true,
+    });
+    const paths = (result.success && result.files || []).map((f) => this.normalizeRelativePath(f.relativePath));
+    return paths.sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
   }
 
   /**

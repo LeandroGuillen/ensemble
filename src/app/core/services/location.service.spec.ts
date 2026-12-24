@@ -135,6 +135,15 @@ describe('LocationService', () => {
     expect(loaded[0].id).toBeTruthy();
     expect(loaded[0].type).toBeUndefined();
     expect(electron.writeFileAtomic).toHaveBeenCalled();
+
+    // Refresh reads every picture again; a location added outside the app does not.
+    const invalidateAll = spyOn(TestBed.inject(PortraitCacheService), 'invalidateAll');
+    files.set('/test/project/locations/_mill.md', '---\nid: mill\nname: Mill\nbooks: []\n---\n');
+    await (service as any).handleFileChange({ type: 'add', path: '/test/project/locations/_mill.md', filename: '_mill.md' });
+    expect(service.getLocationById('mill')?.name).toBe('Mill');
+    expect(invalidateAll).not.toHaveBeenCalled();
+    await service.forceReloadLocations();
+    expect(invalidateAll).toHaveBeenCalledTimes(1);
   });
 
   it('round-trips every location type, destinationMapId, mapIcon, aliases, and rejects unknown books', async () => {

@@ -33,7 +33,7 @@ Located in `src/app/core/services/`:
 - **PlanCommandService**: Puts every book's plan in the global Search (`CommandPaletteService.addSource()`: words, chapter codes, `@name`, `!todo`; the open book first). `openPlanSearch()` (Ctrl+J on the plan) opens the palette for one plan only. Also publishes "Edit book" for the open book
 - **CharacterService**: CRUD operations for convention-based character folders under `characters/`
 - **LocationService**: CRUD operations for location files (`_*.md`), recursive scan under `locations/`, flat-file format
-- **PortraitCacheService**: Small (max 640 px) copies of portraits, place pictures and crests as `blob:` URLs, keyed by file path and shared by every book and page. Edit pages load the original through `getImageAsDataUrl`. Refresh and in-app picture changes read the file again
+- **PortraitCacheService**: Small (max 640 px) copies of portraits, place pictures and crests as `blob:` URLs, keyed by file path and shared by every book and page. Edit pages load the original through `getImageAsDataUrl`. The main process keeps the copies between sessions in `<userData>/portrait-cache/` (`lib/portrait-cache.js`: named by path, size and file times, at most 200 MB, least recently used deleted first). Refresh and in-app picture changes read the file again; reloads the user did not ask for pass `keepPictures`
 - **CharacterDuplicateService**: Duplicate action (character page, grid/list views, palette): picks a unique `<Name> (copy N)` across characters, Lore, drafts, locations and Houses, calls `CharacterService.duplicateCharacter()` (new folder, renamed book pages, portraits copied into `<folder>/img/`, never touches other files), opens the copy
 - **CastService**: CRUD operations for cast folders under the casts folder
 - **PinboardService**: Manages pinboard data (nodes/edges) across multiple pinboards stored in `ensemble.json`
@@ -41,7 +41,7 @@ Located in `src/app/core/services/`:
 - **WorldMapService**: World map (`world-map.md` at the project root): location pins (x/y, by location id) and roads. Writes every edit straight away, keeps a session undo/redo stack, reloads on external edits, and opens read-only when the project or file is not writable (`isWritable` IPC) or the file cannot be parsed. Format in `world-map.utils.ts` and `docs/data-format.md`
 - **HierarchyService** saves named hierarchies atomically to `hierarchies.md` at the project root. It keeps session undo/redo, remembers selection locally per project, and reloads external edits. Editing requires a writable project and a parseable file. `HierarchyCommandService` publishes the page and named hierarchies to the Command Palette.
 - **KnowledgeService**: Plain-Markdown worldbuilding notes under `settings.knowledgeFolder` (default `worldbuilding/`), preserving existing frontmatter and line endings byte-for-byte, watching external edits, and staging deletes via `UndoDeleteService`; `KnowledgeCommandService` publishes Knowledge actions and notes to the Command Palette.
-- **PlotBoardService**: Discovers and manages plot-board Markdown files anywhere under the project (`*.pinboard.md`, plus legacy `*.plotboard.md`)
+- **PlotBoardService**: Discovers and manages plot-board Markdown files anywhere under the project (`*.pinboard.md`, plus legacy `*.plotboard.md`), except in hidden folders such as `.git`
 - **BookPlanService**: Loads, autosaves (1s idle) and watches a book's plan file (`Book.plan.path`); external edits reload when there are no unsaved changes, otherwise they surface as a conflict
 - **BookEditActionsService**: Create/update/delete books from the Edit Book modal; shared by the Books page (`/library`) and `BookEditDialogComponent`, which `BookEditDialogService.open(bookId)` shows over any page (the "Edit book" button on the open book's card in the shelf; the book page's header in classic)
 - **MetadataService**: Validates characters against project metadata (categories/tags)
@@ -175,7 +175,7 @@ project-folder/
 └── **/*.pinboard.md   # Plot boards (any subfolder; also matches legacy *.plotboard.md)
 ```
 
-Plot boards are Markdown files matching `*.pinboard.md` (or legacy `*.plotboard.md`) anywhere under the project. The app discovers them at startup and via Refresh; which file is open is stored in `ensemble.json` under `lastSession.lastPlotboardPath` (relative path) and in the URL under `/plot-board/...`. New boards created in-app are written at the project root as `<slug>.pinboard.md`. Duplicate (sidebar) copies the file beside the original with an auto-generated stem: increment a trailing `-123` or digit suffix, otherwise append `-2`.
+Plot boards are Markdown files matching `*.pinboard.md` (or legacy `*.plotboard.md`) anywhere under the project, except in hidden folders. The app discovers them at startup and via Refresh; which file is open is stored in `ensemble.json` under `lastSession.lastPlotboardPath` (relative path) and in the URL under `/plot-board/...`. New boards created in-app are written at the project root as `<slug>.pinboard.md`. Duplicate (sidebar) copies the file beside the original with an auto-generated stem: increment a trailing `-123` or digit suffix, otherwise append `-2`.
 
 ### Character File Format
 

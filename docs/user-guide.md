@@ -222,8 +222,8 @@ automatically into `prompts/characters/<name>.md`, linked to that character.
 
 A **plot board** lays your plot out as a grid: threads across the top, rows down
 the side, and a cell of notes for each. Move between cells with the keyboard.
-Plot boards are Markdown files (`*.pinboard.md`) saved anywhere in your project,
-so they travel with your files and diff cleanly in Git.
+Plot boards are Markdown files (`*.pinboard.md`) saved anywhere in your project
+(except hidden folders, whose names start with a dot), so they travel with your files and diff cleanly in Git.
 
 ## Timeline
 

@@ -12,6 +12,13 @@ declare global {
   }
 }
 
+/** A picture read for the lists: `key` names its small copy, `small` tells whether `bytes` is that copy. */
+export interface PortraitFile {
+  key: string;
+  small: boolean;
+  bytes: Uint8Array;
+}
+
 type IpcResult = { success: boolean; error?: string };
 const OFFLINE = { success: false, error: 'Not running in Electron' } as const;
 const READ_ONLY = { success: false, error: READ_ONLY_PROJECT_MESSAGE } as const;
@@ -151,19 +158,25 @@ export class ElectronService {
     }
   }
 
-  async getImageBytes(filePath: string): Promise<Uint8Array | null> {
+  /** The small copy of a picture kept from an earlier session (`small`), or the original. */
+  async readPortrait(filePath: string): Promise<PortraitFile | null> {
     try {
-      const result = await this.invoke<{ success: boolean; bytes?: Uint8Array; error?: string }>(
-        IpcChannels.getImageBytes,
+      const result = await this.invoke<{ success: boolean; error?: string } & Partial<PortraitFile>>(
+        IpcChannels.readPortrait,
         { success: false },
         filePath
       );
       if (!result?.success || !result.bytes) return null;
-      return result.bytes instanceof Uint8Array ? result.bytes : new Uint8Array(result.bytes as ArrayLike<number>);
+      return { key: result.key ?? '', small: !!result.small, bytes: result.bytes };
     } catch (error) {
-      this.logger.error('Failed to read image bytes', error);
+      this.logger.error('Failed to read picture', error);
       return null;
     }
+  }
+
+  /** Keeps the small copy of a picture for the next session. `key` comes from `readPortrait`. */
+  async storePortrait(key: string, bytes: Uint8Array): Promise<{ success: boolean; error?: string }> {
+    return this.invoke(IpcChannels.storePortrait, OFFLINE, key, bytes);
   }
 
   async aiRequest(url: string, options: any): Promise<any> {
@@ -270,9 +283,10 @@ export class ElectronService {
 
   async readDirectoryRecursive(
     dirPath: string,
-    pattern: string
+    pattern: string,
+    options: { skipHiddenFolders?: boolean } = {}
   ): Promise<{ success: boolean; files?: Array<{ relativePath: string; absolutePath: string }>; error?: string }> {
-    return this.invoke(IpcChannels.readDirectoryRecursive, { success: false, error: 'Not running in Electron', files: [] }, dirPath, pattern);
+    return this.invoke(IpcChannels.readDirectoryRecursive, { success: false, error: 'Not running in Electron', files: [] }, dirPath, pattern, options);
   }
 
   // File watching

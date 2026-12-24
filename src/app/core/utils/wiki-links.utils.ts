@@ -300,6 +300,8 @@ export interface WikiLinkSpan {
  * Shared by the backlink index, link renames and project health so all see the same links.
  */
 export function extractWikiLinks(content: string): WikiLinkSpan[] {
+  // Most texts have no link, and parsing Markdown is the slow part.
+  if (!content.includes('[[')) return [];
   const protectedRanges: { start: number; end: number }[] = [];
   const visit = (node: Root | RootContent) => {
     if (['code', 'inlineCode', 'link', 'linkReference', 'image', 'imageReference'].includes(node.type)) {

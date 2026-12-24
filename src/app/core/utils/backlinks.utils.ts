@@ -1,5 +1,6 @@
 import {
   WikiLinkCollection,
+  WikiLinkSpan,
   WikiLinkTarget,
   extractWikiLinks,
   resolveWikiLinkTarget,
@@ -95,16 +96,18 @@ export function snippetFor(content: string, span: { start: number; end: number; 
  *
  * Each `[[link]]` that resolves to a single record becomes a backlink for that
  * record. Links that are missing or ambiguous are collected in `excluded`
- * instead of being attributed to any record.
+ * instead of being attributed to any record. `linksIn` lets a caller that
+ * rebuilds often reuse the links of texts that did not change.
  */
 export function buildBacklinkIndex(
   docs: BacklinkSourceDoc[],
-  collections: WikiLinkCollection[]
+  collections: WikiLinkCollection[],
+  linksIn: (content: string) => readonly WikiLinkSpan[] = extractWikiLinks
 ): BacklinkIndex {
   const byTargetId: Record<string, Backlink[]> = {};
   const excluded: ExcludedLink[] = [];
   for (const doc of docs) {
-    for (const span of extractWikiLinks(doc.content)) {
+    for (const span of linksIn(doc.content)) {
       const resolved = resolveWikiLinkTarget(span.target, collections);
       if (resolved.state === 'resolved' && resolved.id) {
         const backlink: Backlink = {

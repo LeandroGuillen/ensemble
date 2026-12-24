@@ -13,6 +13,7 @@ const { createTrashManager, createQuitFlushGuard } = require('./lib/trash-manage
 const { createBackupManager } = require('./lib/backup-manager');
 const dialogHandlers = require('./lib/dialog-handlers');
 const fsHandlers = require('./lib/fs-handlers');
+const portraitCache = require('./lib/portrait-cache');
 const backupHandlers = require('./lib/backup-handlers');
 const fileWatcher = require('./lib/file-watcher');
 const aiHttp = require('./lib/ai-http');
@@ -110,6 +111,7 @@ registerNavigationIpc(ipcMain, {
 
 dialogHandlers.register(ipcMain, sharedDeps);
 fsHandlers.register(ipcMain, sharedDeps);
+portraitCache.register(ipcMain, sharedDeps);
 backupHandlers.register(ipcMain, sharedDeps);
 fileWatcher.register(ipcMain, sharedDeps);
 aiHttp.register(ipcMain, sharedDeps);

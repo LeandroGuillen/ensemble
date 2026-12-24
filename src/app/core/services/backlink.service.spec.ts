@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { Subject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 import { MentionedInComponent } from '../../shared/mentioned-in/mentioned-in.component';
 import { BacklinkService } from './backlink.service';
 import { CharacterService } from './character.service';
@@ -16,6 +16,8 @@ describe('BacklinkService', () => {
   const port = { id: 'l-port', name: 'Port Saltmere', content: 'Harbor.', books: [], relativePath: '_port-saltmere.md' };
   const project = { path: '/w', metadata: { settings: {}, books: [] } };
 
+  const fileChanges$ = new Subject<{ type: string; path: string }>();
+
   function makeService(chars: Record<string, unknown> = {}): BacklinkService {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -30,7 +32,7 @@ describe('BacklinkService', () => {
         { provide: LocationService, useValue: { getLocations: () => of([port]), getLocationsSnapshot: () => [port], loadLocations: async () => {} } },
         { provide: HouseService, useValue: { houses$: of([]), getSnapshot: () => [], loadHouses: async () => {} } },
         { provide: ProjectService, useValue: { currentProject$: of(project), getCurrentProject: () => project, getHousesFolder: () => 'houses' } },
-        { provide: FileWatcherService, useValue: { fileChanges$: new Subject() } },
+        { provide: FileWatcherService, useValue: { fileChanges$ } },
         { provide: ElectronService, useValue: { readFile: async () => '' } },
         { provide: LoggingService, useValue: { error: () => {} } },
       ],
@@ -60,6 +62,36 @@ describe('BacklinkService', () => {
     expect(svc.backlinksFor('c-mara').length).toBe(1);
     expect(svc.backlinksFor('d-mara').length).toBe(2);
     expect(svc.excludedCountFor('Mara Vell')).toBe(0);
+  });
+
+  it('rebuilds once for a burst of record and Markdown changes, never for pictures, and picks up edits', async () => {
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 120));
+    const records$ = new BehaviorSubject([mara]);
+    let page = 'Mentions [[Port Saltmere]].';
+    const getBookPageContent = jasmine.createSpy('getBookPageContent').and.callFake(async () => page);
+    const svc = makeService({ getReferenceCharacters: () => records$, getReferenceCharactersSnapshot: () => records$.value, getBookPageContent });
+    const pages = () => svc.backlinksFor('l-port').filter((b) => b.sourceType === 'book').map((b) => b.snippet);
+    await wait();
+    expect(getBookPageContent).toHaveBeenCalledTimes(1);
+
+    for (const file of ['mara.png', 'mara.webp']) fileChanges$.next({ type: 'change', path: `/w/img/${file}` });
+    await wait();
+    expect(getBookPageContent).toHaveBeenCalledTimes(1);
+
+    // The watcher reports the file, then the record list follows.
+    page = 'She left [[Port Saltmere]] behind.';
+    fileChanges$.next({ type: 'change', path: '/w/characters/mara-vell/mara-vell.lc1.md' });
+    records$.next([{ ...mara, content: 'No links now.' }]);
+    await wait();
+    expect(getBookPageContent).toHaveBeenCalledTimes(2);
+    expect(pages()).toEqual(['She left [Port Saltmere] behind.']);
+    expect(svc.backlinksFor('l-port').length).toBe(1);
+
+    // A second build with the same texts gives the same index.
+    const before = svc.index;
+    await svc.rebuild();
+    expect(svc.index).not.toBe(before);
+    expect(svc.index).toEqual(before);
   });
 
   it('labels unnamed drafts from path or fallback and navigates from MentionedInComponent', async () => {

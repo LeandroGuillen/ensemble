@@ -151,7 +151,7 @@ export class WikiLinkRenameService {
       saved.aliases = normalizeAliases(parsed.frontmatter['aliases']);
       if ('raw' in saved) saved.raw = own.content;
     }
-    await Promise.all([this.characters.forceReloadCharacters(), this.locations.forceReloadLocations(), this.houses.loadHouses(true)]);
+    await Promise.all([this.characters.forceReloadCharacters({ keepPictures: true }), this.locations.forceReloadLocations({ keepPictures: true }), this.houses.loadHouses(true)]);
     return saved;
   }
 }

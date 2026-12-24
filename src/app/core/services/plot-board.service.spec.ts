@@ -38,9 +38,8 @@ describe('PlotBoardService', () => {
     const b1 = toRaw([thread('t1', 'T1', ['c1', 'c2']), thread('t2', 'T2', ['c3'])]);
     const b2 = toRaw([thread('t3', 'T3', ['c3', 'c4'])]);
     const setup = (files: Record<string, string>) => {
-      electron.readDirectoryRecursive.and.returnValues(
-        Promise.resolve({ success: true, files: Object.keys(files).map(r => ({ relativePath: r, absolutePath: `${P}/${r}` })) }),
-        Promise.resolve({ success: true, files: [] }),
+      electron.readDirectoryRecursive.and.resolveTo(
+        { success: true, files: Object.keys(files).map(r => ({ relativePath: r, absolutePath: `${P}/${r}` })) },
       );
       electron.readFile.and.callFake(async (p: string) => {
         const k = Object.keys(files).find(f => p.includes(f));
@@ -65,6 +64,14 @@ describe('PlotBoardService', () => {
     await service.removeCharacterFromThreads('c1');
     expect(electron.writeFileAtomic).toHaveBeenCalledTimes(2);
     expect(logging.error).toHaveBeenCalledWith(jasmine.stringContaining('b1.plotboard.md'), jasmine.any(String));
+  });
+
+  it('finds boards of both names in one scan, sorted, and nothing when the scan fails', async () => {
+    electron.readDirectoryRecursive.and.resolveTo({ success: true, files: ['b/Two.plotboard.md', 'a\\one.pinboard.md'].map(r => ({ relativePath: r, absolutePath: `${P}/${r}` })) });
+    expect(await service.discoverPlotboardFiles()).toEqual(['a/one.pinboard.md', 'b/Two.plotboard.md']);
+    expect(electron.readDirectoryRecursive).toHaveBeenCalledOnceWith(P, '*.{pinboard,plotboard}.md', { skipHiddenFolders: true });
+    electron.readDirectoryRecursive.and.resolveTo({ success: false, error: 'EACCES', files: [] });
+    expect(await service.discoverPlotboardFiles()).toEqual([]);
   });
 
   it('round-trips board structure, cellMeta, escaping, reordered legacy columns, and duplicate thread names', () => {

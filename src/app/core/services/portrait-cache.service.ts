@@ -29,7 +29,8 @@ interface PortraitJob {
 
 /**
  * Decodes and shrinks project pictures to small WebP object URLs, keyed by
- * absolute path so books and records share one URL for the same file.
+ * absolute path so books and records share one URL for the same file. The main
+ * process keeps the small copies between sessions (`lib/portrait-cache.js`).
  */
 @Injectable({ providedIn: 'root' })
 export class PortraitCacheService {
@@ -189,14 +190,13 @@ export class PortraitCacheService {
   }
 
   private async resolveUrl(job: PortraitJob): Promise<string | null> {
-    const bytes = await this.electronService.getImageBytes(job.path);
-    if (!bytes || bytes.byteLength === 0 || !this.isCurrent(job)) return null;
+    const file = await this.electronService.readPortrait(job.path);
+    if (!file || file.bytes.byteLength === 0 || !this.isCurrent(job)) return null;
+    if (file.small) return URL.createObjectURL(new Blob([file.bytes as BlobPart], { type: 'image/webp' }));
 
     const extension = pathExtname(job.path).toLowerCase();
     const type = MIME_TYPES[extension] || 'image/jpeg';
-    const copy = new Uint8Array(bytes.byteLength);
-    copy.set(bytes);
-    const original = new Blob([copy.buffer], { type });
+    const original = new Blob([file.bytes as BlobPart], { type });
     if (extension === '.svg' || extension === '.gif' || typeof createImageBitmap !== 'function') {
       return URL.createObjectURL(original);
     }
@@ -208,7 +208,7 @@ export class PortraitCacheService {
       if (!this.isCurrent(job)) return null;
       bitmap = source;
       if (source.width > MAX_WIDTH) {
-        bitmap = await createImageBitmap(original, {
+        bitmap = await createImageBitmap(source, {
           resizeWidth: MAX_WIDTH,
           resizeQuality: 'medium',
         });
@@ -224,12 +224,22 @@ export class PortraitCacheService {
       context.drawImage(bitmap, 0, 0);
       const encoded = await canvas.convertToBlob({ type: 'image/webp', quality: WEBP_QUALITY });
       if (!encoded || !encoded.size) throw new Error('Cannot encode portrait');
+      void this.keep(file.key, encoded);
       return URL.createObjectURL(encoded);
     } catch {
       return URL.createObjectURL(original);
     } finally {
       if (source && source !== bitmap) source.close();
       bitmap?.close();
+    }
+  }
+
+  /** Saves a small copy for the next session. Without it the picture is just shrunk again. */
+  private async keep(key: string, encoded: Blob): Promise<void> {
+    try {
+      await this.electronService.storePortrait(key, new Uint8Array(await encoded.arrayBuffer()));
+    } catch {
+      // The copy only saves time later.
     }
   }
 

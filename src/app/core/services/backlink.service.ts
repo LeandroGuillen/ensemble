@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable, merge, debounceTime, of } from 'rxjs';
+import { BehaviorSubject, EMPTY, Observable, merge, debounceTime, filter, of } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   Backlink,
@@ -8,12 +8,12 @@ import {
   buildBacklinkIndex,
   excludedCountFor,
 } from '../utils/backlinks.utils';
-import { WikiLinkCollection } from '../utils/wiki-links.utils';
+import { WikiLinkCollection, WikiLinkSpan, extractWikiLinks } from '../utils/wiki-links.utils';
 import { CharacterService } from './character.service';
 import { LocationService } from './location.service';
 import { HouseService } from './house.service';
 import { ProjectService } from './project.service';
-import { FileWatcherService } from './file-watcher.service';
+import { FileChangeEvent, FileWatcherService } from './file-watcher.service';
 import { ElectronService } from './electron.service';
 import { LoggingService } from './logging.service';
 import { pathBasename, pathJoin } from '../utils/path.utils';
@@ -43,6 +43,9 @@ export class BacklinkService {
 
   private readonly indexSubject = new BehaviorSubject<BacklinkIndex>(EMPTY_INDEX);
   readonly index$: Observable<BacklinkIndex> = this.indexSubject.asObservable();
+
+  /** Links found by the last build, by text. Only changed texts are parsed again. */
+  private links = new Map<string, WikiLinkSpan[]>();
 
   /** Serializes rebuilds so concurrent triggers never interleave reads. */
   private rebuildQueue: Promise<void> = Promise.resolve();
@@ -87,14 +90,12 @@ export class BacklinkService {
       this.safeStream(() => this.characters.getDrafts(), of([])),
       this.safeStream(() => this.locations.getLocations(), of([])),
       this.safeStream(() => this.houses.houses$, of([])),
-      this.safeStream(() => this.projects.currentProject$, of(null))
+      this.safeStream(() => this.projects.currentProject$, of(null)),
+      // External edits to book pages and plans, which the record streams don't
+      // reflect. Pictures hold no links.
+      this.safeStream<FileChangeEvent>(() => this.fileWatcher.fileChanges$, EMPTY)
+        .pipe(filter((event) => !!event?.path.toLowerCase().endsWith('.md')))
     )
-      .pipe(debounceTime(80), takeUntilDestroyed())
-      .subscribe(() => void this.rebuild());
-
-    // Rebuild on external file edits (book pages and plans the record streams
-    // don't reflect, plus any description the subjects missed).
-    this.safeStream(() => this.fileWatcher.fileChanges$, of({ type: 'change', path: '', filename: '' }))
       .pipe(debounceTime(80), takeUntilDestroyed())
       .subscribe(() => void this.rebuild());
   }
@@ -140,7 +141,14 @@ export class BacklinkService {
       ];
 
       const docs = await this.collectSources(project?.path || null, project?.metadata.books || [], reference, drafts, locations, houses);
-      this.indexSubject.next(buildBacklinkIndex(docs, collections));
+      const links = new Map<string, WikiLinkSpan[]>();
+      const index = buildBacklinkIndex(docs, collections, (content) => {
+        const spans = links.get(content) ?? this.links.get(content) ?? extractWikiLinks(content);
+        links.set(content, spans);
+        return spans;
+      });
+      this.links = links;
+      this.indexSubject.next(index);
     } catch (error) {
       this.logger.error('Failed to build backlink index', error);
     }

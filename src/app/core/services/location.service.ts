@@ -121,12 +121,13 @@ export class LocationService {
     return this.locationsSubject.value.find((loc) => loc.id === id);
   }
 
-  async forceReloadLocations(): Promise<void> {
+  /** Reloads from disk. `keepPictures`: see `CharacterService.forceReloadCharacters`. */
+  async forceReloadLocations(options: { keepPictures?: boolean } = {}): Promise<void> {
     this.hasLoadedForCurrentProject = false;
     const projectPath = this.currentProjectPath || this.projectService.getCurrentProject()?.path;
     if (projectPath) {
       this.clearThumbnailCache();
-      this.portraitCache.invalidateAll();
+      if (!options.keepPictures) this.portraitCache.invalidateAll();
       this.locationsSubject.next([]);
       await this.loadLocations(projectPath);
     }
@@ -447,7 +448,7 @@ export class LocationService {
         expiresAt: stageResult.expiresAt,
         hasConflict,
         reload: async () => {
-          await this.forceReloadLocations();
+          await this.forceReloadLocations({ keepPictures: true });
         },
         restoreReferences: async (snapshot) => {
           if (!snapshot) {
@@ -805,7 +806,7 @@ export class LocationService {
           await this.refreshLocation(location.id);
           this.logger.log(`Location reloaded: ${location.name}`);
         } else {
-          await this.forceReloadLocations();
+          await this.forceReloadLocations({ keepPictures: true });
           this.logger.log('Locations reloaded due to new file');
         }
       }

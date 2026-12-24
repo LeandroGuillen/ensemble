@@ -57,7 +57,7 @@ describe('ElectronService', () => {
     expect(changed.calls.allArgs()).toEqual([['/p/a.md'], ['/p/b.md'], ['/p/a.md']]);
     sub.unsubscribe();
 
-    // Trash & image-bytes IPC wrappers
+    // Trash & portrait IPC wrappers
     const meta = { kind: 'character', recordId: 'id1', name: 'Ada' };
     ipcRenderer.invoke.and.resolveTo({ success: true, token: 'tok', stagedPath: '/p/.ensemble-trash/tok/ada', expiresAt: 1 });
     expect((await service.stageForTrash('/p', '/p/c/ada', meta)).token).toBe('tok');
@@ -69,9 +69,11 @@ describe('ElectronService', () => {
     expect(ipcRenderer.on).toHaveBeenCalledWith(IpcChannels.trashCommitFailed, cb);
 
     const bytes = new Uint8Array([1, 2, 3]);
-    ipcRenderer.invoke.and.resolveTo({ success: true, bytes });
-    expect(await service.getImageBytes('/p/p.png')).toBe(bytes);
+    ipcRenderer.invoke.and.resolveTo({ success: true, key: 'k', small: true, bytes });
+    expect(await service.readPortrait('/p/p.png')).toEqual({ key: 'k', small: true, bytes });
     ipcRenderer.invoke.and.resolveTo({ success: false, error: 'missing' });
-    expect(await service.getImageBytes('/p/p.png')).toBeNull();
+    expect(await service.readPortrait('/p/p.png')).toBeNull();
+    await service.storePortrait('k', bytes);
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith(IpcChannels.storePortrait, 'k', bytes);
   });
 });

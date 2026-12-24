@@ -57,6 +57,11 @@ Current versions of those dependencies: Electron 43, Angular 21, `vis-network`
 (the graph library, used by cast pinboards), `chokidar`, `unified`/`remark`, and
 CodeMirror 6 (`@codemirror/*`) for the Markdown editor.
 
+`dependencies` in `package.json` lists only what the main process (`main.js`,
+`lib/`) loads at runtime, because electron-builder packs those into the app.
+Angular, CodeMirror and everything else the page uses is already inside `dist/`,
+so it belongs in `devDependencies`.
+
 ### Tests and performance measurements
 
 `npm test` runs the Node tests and all Angular specs. Angular discovers specs

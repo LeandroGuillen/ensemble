@@ -48,7 +48,8 @@ export interface IpcChannels {
   readonly moveFile: string;
   readonly getFileStats: string;
   readonly getImageDataUrl: string;
-  readonly getImageBytes: string;
+  readonly readPortrait: string;
+  readonly storePortrait: string;
   readonly moveDirectory: string;
   readonly deleteDirectoryRecursive: string;
   readonly copyDirectoryRecursive: string;

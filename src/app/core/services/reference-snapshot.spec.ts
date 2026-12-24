@@ -130,11 +130,12 @@ describe('Reference cleanup, snapshots and restore (Real DI)', () => {
     electron.fileExists.and.callFake(async (p: string) => disk.has(p) || folders.has(p));
     electron.createDirectory.and.callFake(async (p: string) => { folders.add(p); return { success: true }; });
     electron.readDirectoryRecursive.and.callFake(async (root: string, pattern?: string) => {
-      const suffix = pattern?.startsWith('*') ? pattern.slice(1) : '.md';
+      const suffixes = pattern === '*.{pinboard,plotboard}.md' ? ['.pinboard.md', '.plotboard.md']
+        : [pattern?.startsWith('*') ? pattern.slice(1) : '.md'];
       return {
         success: true,
         files: [...disk.keys()]
-          .filter(f => f.startsWith(`${root}/`) && f.endsWith(suffix))
+          .filter(f => f.startsWith(`${root}/`) && suffixes.some(suffix => f.endsWith(suffix)))
           .map(absolutePath => ({ absolutePath, relativePath: absolutePath.slice(root.length + 1) })),
       };
     });
