@@ -266,10 +266,7 @@ export function parseKnowledgeFile(raw: string, relativePath: string): ParsedKno
           rawFrontmatter = withoutBom.slice(fmStart, fmBodyEnd);
           frontmatter = parsed as Record<string, unknown>;
 
-          // Separator = newline on closing `---` plus any immediately following blank lines
-          // up to the first non-empty body line? No: preserve ONLY the closing delimiter's
-          // newline plus at most one blank line separator, so user leading blank lines stay
-          // consistent, OR keep the exact closing newline + single blank line separator!
+          // The closing line and one blank line after it belong to the frontmatter, not the text.
           let bodyStart = lines[closeIndex].end;
           if (closeIndex + 1 < lines.length && lines[closeIndex + 1].text === '') {
             bodyStart = lines[closeIndex + 1].end;
