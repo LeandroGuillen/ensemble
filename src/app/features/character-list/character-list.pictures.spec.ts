@@ -26,6 +26,12 @@ describe('Character list book pictures', () => {
       characterService: service, selectedCharacterStyle: 'realistic', selectedBook: '',
       allCharacters: [character], thumbnailDataUrls: new Map(), thumbnailModificationTimes: new Map(),
       cdr: { detectChanges: jasmine.createSpy() },
+      characterFilters: {
+        patch: (_collection: string, { selectedBook }: { selectedBook: string }) => {
+          component.selectedBook = selectedBook;
+          component.refreshBookFilters();
+        },
+      },
       recomputePovBadgeState: jasmine.createSpy(), applyFilters: jasmine.createSpy(),
     });
   });
@@ -62,8 +68,7 @@ describe('Character list book pictures', () => {
       : Promise.resolve(`data:${path}`));
     component.selectedBook = 'first';
     const firstLoad = component.loadThumbnailDataUrls([character]);
-    component.selectedBook = 'second';
-    component.onBookChange();
+    component.onBookChange('second');
     expect(component.getCharacterThumbnailDataUrl(character)).toBeNull();
     await component.loadThumbnailDataUrls([character]);
     finishFirst('data:late-first-book');

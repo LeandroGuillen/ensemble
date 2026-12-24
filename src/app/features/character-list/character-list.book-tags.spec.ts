@@ -57,15 +57,24 @@ describe('Characters with book-specific tags', () => {
       allCharacters: [saffi, cael, ilse, bookTagsOnly],
       categories: [],
       enabledCategoryIds: [],
+      searchTerm: '',
+      disabledCategoryIds: [],
       selectedBook: '',
       selectedTags: [],
+      casts: [],
+      houses: [],
+      characterFilters: {
+        set: (_collection: string, filters: Parameters<CharacterListComponent['restoreCollectionFilters']>[0]) => {
+          component['restoreCollectionFilters'](filters);
+          component['applyFilters']();
+        },
+      },
       books,
       tags,
       metadataHelper,
       recomputePovBadgeState: () => undefined,
       syncCacheFromService: () => undefined,
       loadThumbnailDataUrls: async () => undefined,
-      saveCollectionFilters: () => undefined,
       recomputeGroups: () => undefined,
       updateCategoryDropListIds: () => undefined,
     });

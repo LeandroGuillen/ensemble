@@ -1,14 +1,28 @@
+import { TestBed } from '@angular/core/testing';
+import { BehaviorSubject } from 'rxjs';
+import { Project } from '../../core/interfaces/project.interface';
+import { CharacterFilterService } from '../../core/services/character-filter.service';
+import { characterFilterTestProviders } from '../../core/services/character-filter.testing';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { CharacterListComponent } from './character-list.component';
 
 describe('Character collection filters', () => {
   let component: any;
+  let filters: CharacterFilterService;
+
+  const saveFilters = () => filters.set(component.collection, component.captureFilters());
+  const restoreFilters = () => component.restoreCollectionFilters(filters.get(component.collection));
   const prefix = 'characterCollectionFilters:/test/lore-filters:';
 
   beforeEach(() => {
+    const project = { path: '/test/lore-filters', metadata: {} } as Project;
+    TestBed.configureTestingModule({
+      providers: characterFilterTestProviders(new BehaviorSubject<Project | null>(project)),
+    });
+    filters = TestBed.inject(CharacterFilterService);
     component = Object.create(CharacterListComponent.prototype);
     Object.assign(component, {
-      currentProject: { path: '/test/lore-filters' }, collection: 'characters', collectionInitialized: true,
+      currentProject: project, collection: 'characters', characterFilters: filters,
       categories: [{ id: 'people' }], disabledCategoryIds: [], selectedTags: [],
       selectedCast: '', selectedHouse: '', selectedBook: '', selectedPictureFilter: '', povOnly: false,
       searchTerm: 'Hero', groupBy: 'category', sortBy: 'name', sortDirection: 'desc',
@@ -19,26 +33,26 @@ describe('Character collection filters', () => {
   afterEach(() => ['characters', 'lore', 'drawer'].forEach(c => localStorage.removeItem(prefix + c)));
 
   it('restores each collection independently without carrying filters into Lore or Drawer', () => {
-    component.saveCollectionFilters();
+    saveFilters();
     component.collection = 'lore';
-    component.restoreCollectionFilters();
+    restoreFilters();
     expect(component.searchTerm).toBe('');
     expect(component.groupBy).toBe('category');
     expect(component.selectedTags).toEqual([]);
     component.searchTerm = 'Founder';
     component.selectedTags = ['ancient'];
     component.selectedHouse = 'house-one';
-    component.saveCollectionFilters();
+    saveFilters();
     component.collection = 'characters';
-    component.restoreCollectionFilters();
+    restoreFilters();
     expect(component.searchTerm).toBe('Hero');
     expect(component.viewMode).toBe('list');
     expect(component.columns).toBe(1);
     component.collection = 'drawer';
-    component.restoreCollectionFilters();
+    restoreFilters();
     expect(component.searchTerm).toBe('');
     component.collection = 'lore';
-    component.restoreCollectionFilters();
+    restoreFilters();
     expect(component.searchTerm).toBe('Founder');
     expect(component.selectedTags).toEqual(['ancient']);
     expect(component.selectedHouse).toBe('house-one');
@@ -50,7 +64,7 @@ describe('Character collection filters', () => {
       viewMode: 'grid', columns: 2, galleryThumbnailSize: 'small',
     }));
     component.collection = 'lore';
-    component.restoreCollectionFilters();
+    restoreFilters();
     expect(component.searchTerm).toBe('Founder');
     expect(component.groupBy).toBe('category');
     expect(component.sortBy).toBe('name');
@@ -58,7 +72,7 @@ describe('Character collection filters', () => {
     expect(component.viewMode).toBe('list');
     expect(component.columns).toBe(1);
     expect(component.galleryThumbnailSize).toBe('big');
-    component.saveCollectionFilters();
+    saveFilters();
     const saved = JSON.parse(localStorage.getItem(prefix + 'lore')!);
     for (const key of ['groupBy', 'sortBy', 'sortDirection', 'viewMode', 'columns', 'galleryThumbnailSize']) {
       expect(saved[key]).toBeUndefined();
@@ -79,7 +93,7 @@ describe('Character collection filters', () => {
       component.setColumns(2);
       component.setGalleryThumbnailSize('small');
       component.collection = 'drawer';
-      component.restoreCollectionFilters();
+      restoreFilters();
       expect(component.groupBy).toBe('tag');
       expect(component.sortBy).toBe('category');
       expect(component.sortDirection).toBe('desc');
