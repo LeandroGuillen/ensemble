@@ -51,10 +51,11 @@ describe('ScopeFilterComponent', () => {
     fixture.nativeElement.querySelector('button').click();
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
-    const picker = overlay.querySelector<HTMLSelectElement>('.saved-filters select')!;
-    picker.value = 'preset';
-    picker.dispatchEvent(new Event('change'));
+    const saved = overlay.querySelector<HTMLButtonElement>('.saved-apply')!;
+    expect(saved.textContent?.trim()).toBe('Harbor crew');
+    saved.click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();

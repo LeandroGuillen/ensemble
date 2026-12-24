@@ -1,0 +1,39 @@
+@if (visible()) {
+  <div class="saved-row">
+    @if (presets().length) { <span class="saved-label">Saved</span> }
+    @for (preset of presets(); track preset.id) {
+      <div class="saved-item" [class.active]="activeIds().has(preset.id)"
+        [cdkContextMenuTriggerFor]="presetMenu" [cdkContextMenuTriggerData]="{ preset }"
+        [cdkContextMenuDisabled]="readOnly || editingId() === preset.id">
+        @if (editingId() === preset.id) {
+          <input #editInput class="saved-edit" type="text" aria-label="Filter name" [value]="editName()"
+            appProjectReadOnly (input)="onEditInput($event)"
+            (keydown)="onEditKeydown($event, preset)" (blur)="commitRename(preset)">
+        } @else {
+          <button type="button" class="saved-apply" [attr.aria-pressed]="activeIds().has(preset.id)"
+            (click)="apply(preset)">{{ preset.name }}</button>
+          <button type="button" class="saved-menu-trigger" aria-haspopup="menu" [attr.aria-label]="preset.name + ' actions'"
+            [title]="'Actions for ' + preset.name" [disabled]="readOnly"
+            [cdkMenuTriggerData]="{ preset }" [cdkMenuTriggerFor]="presetMenu">⋯</button>
+        }
+      </div>
+    }
+    @if (showSave()) {
+      <button type="button" class="saved-save" [disabled]="readOnly || busy()" appProjectReadOnly (click)="save()">Save this filter</button>
+    }
+    <p class="saved-notice" role="status">{{ notice() }}</p>
+  </div>
+}
+
+<ng-template #presetMenu let-preset="preset">
+  <div cdkMenu class="saved-menu" [attr.aria-label]="preset.name + ' actions'">
+    <button type="button" cdkMenuItem [cdkMenuItemDisabled]="readOnly" [disabled]="readOnly" appProjectReadOnly
+      (cdkMenuItemTriggered)="startRename(preset)">Rename</button>
+    <button type="button" cdkMenuItem [cdkMenuItemDisabled]="readOnly || busy() || !hasActiveFilter()"
+      [disabled]="readOnly || busy() || !hasActiveFilter()" appProjectReadOnly
+      (cdkMenuItemTriggered)="update(preset)">Update with the current filter</button>
+    <button type="button" cdkMenuItem class="danger" [cdkMenuItemDisabled]="readOnly || busy()"
+      [disabled]="readOnly || busy()" appProjectReadOnly
+      (cdkMenuItemTriggered)="remove(preset)">Delete</button>
+  </div>
+</ng-template>

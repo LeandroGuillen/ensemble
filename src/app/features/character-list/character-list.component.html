@@ -317,36 +317,8 @@
           >
         <div class="filters-sidebar-content">
           @if (collection === 'characters' && currentProject) {
-            <section class="saved-filters" aria-labelledby="saved-filters-label">
-              <label id="saved-filters-label" class="form-label" for="saved-filter-select">Saved filters</label>
-              <div class="saved-filter-select-row">
-                <select id="saved-filter-select" class="form-control" [ngModel]="selectedPresetId" (ngModelChange)="selectPreset($event)"
-                  [disabled]="savingPresets">
-                  <option value="">Choose a saved filter</option>
-                  @for (preset of savedFilters; track preset.id) {
-                    <option [value]="preset.id">{{ preset.name }}</option>
-                  }
-                </select>
-                @if (selectedPreset) {
-                  <button type="button" class="btn btn-secondary" (click)="applyPreset()">Apply</button>
-                }
-              </div>
-              @if (!currentProject.readOnly) {
-                <label class="form-label" for="saved-filter-name">Preset name</label>
-                <input id="saved-filter-name" class="form-control" type="text" [(ngModel)]="presetName" placeholder="Filter name" [disabled]="savingPresets">
-                <div class="saved-filter-actions">
-                  <button type="button" class="btn btn-secondary btn-sm" (click)="savePreset()"
-                    [disabled]="savingPresets || !presetName.trim() || !activeFilterCount">Save current</button>
-                  @if (selectedPreset; as preset) {
-                    <button type="button" class="btn btn-secondary btn-sm" (click)="renamePreset()"
-                      [disabled]="savingPresets || !presetName.trim() || presetName.trim() === preset.name">Rename</button>
-                    <button type="button" class="btn btn-danger btn-sm" (click)="deletePreset()"
-                      [disabled]="savingPresets">Delete</button>
-                  }
-                </div>
-              }
-              <div role="status" [hidden]="!presetNotice">{{ presetNotice }}</div>
-            </section>
+            <app-saved-filters collection="characters"
+              [bookId]="bookParamPresent ? selectedBook : null" [options]="savedFilterOptions" />
           }
           <app-character-filter
             [sidebar]="true"
