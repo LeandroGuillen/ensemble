@@ -194,7 +194,7 @@
                             [(ngModel)]="editingNameValue"
                             (blur)="finishEditThreadName()"
                             (keydown.enter)="finishEditThreadName()"
-                            (keydown.escape)="editingThreadName = null"
+                            (keydown.escape)="$event.preventDefault(); editingThreadName = null"
                           />
                         }
                       </div>
@@ -297,7 +297,7 @@
                       [(ngModel)]="editingNameValue"
                       (blur)="finishEditRowName()"
                       (keydown.enter)="finishEditRowName()"
-                      (keydown.escape)="editingRowName = null"
+                      (keydown.escape)="$event.preventDefault(); editingRowName = null"
                     />
                   }
                   <button appProjectReadOnly

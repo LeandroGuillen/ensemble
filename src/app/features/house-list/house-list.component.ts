@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { RecordSelectionService } from '../../core/services/record-selection.service';
 import { RecordLinkDirective } from '../../shared/record-panel/record-link.directive';
@@ -31,6 +32,7 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
   styleUrls: ['./house-list.component.scss'],
 })
 export class HouseListComponent implements OnInit {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly toasts = inject(NotificationService);
   readonly houses = inject(HouseService);
   private readonly destroyRef = inject(DestroyRef);
@@ -174,6 +176,7 @@ export class HouseListComponent implements OnInit {
 
   @HostListener('document:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     // A dialog over the list owns the keyboard until it closes.
     if (isBlockingDialogOpen() || isEditableKeyboardTarget(event.target)) {
       return;

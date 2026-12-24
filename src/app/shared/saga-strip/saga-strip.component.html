@@ -1,6 +1,11 @@
-@if (groups.length) {
-  <section class="saga-strip" [class.collapsed]="collapsed" [class.has-selection]="!!selectedRecord" aria-label="Chapters">
-    <button type="button" class="collapse-toggle"
+<section class="saga-strip" [class.collapsed]="collapsed || !groups.length" [class.zoomed]="zoomed()"
+  [class.has-selection]="!!selectedRecord" aria-label="Chapters">
+  <button type="button" class="saga-zoom-toggle" [attr.aria-expanded]="zoomed()"
+    [attr.aria-controls]="zoomed() ? 'saga-chapter-map' : null" (click)="zoomToggle.emit()">
+    {{ zoomed() ? 'Zoom in' : 'Zoom out' }} <kbd aria-hidden="true">Esc</kbd>
+  </button>
+  @if (groups.length) {
+    <button type="button" class="collapse-toggle" [hidden]="zoomed()"
       [attr.aria-expanded]="!collapsed"
       [attr.aria-label]="collapsed ? 'Show chapter strip' : 'Hide chapter strip'"
       [title]="collapsed ? 'Show chapter strip' : 'Hide chapter strip'"
@@ -9,44 +14,44 @@
         <path d="m6 9 6 6 6-6" />
       </svg>
     </button>
-    @if (!collapsed) {
-      <div class="saga-groups" role="group" aria-label="Books and chapters">
-        @for (group of groups; track group.book.id) {
-          <div class="saga-group" [class.current]="openBookId === group.book.id"
-            [style.--book-color]="group.book.color || 'var(--color-accent-primary)'"
-            [style.flex-grow]="group.weight" [attr.data-book-id]="group.book.id">
-            <div class="bars">
-              @for (chapter of group.chapters; track chapter.key) {
-                <a class="bar" [class.current]="openKey === chapter.key"
-                  [class.names-selected]="chapter.selected" [class.dim]="!!selectedRecord && !chapter.selected"
-                  [routerLink]="['/book', chapter.bookId]" [queryParams]="{ line: chapter.line }"
-                  [attr.tabindex]="focusedKey === chapter.key ? 0 : -1"
-                  [attr.aria-label]="chapter.ariaLabel"
-                  [attr.aria-current]="openKey === chapter.key ? 'location' : null"
-                  [title]="chapter.tooltip"
-                  (focus)="onBarFocus(chapter)" (keydown)="onBarKeydown($event, chapter)">
-                  <i [style.height.%]="chapter.height"></i>
-                </a>
-              }
-            </div>
-            <a class="book-name" tabindex="-1" [routerLink]="['/book', group.book.id]"
-              [title]="'Open ' + group.label">{{ group.label }}</a>
+  }
+  @if (groups.length && !collapsed) {
+    <div class="saga-groups" [hidden]="zoomed()" role="group" aria-label="Books and chapters">
+      @for (group of groups; track group.book.id) {
+        <div class="saga-group" [class.current]="openBookId === group.book.id"
+          [style.--book-color]="group.book.color || 'var(--color-accent-primary)'"
+          [style.flex-grow]="group.weight" [attr.data-book-id]="group.book.id">
+          <div class="bars">
+            @for (chapter of group.chapters; track chapter.key) {
+              <a class="bar" [class.current]="openKey === chapter.key"
+                [class.names-selected]="chapter.selected" [class.dim]="!!selectedRecord && !chapter.selected"
+                [routerLink]="['/book', chapter.bookId]" [queryParams]="{ line: chapter.line }"
+                [attr.tabindex]="focusedKey === chapter.key ? 0 : -1"
+                [attr.aria-label]="chapter.ariaLabel"
+                [attr.aria-current]="openKey === chapter.key ? 'location' : null"
+                [title]="chapter.tooltip"
+                (focus)="onBarFocus(chapter)" (keydown)="onBarKeydown($event, chapter)">
+                <i [style.height.%]="chapter.height"></i>
+              </a>
+            }
           </div>
-        }
-      </div>
-      @if (selectedRecord) {
-        <div class="follow" role="group" [attr.aria-label]="'Follow ' + selectedRecord.name">
-          <span class="follow-label">Follow {{ selectedRecord.name }}</span>
-          <button type="button" class="follow-btn" [disabled]="!follow.previous"
-            (click)="openTarget(follow.previous)"
-            [attr.aria-label]="'Previous chapter mentioning ' + selectedRecord.name"
-            [title]="follow.previous ? 'Previous chapter' : 'No more chapters'">←</button>
-          <button type="button" class="follow-btn" [disabled]="!follow.next"
-            (click)="openTarget(follow.next)"
-            [attr.aria-label]="'Next chapter mentioning ' + selectedRecord.name"
-            [title]="follow.next ? 'Next chapter' : 'No more chapters'">→</button>
+          <a class="book-name" tabindex="-1" [routerLink]="['/book', group.book.id]"
+            [title]="'Open ' + group.label">{{ group.label }}</a>
         </div>
       }
+    </div>
+    @if (selectedRecord) {
+      <div class="follow" [hidden]="zoomed()" role="group" [attr.aria-label]="'Follow ' + selectedRecord.name">
+        <span class="follow-label">Follow {{ selectedRecord.name }}</span>
+        <button type="button" class="follow-btn" [disabled]="!follow.previous"
+          (click)="openTarget(follow.previous)"
+          [attr.aria-label]="'Previous chapter mentioning ' + selectedRecord.name"
+          [title]="follow.previous ? 'Previous chapter' : 'No more chapters'">←</button>
+        <button type="button" class="follow-btn" [disabled]="!follow.next"
+          (click)="openTarget(follow.next)"
+          [attr.aria-label]="'Next chapter mentioning ' + selectedRecord.name"
+          [title]="follow.next ? 'Next chapter' : 'No more chapters'">→</button>
+      </div>
     }
-  </section>
-}
+  }
+</section>

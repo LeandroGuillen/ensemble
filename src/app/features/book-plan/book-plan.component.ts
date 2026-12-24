@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { AsyncPipe } from '@angular/common';
 import { RecordSelectionService } from '../../core/services/record-selection.service';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
@@ -85,6 +86,7 @@ const SLIDE_IN_MS = 340;
   styleUrl: './book-plan.component.scss',
 })
 export class BookPlanComponent implements OnInit, OnDestroy {
+  private readonly sagaZoom = inject(SagaZoomService);
   readonly navigationLayout = inject(NavigationLayoutService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
@@ -790,6 +792,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if (this.searchOpen || this.showEditor || !this.state || this.view !== 'plan') return;
     const mod = event.ctrlKey || event.metaKey;
 

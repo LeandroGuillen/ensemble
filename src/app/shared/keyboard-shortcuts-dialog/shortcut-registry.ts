@@ -18,6 +18,8 @@ export const SHORTCUT_REGISTRY: readonly Shortcut[] = [
   { keys: ['Ctrl', '?'], description: 'Show keyboard shortcuts', category: 'Global' },
   { keys: ['Esc'], description: 'Close dialogs and cancel actions', category: 'Global' },
 
+  { keys: ['Esc'], description: 'Zoom out to the whole saga or return to the page (shelf navigation)', category: 'Navigation' },
+
   // Character List
   { keys: ['N'], description: 'Create new character', category: 'Character List' },
   { keys: ['L'], description: 'Cycle view: grid → list → compact → gallery', category: 'Character List' },

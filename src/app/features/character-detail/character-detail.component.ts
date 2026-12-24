@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { RenameCancelledError, WikiLinkRenameService } from '../../core/services/wiki-link-rename.service';
 import { DestroyRef, inject } from '@angular/core';
@@ -113,6 +114,7 @@ type CharacterCollection = 'characters' | 'lore' | 'draft';
 export class CharacterDetailComponent
   implements OnInit, OnDestroy, AfterViewInit
 {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly linkRename = inject(WikiLinkRenameService);
   private readonly writeProtection = inject(ProjectWriteProtectionService);
   @ViewChild("nameInput") nameInput?: ElementRef<HTMLInputElement>;
@@ -412,6 +414,7 @@ export class CharacterDetailComponent
   }
 
   private keydownListener = (event: KeyboardEvent) => {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     // The description editor uses Escape itself (closing completion/search).
     if (event.key === "Escape" && !event.defaultPrevented) {
       event.preventDefault();

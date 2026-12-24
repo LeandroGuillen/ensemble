@@ -1,0 +1,76 @@
+<div #picture id="saga-chapter-map" class="saga-picture" tabindex="0" role="region" aria-label="Whole saga chapter map"
+  aria-describedby="saga-map-hint" (keydown)="onKeydown($event)" (focus)="refreshFocus()" (blur)="refreshFocus()"
+  (pointermove)="onPointerMove($event)" (pointerleave)="clearHover()" (click)="onClick($event)">
+  <canvas #canvas aria-hidden="true"></canvas>
+
+  @for (header of layout.headers; track header.book.id) {
+    <a class="book-header" [class.current]="header.book.id === bookId"
+      [style.left.px]="header.x" [style.width.px]="header.width"
+      [style.--book-color]="header.book.color || 'var(--color-accent-primary)'"
+      [attr.aria-label]="'Open ' + header.label" [title]="header.label"
+      [attr.aria-current]="header.book.id === bookId ? 'true' : null"
+      [routerLink]="['/book', header.book.id]">{{ header.displayLabel }}</a>
+  }
+
+  @if (layout.rowHeight >= 17) {
+    @for (row of layout.rows; track rowKey(row); let index = $index) {
+      <button type="button" class="row-name" tabindex="-1" [class.selected]="index === highlightedRow"
+        [class.dim]="highlightedRow >= 0 && index !== highlightedRow"
+        [style.top.px]="row.y" [style.height.px]="layout.rowHeight" [style.width.px]="layout.gutter - 6"
+        (click)="select(row)">
+        @if (layout.rowHeight >= 28) {
+          @if (thumbnails.get(rowKey(row)) | async; as thumbnail) {
+            <img [src]="thumbnail" alt="" />
+          } @else {
+            <span class="initial" aria-hidden="true">{{ row.name.charAt(0) }}</span>
+          }
+        }
+        <span class="row-text">{{ row.name }}</span>
+      </button>
+    }
+  } @else {
+    <div class="category-gutter" [class.stack-labels]="layout.stackLabels"
+      [style.top.px]="layout.top" [style.width.px]="layout.gutter - 6">
+      @for (label of layout.labels; track label.category?.id ?? label.rows[0].kind) {
+        <div class="category-label" [style.top.px]="layout.stackLabels ? null : label.y - layout.top"
+          [style.height.px]="layout.stackLabels ? null : label.height">
+          @if (label.category; as category) {
+            <button type="button" (click)="filterCategory(category)" [attr.aria-label]="'Filter to ' + category.name + ', ' + label.rows.length">
+              <span>{{ category.name }}</span><small>{{ label.rows.length }}</small>
+            </button>
+          } @else if (label.rows[0].kind === 'character') {
+            <span>Uncategorized</span><small>{{ label.rows.length }}</small>
+          } @else {
+            <span>{{ label.rows[0].name }}</span>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (ready && !layout.headers.length) {
+    <p class="empty">No plan chapters yet.</p>
+  } @else if (ready && !personCount) {
+    <p class="empty">{{ missing ? 'No chapter names the people matching this filter.' : 'Nothing matches this filter.' }}</p>
+  }
+  @if (tooltip; as tip) {
+    <div class="saga-tooltip" aria-hidden="true" [style.left.px]="tip.x" [style.top.px]="tip.y">
+      <strong>{{ tip.row.name }}</strong>
+      @if (tip.chapter; as chapter) {
+        <span>{{ chapter.bookName }} · {{ chapter.title || chapter.code || 'Chapter' }}</span>
+      }
+    </div>
+  }
+  <span class="visually-hidden" aria-live="polite" aria-atomic="true">{{ announcement }}</span>
+</div>
+<footer class="saga-summary">
+  @if (ready) {
+    <strong>{{ personCount }} {{ personCount === 1 ? 'person' : 'people' }} across {{ bookCount }} {{ bookCount === 1 ? 'book' : 'books' }}</strong>
+  }
+  <span id="saga-map-hint">{{ layout.rowHeight < 17 && personCount ? 'Choose a category to see more detail.' : 'Select a mark to open its chapter.' }}
+    <span class="visually-hidden">Use up and down to move between rows, left and right to move between chapters, Home and End to jump, Enter to open a chapter, and Space to select a record.</span>
+  </span>
+  @if (missing) {
+    <a routerLink="/characters">{{ missing }} more {{ missing === 1 ? 'is' : 'are' }} in no chapter</a>
+  }
+</footer>

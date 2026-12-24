@@ -407,7 +407,7 @@ export class SidebarComponent implements OnInit {
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && this.themeMenuOpen) {
+    if (event.key === 'Escape' && this.themeMenuOpen && !event.defaultPrevented) {
       event.preventDefault();
       this.closeThemeMenu();
       return;

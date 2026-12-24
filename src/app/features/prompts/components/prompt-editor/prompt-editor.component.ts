@@ -1,5 +1,7 @@
+import { SagaZoomService } from '../../../../core/services/saga-zoom.service';
 import { ProjectReadOnlyDirective } from '../../../../shared/project-read-only.directive';
 import {
+  inject,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
@@ -61,6 +63,7 @@ interface LightboxState {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PromptEditorComponent implements OnChanges, OnDestroy {
+  private readonly sagaZoom = inject(SagaZoomService);
   @Input({ required: true }) file!: PromptFile;
   @Input() characters: Character[] = [];
   @Input() locations: Location[] = [];
@@ -189,6 +192,7 @@ export class PromptEditorComponent implements OnChanges, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if (this.lightbox) {
       if (event.key === 'Escape') {
         this.closeLightbox();

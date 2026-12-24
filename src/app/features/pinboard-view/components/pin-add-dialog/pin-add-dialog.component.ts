@@ -1,4 +1,6 @@
+import { SagaZoomService } from '../../../../core/services/saga-zoom.service';
 import {
+  inject,
   Component,
   ElementRef,
   EventEmitter,
@@ -21,6 +23,7 @@ import { ModalFrameComponent } from '../../../../shared/modal-frame/modal-frame.
   styleUrls: ['./pin-add-dialog.component.scss'],
 })
 export class PinAddDialogComponent implements OnChanges {
+  private readonly sagaZoom = inject(SagaZoomService);
   @Input() visible = false;
   @Input() characters: Character[] = [];
   @Input() pinnedCharacterIds: string[] = [];
@@ -39,6 +42,7 @@ export class PinAddDialogComponent implements OnChanges {
 
   @HostListener('document:keydown', ['$event'])
   handleDialogKeydown(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if (!this.visible) return;
     if (event.key === 'Escape') return; // ModalFrame handles Esc close
 

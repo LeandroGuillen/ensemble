@@ -81,10 +81,12 @@ describe('SagaStripComponent', () => {
     return fixture;
   };
 
-  it('renders nothing when no book has chapters', () => {
+  it('keeps zoom available when no book has chapters', () => {
     mentions$.next(new Map());
     const fixture = create();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.saga-strip')).toBeNull();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.saga-zoom-toggle')?.textContent).toContain('Zoom out');
+    expect(host.querySelector('.saga-groups')).toBeNull();
   });
 
   it('renders one group per book with bars, tooltips, the open chapter and the current book', async () => {

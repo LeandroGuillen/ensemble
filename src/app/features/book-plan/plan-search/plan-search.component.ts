@@ -1,4 +1,6 @@
+import { SagaZoomService } from '../../../core/services/saga-zoom.service';
 import {
+  inject,
   AfterViewInit,
   Component,
   ElementRef,
@@ -40,6 +42,7 @@ export const PLAN_MARKER_LABELS: Record<PlanMarker, string> = {
   styleUrl: './plan-search.component.scss',
 })
 export class PlanSearchComponent implements AfterViewInit {
+  private readonly sagaZoom = inject(SagaZoomService);
   @Input({ required: true }) plan!: ParsedBookPlan;
   @Input() characters: PlanSearchCharacter[] = [];
   /** PoV character id → portrait data URL. */
@@ -109,6 +112,7 @@ export class PlanSearchComponent implements AfterViewInit {
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     switch (event.key) {
       case 'Escape':
         event.preventDefault();

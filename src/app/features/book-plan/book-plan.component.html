@@ -279,7 +279,7 @@
 
   @if (linkPreview; as preview) {
     <div class="modal-overlay link-preview-backdrop" (click)="linkPreview = null">
-      <section class="modal-dialog link-preview" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="link-preview-title" tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="linkPreview = null">
+      <section class="modal-dialog link-preview" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="link-preview-title" tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="$event.preventDefault(); linkPreview = null">
         <div class="modal-header">
           <h3 id="link-preview-title">Link characters in {{ bookTitle }}</h3>
           <button type="button" class="close-btn" (click)="linkPreview = null" aria-label="Close dialog">

@@ -60,6 +60,8 @@ export class ScopeFilterComponent {
   }
 
   dismiss(event?: KeyboardEvent): void {
+    const owner = event?.target instanceof Element ? event.target.closest('[role="dialog"], [role="menu"]') : null;
+    if (event?.defaultPrevented || (owner && !owner.matches('.filter-popover'))) return;
     event?.preventDefault();
     this.open.set(false);
     this.trigger()?.nativeElement.focus();

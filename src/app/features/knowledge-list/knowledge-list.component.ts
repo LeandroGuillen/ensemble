@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -81,6 +82,7 @@ export const FOLDABLE_TYPE_THRESHOLD = 8;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class KnowledgeListComponent implements OnInit {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly knowledge = inject(KnowledgeService);
   private readonly projects = inject(ProjectService);
   private readonly toasts = inject(NotificationService);
@@ -268,6 +270,7 @@ export class KnowledgeListComponent implements OnInit {
 
   @HostListener('document:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if (event.key === 'Escape' && this.creating && !isBlockingDialogOpen()) {
       event.preventDefault();
       this.cancelCreateForm();

@@ -48,6 +48,7 @@ Located in `src/app/core/services/`:
 - **SkinService**: Applies the UI skin (`settings.skin`, per project) by setting `html[data-skin]`. Skins change shape/type/motion independently of the color theme; registry in `src/app/core/skins/`, styles in `src/styles/skins/_<id>.scss` scoped to `html[data-skin='<id>']`
 - **PendingEditsService**: Debounced autosaves that must survive leaving. Pages `register()` a flusher while open and `track()` the save they start on destroy; `AppComponent` (quit/reload/close) and `ProjectService` (project switch) call `flushAll()` first. Used by Settings (Project Name and the settings form)
 - **TimelineService**: Data for the Timeline page and the book page's story time: loads and watches the chronicle file (`settings.chronicleFile`, default `chronicle.md`) and every book's plan (the open plan comes live from `BookPlanService`), exposes the project calendar (`settings.calendar`) and a combined `context$`. Chronicle edits rewrite only the touched entry and refuse when the file changed on disk; `setChapterWhen()` writes a chapter's `When:` line
+- **SagaZoomService**: Holds the shelf’s whole-saga view state and records which Escape presses belong to open controls.
 - **UndoDeleteService**: 15 s Undo toast after staging a delete; restores files via `restoreFromTrash` and reapplies snapshots. Subscribes once to sticky `trash-commit-failed` errors.
 
 ### OS trash (deletes)

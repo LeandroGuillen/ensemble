@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { DestroyRef, inject, Component, HostListener, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -66,6 +67,7 @@ interface BookGhost {
   styleUrls: ["./library-management.component.scss"],
 })
 export class LibraryManagementComponent implements OnInit {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly toasts = inject(NotificationService);
   private readonly pinnedBooks = inject(PinnedBooksService);
   private readonly destroyRef = inject(DestroyRef);
@@ -451,6 +453,7 @@ export class LibraryManagementComponent implements OnInit {
    */
   @HostListener("document:keydown.escape", ["$event"])
   onEscapeKey(event: Event): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if (!this.showSagaForm && !this.showSeriesForm) return;
     if (document.querySelector("app-modal-frame .modal-overlay")) return;
     event.preventDefault();

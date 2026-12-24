@@ -76,7 +76,7 @@
       </div>
       <div class="modal-body">
         <p class="form-help rename-hint">The file will be renamed using a slug (no spaces). If a file already exists with that name, rename is blocked.</p>
-        <input type="text" class="form-control rename-input" [(ngModel)]="renameValue" (keydown.escape)="cancelRename()" aria-label="Plot board filename" />
+        <input type="text" class="form-control rename-input" [(ngModel)]="renameValue" (keydown.escape)="$event.preventDefault(); cancelRename()" aria-label="Plot board filename" />
         @if (renameError) {
           <p class="rename-error" role="alert">{{ renameError }}</p>
         }
@@ -104,7 +104,7 @@
           type="text"
           class="form-control rename-input"
           [(ngModel)]="newPlotBoardName"
-          (keydown.escape)="cancelNewPlotBoard()"
+          (keydown.escape)="$event.preventDefault(); cancelNewPlotBoard()"
           (keydown.enter)="applyNewPlotBoard()"
           placeholder="e.g. Main arc"
           aria-label="New plot board name"

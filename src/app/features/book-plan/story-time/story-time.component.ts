@@ -501,7 +501,8 @@ export class StoryTimeComponent implements OnInit, OnChanges, AfterViewInit {
     if (event.key === 'Enter') {
       event.preventDefault();
       void this.commitWhen();
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && this.whenDraft !== (this.selected?.whenText ?? '')) {
+      event.preventDefault();
       this.whenDraft = this.selected?.whenText ?? '';
     }
   }

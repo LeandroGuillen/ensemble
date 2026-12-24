@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { AsyncPipe } from '@angular/common';
 import { Component, HostListener, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -37,6 +38,8 @@ type PanelRecord =
   styleUrl: './record-panel.component.scss',
 })
 export class RecordPanelComponent {
+  private readonly sagaZoom = inject(SagaZoomService);
+  readonly sagaZoomed = this.sagaZoom.zoomed;
   readonly selection = inject(RecordSelectionService);
   private readonly people = inject(CharacterService);
   private readonly locations = inject(LocationService);
@@ -147,6 +150,7 @@ export class RecordPanelComponent {
   // Window receives the key after the focused editor and document handlers.
   @HostListener('window:keydown.escape', ['$event'])
   onEscape(event: Event): void {
+    if (!this.sagaZoom.canUseEscape(event as KeyboardEvent)) return;
     const selected = this.selection.selected;
     if (!selected || selected.kind === 'knowledge' || event.defaultPrevented || isBlockingDialogOpen()) return;
     if (isEditableKeyboardTarget(event.target) || isEditableKeyboardTarget(document.activeElement)) return;

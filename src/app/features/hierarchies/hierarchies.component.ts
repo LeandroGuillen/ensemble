@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import {
   ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject,
 } from '@angular/core';
@@ -54,6 +55,7 @@ let nextCanvasId = 0;
   styleUrl: './hierarchies.component.scss',
 })
 export class HierarchiesComponent implements OnInit {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly service = inject(HierarchyService);
   private readonly characterService = inject(CharacterService);
   private readonly projectService = inject(ProjectService);
@@ -398,6 +400,7 @@ export class HierarchiesComponent implements OnInit {
 
   @HostListener('document:keydown', ['$event'])
   handleKey(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if (event.defaultPrevented || this.modal || isBlockingDialogOpen()) return;
     if (event.key === 'Escape') {
       if (this.optionsMenu?.nativeElement.open) this.optionsMenu.nativeElement.open = false;
