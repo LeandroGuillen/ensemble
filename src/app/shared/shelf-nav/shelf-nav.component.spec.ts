@@ -117,6 +117,19 @@ describe('ShelfNavComponent', () => {
     expect(expand).toHaveBeenCalled();
   });
 
+  it('opens More from its full-width button and keeps its closed links out of reach', () => {
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = el.querySelector('.more-toggle') as HTMLButtonElement;
+    const items = el.querySelector('.more-items') as HTMLElement;
+    expect(toggle.offsetWidth).toBe(toggle.parentElement!.clientWidth);
+    expect(items.inert).toBeTrue();
+    toggle.click();
+    fixture.detectChanges();
+    expect(items.inert).toBeFalse();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('remembers the last world tab during the session', async () => {
     const router = TestBed.inject(Router);
     router.resetConfig([{ path: 'houses', component: EmptyPageComponent }, { path: 'book/:id', component: EmptyPageComponent }]);

@@ -1,4 +1,5 @@
-@if (vm$ | async; as vm) {
+@let vm = vm$ | async;
+@if (vm && !isOwnPage(vm.ref)) {
   <aside class="record-panel" [class.in-saga]="sagaZoomed()" aria-label="Record details">
     <div class="record-toolbar">
       <a class="btn btn-secondary btn-sm" [routerLink]="['/', vm.ref.kind, vm.ref.id]"

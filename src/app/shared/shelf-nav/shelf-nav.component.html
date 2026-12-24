@@ -66,12 +66,17 @@
         </section>
       }
       <div class="more">
-        <button type="button" class="more-toggle" (click)="moreOpen = !moreOpen" [attr.aria-expanded]="moreOpen">{{ moreOpen ? '▾' : '▸' }} More</button>
-        @if (moreOpen) {
-          @for (item of moreItems; track item.path) {
-            <a class="more-item" [class.active]="isActive(item.path)" [routerLink]="item.path" [attr.aria-current]="isActive(item.path) ? 'page' : null">{{ item.label }}</a>
-          }
-        }
+        <button type="button" class="more-toggle" (click)="moreOpen = !moreOpen" [attr.aria-expanded]="moreOpen" aria-controls="shelf-more">
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-right" /></svg>
+          More
+        </button>
+        <div class="more-items" id="shelf-more" [class.open]="moreOpen" [inert]="!moreOpen">
+          <div class="more-clip">
+            @for (item of moreItems; track item.path) {
+              <a class="more-item" [class.active]="isActive(item.path)" [routerLink]="item.path" [attr.aria-current]="isActive(item.path) ? 'page' : null">{{ item.label }}</a>
+            }
+          </div>
+        </div>
       </div>
     }
   </div>

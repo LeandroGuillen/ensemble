@@ -1,8 +1,9 @@
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { AsyncPipe } from '@angular/common';
 import { Component, HostListener, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { BehaviorSubject, catchError, combineLatest, distinctUntilChanged, from, map, of, switchMap, tap } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { BehaviorSubject, catchError, combineLatest, distinctUntilChanged, filter, from, map, of, switchMap, tap } from 'rxjs';
 import { DEFAULT_CHARACTER_STYLES, DEFAULT_CHARACTER_STYLE_ID } from '../../core/constants/project.constants';
 import { Character } from '../../core/interfaces/character.interface';
 import { House } from '../../core/interfaces/house.interface';
@@ -90,6 +91,10 @@ export class RecordPanelComponent {
   private readonly projects = inject(ProjectService);
   private readonly navigation = inject(NavigationScopeService);
   private readonly worldMap = inject(WorldMapService);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(this.router.events.pipe(
+    filter((event): event is NavigationEnd => event instanceof NavigationEnd), map(event => event.urlAfterRedirects),
+  ), { initialValue: this.router.url });
   /** A style picked in the panel only changes this portrait, never the project or list. */
   private readonly preferredStyle$ = new BehaviorSubject<string | null>(null);
 
@@ -247,6 +252,13 @@ export class RecordPanelComponent {
     return from(promise).pipe(catchError(() => of(null)));
   }
 
+  /** The record's own page already shows all of this, unless the whole saga covers it. */
+  isOwnPage(ref: RecordRef): boolean {
+    if (this.sagaZoomed()) return false;
+    const [, page, id] = this.url().split(/[?#]/)[0].split('/');
+    return (page === ref.kind || (page === 'character-draft' && ref.kind === 'character')) && decodeURIComponent(id ?? '') === ref.id;
+  }
+
   selectStyle(styleId: string): void {
     this.preferredStyle$.next(styleId);
   }
@@ -256,7 +268,7 @@ export class RecordPanelComponent {
   onEscape(event: Event): void {
     if (!this.sagaZoom.canUseEscape(event as KeyboardEvent)) return;
     const selected = this.selection.selected;
-    if (!selected || selected.kind === 'knowledge' || event.defaultPrevented || isBlockingDialogOpen()) return;
+    if (!selected || selected.kind === 'knowledge' || this.isOwnPage(selected) || event.defaultPrevented || isBlockingDialogOpen()) return;
     if (isEditableKeyboardTarget(event.target) || isEditableKeyboardTarget(document.activeElement)) return;
     const dialogOrEditor = '[role="dialog"], dialog, .cm-editor';
     if ([event.target, document.activeElement].some(target => target instanceof Element && target.closest(dialogOrEditor))) return;

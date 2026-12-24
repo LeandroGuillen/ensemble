@@ -48,6 +48,11 @@
 .shelf-group { margin-bottom: 9px; }
 .group-heading { display: flex; justify-content: space-between; gap: 6px; width: 100%; padding: 5px 2px; color: var(--color-text-muted); font: inherit; font-size: .85em; text-align: left; background: none; border: 0; }
 button.group-heading { cursor: pointer; }
+button.group-heading, .more-toggle, .more-item {
+  border-radius: var(--radius-sm);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+button.group-heading:hover, .more-toggle:hover { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
 .saga-label { padding: 4px 3px 2px 8px; color: var(--color-text-muted); font-size: .75em; }
 
 .spine {
@@ -89,7 +94,14 @@ button.group-heading { cursor: pointer; }
 .progress.ready { visibility: visible; }
 .progress span { display: block; height: 100%; background: var(--book-color); }
 .more-toggle, .rail-more { border: 0; background: none; color: var(--color-text-secondary); cursor: pointer; font: inherit; padding: 8px 2px; }
-.more-item { display: block; padding: 6px 10px; border-radius: 5px; color: var(--color-text-secondary); }
+.more-toggle { display: flex; align-items: center; gap: 5px; width: 100%; text-align: left; }
+.more-toggle .ui-icon { width: 14px; height: 14px; transition: transform 200ms ease-out; }
+.more-toggle:hover .ui-icon { transform: translateX(2px); }
+.more-toggle[aria-expanded='true'] .ui-icon { transform: rotate(90deg); }
+.more-items { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 200ms ease-out, opacity 200ms ease-out; }
+.more-items.open { grid-template-rows: 1fr; opacity: 1; }
+.more-clip { min-height: 0; overflow: hidden; }
+.more-item { display: block; padding: 6px 10px; color: var(--color-text-secondary); }
 .more-item:hover, .more-item.active { background: var(--color-bg-tertiary); color: var(--color-text-primary); }
 .more-item.active { box-shadow: inset 3px 0 var(--color-accent-primary); }
 .rail .world { justify-content: center; align-self: center; width: 38px; min-height: 38px; padding: 0; }
@@ -107,5 +119,6 @@ button.group-heading { cursor: pointer; }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .world, .spine, .spine-details, .cover-image, .rail-book { transition: none; }
+  .world, .spine, .spine-details, .cover-image, .rail-book, button.group-heading,
+  .more-toggle, .more-toggle .ui-icon, .more-items, .more-item { transition: none; }
 }

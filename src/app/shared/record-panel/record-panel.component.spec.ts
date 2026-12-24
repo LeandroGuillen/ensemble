@@ -1,5 +1,6 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import type { Character } from '../../core/interfaces/character.interface';
 import { ChapterMentionsService } from '../../core/services/chapter-mentions.service';
@@ -12,6 +13,9 @@ import { RecordSelectionService } from '../../core/services/record-selection.ser
 import { WikiLinkTargetsService } from '../../core/services/wiki-link-targets.service';
 import { WorldMapService } from '../../core/services/world-map.service';
 import { RecordPanelComponent } from './record-panel.component';
+
+@Component({ template: '' })
+class EmptyPageComponent {}
 
 describe('RecordPanelComponent', () => {
   const image = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E';
@@ -31,7 +35,7 @@ describe('RecordPanelComponent', () => {
     people = new BehaviorSubject([ari]);
     portrait = jasmine.createSpy('portrait').and.resolveTo(image);
     TestBed.configureTestingModule({ imports: [RecordPanelComponent], providers: [
-      provideRouter([]),
+      provideRouter([{ path: '**', component: EmptyPageComponent }]),
       { provide: ProjectService, useValue: { currentProject$: of({ path: '/fiction', metadata: {
         books: [{ id: 'b', name: 'A blue tide' }], categories: [{ id: 'lead', name: 'Lead' }], tags: [{ id: 'sailing', name: 'Sailing' }],
       } }) } },
@@ -66,6 +70,24 @@ describe('RecordPanelComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
+
+  it('hides on the page of the record it shows and comes back afterwards', async () => {
+    const router = TestBed.inject(Router);
+    const panel = () => host.querySelector('.record-panel');
+    selection.select({ kind: 'character', id: 'ari' });
+    await router.navigateByUrl('/character/ari?book=b');
+    await render();
+    expect(panel()).toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(selection.selected?.id).toBe('ari');
+
+    await router.navigateByUrl('/character/someone-else');
+    await render();
+    expect(panel()).not.toBeNull();
+    await router.navigateByUrl('/characters');
+    await render();
+    expect(panel()).not.toBeNull();
+  });
 
   it('shows a character with the scoped portrait, category and tags and links to the zero-based chapter line', async () => {
     selection.select({ kind: 'character', id: 'ari' });
@@ -208,7 +230,7 @@ describe('RecordPanelComponent facts, books and portrait styles', () => {
     portrait = jasmine.createSpy('portrait').and.callFake(async (_character: Character, styleId?: string) =>
       styleId === 'paint' ? paintImage : image);
     TestBed.configureTestingModule({ imports: [RecordPanelComponent], providers: [
-      provideRouter([]),
+      provideRouter([{ path: '**', component: EmptyPageComponent }]),
       { provide: ProjectService, useValue: { currentProject$: of(project) } },
       { provide: CharacterService, useValue: { getReferenceCharacters: () => people, loadThumbnailForCharacter: portrait } },
       { provide: HouseService, useValue: {
