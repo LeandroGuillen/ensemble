@@ -102,6 +102,23 @@ preserved. The report clears when the plan changes; scan again to refresh it.
 location), an ordered list of reigns with joint heads, and a Markdown history.
 Characters belong to one or more Houses across your world's history.
 
+## Knowledge
+
+**Knowledge** is a home for worldbuilding that is not a person, place or House:
+magic systems, technology, religions, factions, languages, creatures and more.
+Every plain `.md` file inside the Knowledge folder (`worldbuilding/` by default,
+changeable in Settings → General) appears as a note as it is — Ensemble never
+adds frontmatter, IDs or timestamps when you browse or edit text.
+
+The first folder inside `worldbuilding/` sets a note's **type** (for example,
+`magic/wick-binding.md` has type *Magic*; files at the root have type *Other*),
+and deeper subfolders show as a compact path. Search by name or text, group by
+type or A to Z, and fold type sections when there are more than eight. Open any
+note to edit its Markdown with `[[wikilinks]]`, move it to another type, or
+link it to **Books** so it appears when you scope the workspace to those books.
+Deleting a note moves only that Markdown file to your system Trash (with a
+15-second Undo) and leaves its folder untouched.
+
 ## World map
 
 The **World map** (the Places tab) answers "what is near what?".

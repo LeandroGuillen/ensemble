@@ -38,6 +38,7 @@ Located in `src/app/core/services/`:
 - **PromptService**: Prompt repository: every `*.md` under the prompts folder (`settings.promptsFolder`, default `prompts`). Files are addressed by path relative to that folder; links to characters/locations live in the prompt file (`promptsForCharacter()` derives the reverse). Format parsed/serialized by `prompt-file.utils.ts`. Also moves legacy character-frontmatter `prompts:` into `prompts/characters/<name>.md` on load. Character/location deletes unlink prompts (`removeLinks`, Undo via `restoreLinks`) after `rememberDeletedName()` stores the name for links that may survive (`ensemble.json` → `deletedRecordNames`)
 - **WorldMapService**: World map (`world-map.md` at the project root): location pins (x/y, by location id) and roads. Writes every edit straight away, keeps a session undo/redo stack, reloads on external edits, and opens read-only when the project or file is not writable (`isWritable` IPC) or the file cannot be parsed. Format in `world-map.utils.ts` and `docs/data-format.md`
 - **HierarchyService** saves named hierarchies atomically to `hierarchies.md` at the project root. It keeps session undo/redo, remembers selection locally per project, and reloads external edits. Editing requires a writable project and a parseable file. `HierarchyCommandService` publishes the page and named hierarchies to the Command Palette.
+- **KnowledgeService**: Plain-Markdown worldbuilding notes under `settings.knowledgeFolder` (default `worldbuilding/`), preserving existing frontmatter and line endings byte-for-byte, watching external edits, and staging deletes via `UndoDeleteService`; `KnowledgeCommandService` publishes Knowledge actions and notes to the Command Palette.
 - **PlotBoardService**: Discovers and manages plot-board Markdown files anywhere under the project (`*.pinboard.md`, plus legacy `*.plotboard.md`)
 - **BookPlanService**: Loads, autosaves (1s idle) and watches a book's plan file (`Book.plan.path`); external edits reload when there are no unsaved changes, otherwise they surface as a conflict
 - **BookEditActionsService**: Create/update/delete books from the Edit Book modal; shared by the Books page (`/library`) and the book page
@@ -311,6 +312,8 @@ The default sidebar shelf and the scope tabs use `NavigationScopeService` (URL-d
 - `/houses` - House list
 - `/house/:id` - Edit existing House
 - `/house` - Create new House
+- `/knowledge` - Knowledge notes list (grouped by folder type or A–Z, `?book=` scoped)
+- `/knowledge/note` - Edit a Knowledge note (`?path=<id>`)
 
 ## File Organization
 

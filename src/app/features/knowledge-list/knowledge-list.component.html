@@ -1,0 +1,249 @@
+<div class="knowledge-page">
+  <app-page-header title="Knowledge">
+    @if (!loading && !errorMessage) {
+      <span pageHeaderSuffix class="result-count" aria-live="polite">
+        {{ totalVisible }} {{ totalVisible === 1 ? 'note' : 'notes' }}
+      </span>
+    }
+    <div class="page-actions">
+      <div class="search-box">
+        <input
+          class="search-input"
+          type="search"
+          aria-label="Search knowledge"
+          placeholder="Search by name or text…"
+          [ngModel]="search"
+          (ngModelChange)="onSearchChange($event)"
+        />
+        @if (search) {
+          <button
+            type="button"
+            class="search-clear"
+            (click)="clearSearch()"
+            title="Clear search"
+            aria-label="Clear search"
+          >
+            <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
+          </button>
+        }
+      </div>
+      <label class="group-control">
+        <span class="group-label">Group by</span>
+        <select
+          class="group-select"
+          aria-label="Group by"
+          [ngModel]="groupBy"
+          (ngModelChange)="onGroupByChange($event)"
+        >
+          <option value="type">Type</option>
+          <option value="az">A to Z</option>
+        </select>
+      </label>
+      <button
+        type="button"
+        class="icon-btn"
+        (click)="refresh()"
+        [disabled]="loading"
+        title="Refresh knowledge"
+        aria-label="Refresh knowledge"
+      >
+        <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg>
+      </button>
+      <button
+        appProjectReadOnly
+        type="button"
+        class="btn btn-primary"
+        (click)="creating ? cancelCreateForm() : openCreateForm()"
+        title="New note (N)"
+      >
+        <svg class="ui-icon plus-glyph" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
+        New note
+        <kbd class="shortcut-hint">N</kbd>
+      </button>
+    </div>
+  </app-page-header>
+
+  <main>
+    @if (creating) {
+      <form class="create-panel" (ngSubmit)="submitNewNote()" aria-label="Create knowledge note">
+        <div class="create-field">
+          <label class="form-label" for="new-knowledge-name">Name</label>
+          <input
+            #newNoteNameInput
+            id="new-knowledge-name"
+            name="name"
+            type="text"
+            class="form-control"
+            [(ngModel)]="newNoteName"
+            placeholder="Wick binding"
+            autocomplete="off"
+            required
+          />
+        </div>
+        <div class="create-field">
+          <label class="form-label" for="new-knowledge-type">Type</label>
+          <input
+            id="new-knowledge-type"
+            name="type"
+            type="text"
+            class="form-control"
+            list="knowledge-existing-types"
+            [(ngModel)]="newNoteType"
+            placeholder="Pick a type, or write a new one"
+            autocomplete="off"
+          />
+          <datalist id="knowledge-existing-types">
+            @for (type of existingTypes; track type) {
+              <option [value]="type"></option>
+            }
+          </datalist>
+        </div>
+        <div class="create-actions">
+          <button
+            type="button"
+            class="btn btn-ghost"
+            (click)="cancelCreateForm()"
+            [disabled]="creatingSubmitting"
+          >
+            Cancel
+          </button>
+          <button
+            appProjectReadOnly
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="creatingSubmitting || !newNoteName.trim()"
+          >
+            {{ creatingSubmitting ? 'Creating…' : 'Create note' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (loading) {
+      <div class="loading-state">
+        <div class="spinner spinner-lg"></div>
+        <p>Loading knowledge…</p>
+      </div>
+    } @else if (errorMessage) {
+      <div class="empty error-state" role="alert">
+        <div class="empty-icon">
+          <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#alert-triangle" /></svg>
+        </div>
+        <h2>Could not load knowledge</h2>
+        <p>{{ errorMessage }}</p>
+        <button type="button" class="btn btn-secondary" (click)="refresh()">Try again</button>
+      </div>
+    } @else if (totalVisible === 0) {
+      <div class="empty">
+        <div class="empty-icon">
+          <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#book-open" /></svg>
+        </div>
+        <h2>
+          {{
+            search
+              ? 'No notes found'
+              : bookId
+                ? 'No knowledge in this book'
+                : 'Your world’s knowledge starts here'
+          }}
+        </h2>
+        <p>
+          {{
+            search
+              ? 'Try another name or phrase.'
+              : bookId
+                ? 'Open a note in All knowledge and link it to this book.'
+                : 'Keep magic systems, factions, technology, languages, and lore as plain Markdown notes in folders.'
+          }}
+        </p>
+        @if (bookId && !search) {
+          <a class="btn btn-secondary" routerLink="/knowledge">All knowledge</a>
+        }
+        @if (search) {
+          <button type="button" class="btn btn-secondary" (click)="clearSearch()">Clear search</button>
+        }
+        @if (!search && !bookId) {
+          <button
+            appProjectReadOnly
+            type="button"
+            class="btn btn-primary"
+            (click)="openCreateForm()"
+          >
+            Create first note
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="knowledge-sections">
+        @for (group of groups; track group.key) {
+          <section class="type-section" [attr.aria-label]="group.label">
+            @if (collapsible) {
+              <button
+                type="button"
+                class="section-heading section-toggle"
+                [attr.aria-expanded]="!group.collapsed"
+                (click)="toggleGroup(group.key)"
+              >
+                <svg class="ui-icon section-chevron" aria-hidden="true">
+                  <use [attr.href]="group.collapsed ? 'assets/ui-icons.svg#chevron-right' : 'assets/ui-icons.svg#chevron-down'" />
+                </svg>
+                <span class="section-title">{{ group.label }}</span>
+                <span class="section-count">{{ group.count }}</span>
+              </button>
+            } @else {
+              <h2 class="section-heading">
+                <span class="section-title">{{ group.label }}</span>
+                <span class="section-count">{{ group.count }}</span>
+              </h2>
+            }
+
+            @if (!group.collapsed) {
+              <div class="knowledge-grid">
+                @for (item of group.items; track item.note.id) {
+                  <a
+                    class="knowledge-card"
+                    [class.selected]="selectedIndex === item.flatIndex"
+                    [attr.data-index]="item.flatIndex"
+                    [routerLink]="['/knowledge/note']"
+                    [queryParams]="noteQueryParams(item.note)"
+                    (click)="selectedIndex = item.flatIndex"
+                  >
+                    <div class="card-top">
+                      <h3 class="card-name">{{ item.note.name }}</h3>
+                      @if (item.displayPath) {
+                        <span class="card-path">{{ item.displayPath }}</span>
+                      }
+                    </div>
+                    @if (item.note.body | excerpt:140; as preview) {
+                      <p class="card-excerpt">{{ preview }}</p>
+                    }
+                    <div class="card-footer">
+                      @if (item.bookMarks.length > 0) {
+                        <span
+                          class="book-track"
+                          [attr.aria-label]="item.booksAriaLabel"
+                          [title]="item.booksAriaLabel"
+                        >
+                          @for (mark of item.bookMarks; track mark.id) {
+                            <span
+                              class="book-mark"
+                              [class.linked]="mark.linked"
+                              [style.--book-color]="mark.color"
+                              [title]="mark.label"
+                            ></span>
+                          }
+                        </span>
+                      } @else {
+                        <span class="not-in-book">Not in any book</span>
+                      }
+                    </div>
+                  </a>
+                }
+              </div>
+            }
+          </section>
+        }
+      </div>
+    }
+  </main>
+</div>

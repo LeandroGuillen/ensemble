@@ -11,6 +11,8 @@ import { HouseCommandService } from "./core/services/house-command.service";
 import { HouseService } from "./core/services/house.service";
 import { HierarchyCommandService } from "./core/services/hierarchy-command.service";
 import { HierarchyService } from "./core/services/hierarchy.service";
+import { KnowledgeCommandService } from "./core/services/knowledge-command.service";
+import { KnowledgeService } from "./core/services/knowledge.service";
 import { PromptService } from "./core/services/prompt.service";
 import { ProjectService, ElectronService, ThemeService, SkinService, LoggingService, ZoomService, AddNameCommandService, AddConceptCommandService, CharacterCommandService, CharacterService, LocationCommandService, LocationService, FileWatcherService } from "./core/services";
 import { filter } from "rxjs/operators";
@@ -56,6 +58,7 @@ export class AppComponent implements OnInit {
   private watchedProjectKey: string | null = null;
   private watcherTransition: Promise<void> = Promise.resolve();
   private hierarchyCommandService?: HierarchyCommandService;
+  private knowledgeCommandService?: KnowledgeCommandService;
   private readonly destroyRef = inject(DestroyRef);
   private readonly ngZone = inject(NgZone);
   /** IPC arrives outside Angular's zone; re-enter so the conflict dialog is change-detected. */
@@ -194,6 +197,7 @@ export class AppComponent implements OnInit {
           this.locationCommandService.deactivate();
           this.houseCommandService.deactivate();
           this.hierarchyCommandService?.deactivate();
+          this.knowledgeCommandService?.deactivate();
           this.router.navigate(["/project-selector"]);
         } else if (project) {
           // Initialize theme and skin when project loads
@@ -208,6 +212,8 @@ export class AppComponent implements OnInit {
           this.houseCommandService.activate();
           this.hierarchyCommandService ??= this.injector.get(HierarchyCommandService);
           this.hierarchyCommandService.activate();
+          this.knowledgeCommandService ??= this.injector.get(KnowledgeCommandService);
+          this.knowledgeCommandService.activate();
           void this.characterService.loadCharacters(project.path).catch((error) => {
             this.logger.error('Failed to load characters for command palette', error);
           });
@@ -216,6 +222,9 @@ export class AppComponent implements OnInit {
           void Promise.resolve()
             .then(() => this.injector.get(HierarchyService).load())
             .catch(error => this.logger.error('Failed to load hierarchies', error));
+          void Promise.resolve()
+            .then(() => this.injector.get(KnowledgeService).load())
+            .catch(error => this.logger.error('Failed to load knowledge', error));
           void this.locationService.loadLocations(project.path).catch((error) => {
             this.logger.error('Failed to load locations for command palette', error);
           });
@@ -228,6 +237,7 @@ export class AppComponent implements OnInit {
           this.locationCommandService.deactivate();
           this.houseCommandService.deactivate();
           this.hierarchyCommandService?.deactivate();
+          this.knowledgeCommandService?.deactivate();
         }
       });
 

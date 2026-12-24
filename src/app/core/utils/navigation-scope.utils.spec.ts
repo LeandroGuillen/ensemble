@@ -8,17 +8,18 @@ describe('navigation scope', () => {
   it('reads the book from its own page and from scoped collections', () => {
     expect(resolveNavigationScope('/book/b1?view=timeline')).toEqual(b1);
     expect(resolveNavigationScope('/characters?lore=true&book=b1')).toEqual(b1);
+    expect(resolveNavigationScope('/knowledge?book=b1')).toEqual(b1);
     expect(resolveNavigationScope('/book/a%20b')).toEqual({ kind: 'book', bookId: 'a b' });
   });
 
   it('returns to the world on collections without a book and on world pages', () => {
-    for (const url of ['/characters', '/locations?map=m1', '/houses', '/timeline?view=lifelines', '/hierarchies', '/library']) {
+    for (const url of ['/characters', '/locations?map=m1', '/houses', '/knowledge', '/timeline?view=lifelines', '/hierarchies', '/library']) {
       expect(resolveNavigationScope(url, b1)).withContext(url).toEqual(WORLD_SCOPE);
     }
   });
 
   it('keeps the scope on records and pages that belong to none', () => {
-    for (const url of ['/character/c1', '/location/l1', '/house/h1', '/casts', '/settings?section=general']) {
+    for (const url of ['/character/c1', '/location/l1', '/house/h1', '/knowledge/note?path=magic/wick.md', '/casts', '/settings?section=general']) {
       expect(resolveNavigationScope(url, b1)).withContext(url).toEqual(b1);
       expect(resolveNavigationScope(url)).withContext(url).toEqual(WORLD_SCOPE);
     }

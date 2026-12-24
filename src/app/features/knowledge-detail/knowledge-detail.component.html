@@ -1,0 +1,215 @@
+<div class="knowledge-detail-page">
+  <app-page-header [title]="displayName">
+    <a
+      pageHeaderPrefix
+      class="header-back-link"
+      routerLink="/knowledge"
+      [queryParams]="backQueryParams"
+      aria-label="Back to Knowledge"
+    >
+      <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-left" /></svg>
+      <span>Knowledge</span>
+    </a>
+    @if (dirty) {
+      <span class="dirty-pill" title="You have unsaved changes">● Unsaved</span>
+    }
+    <button
+      type="button"
+      class="btn btn-ghost"
+      (click)="cancel()"
+      [disabled]="saving || moving"
+      title="Cancel (ESC)"
+    >
+      Cancel <kbd class="shortcut-hint">ESC</kbd>
+    </button>
+    <button
+      appProjectReadOnly
+      type="button"
+      class="btn btn-primary"
+      (click)="save()"
+      [disabled]="saving || moving || loading || conflict || deleted || notFound || !nameModel.trim()"
+      title="Save (Ctrl+Enter)"
+    >
+      {{ saving ? 'Saving…' : 'Save Changes' }} <kbd class="shortcut-hint">⌃↵</kbd>
+    </button>
+  </app-page-header>
+
+  <main>
+    @if (loading) {
+      <div class="loading-state">
+        <div class="spinner spinner-lg"></div>
+        <p>Loading note…</p>
+      </div>
+    } @else if (notFound) {
+      <div class="empty">
+        <h2>Note not found</h2>
+        <p>This note may have been moved or deleted.</p>
+        <a class="btn btn-secondary" routerLink="/knowledge" [queryParams]="backQueryParams">Back to Knowledge</a>
+      </div>
+    } @else {
+      @if (conflict) {
+        <div class="notice" role="alert">
+          <span>
+            {{
+              deleted
+                ? 'This note was removed outside Ensemble.'
+                : 'This note changed on disk while you had unsaved edits.'
+            }}
+          </span>
+          <div class="notice-actions">
+            @if (!deleted) {
+              <button
+                type="button"
+                class="btn btn-secondary"
+                (click)="reloadFromDisk()"
+                [disabled]="saving"
+              >
+                Reload from disk
+              </button>
+            }
+            <button
+              appProjectReadOnly
+              type="button"
+              class="btn btn-primary"
+              (click)="keepMine()"
+              [disabled]="saving"
+            >
+              Keep mine
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (note) {
+        <fieldset [disabled]="saving || moving" class="editor">
+          <section class="panel identity">
+            <div class="identity-row">
+              <div class="field name-field">
+                <label class="form-label" for="knowledge-note-name">Name</label>
+                <input
+                  appProjectReadOnly
+                  id="knowledge-note-name"
+                  type="text"
+                  class="form-control name"
+                  [(ngModel)]="nameModel"
+                  (ngModelChange)="changed()"
+                  placeholder="Note name"
+                />
+              </div>
+
+              <div class="field move-field">
+                <label class="form-label" for="knowledge-move-type">Type</label>
+                <div class="move-row">
+                  <input
+                    appProjectReadOnly
+                    id="knowledge-move-type"
+                    type="text"
+                    class="form-control"
+                    list="knowledge-move-types"
+                    [(ngModel)]="moveTargetType"
+                    placeholder="Other"
+                    autocomplete="off"
+                  />
+                  <datalist id="knowledge-move-types">
+                    @for (option of moveOptions; track option) {
+                      <option [value]="option"></option>
+                    }
+                  </datalist>
+                  <button
+                    appProjectReadOnly
+                    type="button"
+                    class="btn btn-secondary"
+                    (click)="moveToType()"
+                    [disabled]="saving || moving || conflict || deleted"
+                  >
+                    {{ moving ? 'Moving…' : 'Move to' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <p class="note-path-meta">
+              <span class="type-pill">{{ note.type }}</span>
+              <span class="file-path">{{ note.id }}</span>
+            </p>
+
+            <div class="books-section">
+              <span class="form-label" id="knowledge-books-label">Books</span>
+              <div class="book-tags" role="group" aria-labelledby="knowledge-books-label">
+                @for (book of books; track book.id) {
+                  <button
+                    appProjectReadOnly
+                    type="button"
+                    class="book-tag"
+                    [class.selected]="selectedBooks.includes(book.id)"
+                    [attr.aria-pressed]="selectedBooks.includes(book.id)"
+                    (click)="toggleBook(book.id)"
+                  >
+                    <span
+                      class="tag-dot"
+                      aria-hidden="true"
+                      [style.background-color]="book.color"
+                    ></span>
+                    {{ bookName(book) }}
+                    @if (selectedBooks.includes(book.id)) {
+                      <svg class="ui-icon book-tag-check" aria-hidden="true">
+                        <use href="assets/ui-icons.svg#check" />
+                      </svg>
+                    }
+                  </button>
+                }
+                @for (id of missingBooks; track id) {
+                  <button
+                    appProjectReadOnly
+                    type="button"
+                    class="book-tag missing selected"
+                    (click)="toggleBook(id)"
+                    [attr.aria-label]="'Remove missing book ' + id"
+                  >
+                    Missing book ({{ id }})
+                    <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
+                  </button>
+                }
+                @if (!selectedBooks.length) {
+                  <span class="hint">Not in any book. It lives in the world until a story needs it.</span>
+                }
+              </div>
+            </div>
+          </section>
+
+          <section class="panel body-panel">
+            <h2>Notes</h2>
+            <p class="hint" id="knowledge-body-hint">
+              Plain Markdown. Type [[ to link a character, location, or House; Ctrl+click a link to open it.
+            </p>
+            <app-markdown-editor
+              appProjectReadOnly
+              id="knowledge-note-body"
+              class="body-editor"
+              [(ngModel)]="bodyModel"
+              (ngModelChange)="changed()"
+              placeholder="Write your worldbuilding notes…"
+              [linkResolver]="linkResolver"
+              [linkSuggestions]="linkSuggestions"
+              (linkOpen)="openDescriptionLink($event)"
+              aria-describedby="knowledge-body-hint"
+            ></app-markdown-editor>
+          </section>
+
+          <div class="delete-note">
+            <button
+              appProjectReadOnly
+              type="button"
+              class="btn btn-danger"
+              (click)="confirmDelete()"
+              [disabled]="saving || moving || conflict || deleted"
+            >
+              Delete note
+            </button>
+            <span class="hint">Moves this Markdown file to Trash. Its folder is kept.</span>
+          </div>
+        </fieldset>
+      }
+    }
+  </main>
+</div>
