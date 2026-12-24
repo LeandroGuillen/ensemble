@@ -452,18 +452,23 @@
         @if (currentProject && !isLoading && !loadFailed) {
           <div
             class="scrollable-content"
+            [appListMotion]="[filteredCharacters.length === 0]"
+            appListMotionKind="empty"
+            [appListMotionMode]="[viewMode, groupBy, collection, columns, galleryThumbnailSize, navigationLayout.layout]"
+            [appListMotionDisabled]="listMotionDisabled"
             #scrollableContent
             (wheel)="cancelScrollRestore()"
             (pointerdown)="cancelScrollRestore()"
             >
             <!-- Grouped View by Category -->
-            @if (filteredCharacters.length > 0 && groupBy === 'category') {
+            @if (groupBy === 'category') {
               <div
-                class="grouped-view"
+                class="grouped-view" [appListMotion]="filteredCharacters.length ? getGroupedCharacters() : []"
+                  [appListMotionKey]="categoryGroupKey" appListMotionKind="groups"
                 >
-                @for (group of getGroupedCharacters(); track group.categoryId; let gi = $index) {
+                @for (group of filteredCharacters.length ? getGroupedCharacters() : []; track group.categoryId; let gi = $index) {
                   <div
-                    class="category-group"
+                    class="category-group" [attr.data-list-motion-key]="group.categoryId"
                     >
                     <h2 class="category-tab">
                       <span class="category-dot" aria-hidden="true" [style.background-color]="metadataHelper.getCategoryColor(group.categoryId)"></span>
@@ -594,12 +599,13 @@
               </div>
             }
             <!-- Grouped View by Tag -->
-            @if (filteredCharacters.length > 0 && groupBy === 'tag') {
+            @if (groupBy === 'tag') {
               <div
-                class="grouped-view"
+                class="grouped-view" [appListMotion]="filteredCharacters.length ? getGroupedByTag() : []"
+                  [appListMotionKey]="tagGroupKey" appListMotionKind="groups"
                 >
-                @for (group of getGroupedByTag(); track group.tagId; let gi = $index) {
-                  <div class="category-group">
+                @for (group of filteredCharacters.length ? getGroupedByTag() : []; track group.tagId; let gi = $index) {
+                  <div class="category-group" [attr.data-list-motion-key]="group.tagId">
                     <h2 class="category-tab">
                       <span class="category-dot" aria-hidden="true" [style.background-color]="metadataHelper.getTagColor(group.tagId)"></span>
                       <span class="category-name">{{ metadataHelper.getTagName(group.tagId) }}</span>
@@ -698,10 +704,11 @@
               </div>
             }
             <!-- Grouped View by Cast -->
-            @if (filteredCharacters.length > 0 && groupBy === 'cast') {
-              <div class="grouped-view">
-                @for (group of getGroupedByCast(); track group.castId; let gi = $index) {
-                  <div class="category-group">
+            @if (groupBy === 'cast') {
+              <div class="grouped-view" [appListMotion]="filteredCharacters.length ? getGroupedByCast() : []"
+                  [appListMotionKey]="castGroupKey" appListMotionKind="groups">
+                @for (group of filteredCharacters.length ? getGroupedByCast() : []; track group.castId; let gi = $index) {
+                  <div class="category-group" [attr.data-list-motion-key]="group.castId">
                     <h2 class="category-tab">
                       <span class="category-dot" aria-hidden="true" [style.background-color]="metadataHelper.getCastColor(group.castId)"></span>
                       <span class="category-name">{{ metadataHelper.getCastName(group.castId) }}</span>
@@ -792,10 +799,11 @@
               </div>
             }
             <!-- Grouped View by Book -->
-            @if (filteredCharacters.length > 0 && groupBy === 'book') {
-              <div class="grouped-view">
-                @for (group of getGroupedByBook(); track group.bookId; let gi = $index) {
-                  <div class="category-group">
+            @if (groupBy === 'book') {
+              <div class="grouped-view" [appListMotion]="filteredCharacters.length ? getGroupedByBook() : []"
+                  [appListMotionKey]="bookGroupKey" appListMotionKind="groups">
+                @for (group of filteredCharacters.length ? getGroupedByBook() : []; track group.bookId; let gi = $index) {
+                  <div class="category-group" [attr.data-list-motion-key]="group.bookId">
                     <h2 class="category-tab">
                       <span class="category-dot" aria-hidden="true" [style.background-color]="metadataHelper.getBookColor(group.bookId)"></span>
                       <span class="category-name">{{ metadataHelper.getBookName(group.bookId) }}</span>
@@ -895,7 +903,7 @@
                 (cdkDropListDropped)="onPaneDrop($event)"
                 >
                 <!-- Grid View (Cards) -->
-                @if (filteredCharacters.length > 0 && viewMode === 'grid') {
+                @if (viewMode === 'grid') {
                   <app-character-grid-view
                     [characters]="filteredCharacters"
                     [dndEnabled]="!drawerMode"
@@ -918,7 +926,7 @@
                   ></app-character-grid-view>
                 }
                 <!-- List View -->
-                @if (filteredCharacters.length > 0 && (viewMode === 'list' || viewMode === 'prompts')) {
+                @if (viewMode === 'list' || viewMode === 'prompts') {
                   <app-character-list-view
                     [showPrompts]="viewMode === 'prompts'"
                     [characters]="filteredCharacters"
@@ -943,7 +951,7 @@
                   ></app-character-list-view>
                 }
                 <!-- Compact View -->
-                @if (filteredCharacters.length > 0 && viewMode === 'compact') {
+                @if (viewMode === 'compact') {
                   <app-character-compact-view
                     [characters]="filteredCharacters"
                     [dndEnabled]="!drawerMode"
@@ -966,7 +974,7 @@
                   ></app-character-compact-view>
                 }
                 <!-- Gallery View -->
-                @if (filteredCharacters.length > 0 && viewMode === 'gallery') {
+                @if (viewMode === 'gallery') {
                   <app-character-gallery-view
                     [characters]="filteredCharacters"
                     [selectedNavIndex]="selectedCharacterIndex"
@@ -988,7 +996,7 @@
               </div>
             }
             @if (filteredCharacters.length === 0 && !isLoading) {
-              <div class="empty-state">
+              <div class="empty-state" data-list-motion-key="true">
                 <div class="empty-icon">
                   <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#users" /></svg>
                 </div>

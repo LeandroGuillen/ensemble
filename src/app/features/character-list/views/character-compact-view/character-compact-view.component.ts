@@ -1,3 +1,4 @@
+import { ListMotionDirective } from '../../../../shared/list-motion/list-motion.directive';
 import { isPlainRecordClick } from '../../../../shared/record-panel/record-click';
 import { IncrementalCharactersDirective } from '../incremental-characters.directive';
 import { Component, Input, Output, EventEmitter } from '@angular/core';
@@ -12,7 +13,7 @@ import { FadeOverflowDirective } from '../../../../shared/fade-overflow.directiv
 
 @Component({
     selector: 'app-character-compact-view',
-    imports: [IncrementalCharactersDirective, DragDropModule, CompactOverflowTagsDirective, FadeOverflowDirective],
+    imports: [ListMotionDirective, IncrementalCharactersDirective, DragDropModule, CompactOverflowTagsDirective, FadeOverflowDirective],
     templateUrl: './character-compact-view.component.html',
     styleUrls: ['./character-compact-view.component.scss']
 })
@@ -43,7 +44,7 @@ export class CharacterCompactViewComponent {
   @Output() characterSelectionToggle = new EventEmitter<string>();
   @Output() dragStarted = new EventEmitter<void>();
   @Output() dragEnded = new EventEmitter<void>();
-  private dragInProgress = false;
+  dragInProgress = false;
 
   constructor(public metadataHelper: MetadataHelperService) {}
 

@@ -7,6 +7,7 @@ export class CharacterRenderScheduler implements OnDestroy {
   private readonly zone = inject(NgZone);
   private readonly pending = new Set<() => boolean>();
   private paused = false;
+  private deferredUntil = 0;
   private synchronousCards = 0;
   private synchronousDeadline = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -14,7 +15,7 @@ export class CharacterRenderScheduler implements OnDestroy {
 
   renderSmall(step: () => boolean): void {
     if (!this.synchronousCards) this.synchronousDeadline = performance.now() + 8;
-    while (!this.paused && this.synchronousCards < 24 && performance.now() < this.synchronousDeadline) {
+    while (!this.paused && performance.now() >= this.deferredUntil && this.synchronousCards < 24 && performance.now() < this.synchronousDeadline) {
       this.synchronousCards++;
       if (!step()) return;
     }
@@ -28,10 +29,10 @@ export class CharacterRenderScheduler implements OnDestroy {
 
   cancel(step: () => boolean): void {
     this.pending.delete(step);
-    if (!this.pending.size && this.timer !== undefined) {
-      clearTimeout(this.timer);
-      this.timer = undefined;
-    }
+    if (this.pending.size) return;
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
+    this.deferredUntil = 0;
   }
 
   pause(): void {
@@ -45,8 +46,17 @@ export class CharacterRenderScheduler implements OnDestroy {
     this.schedule();
   }
 
+  readonly deferRemaining = (duration: number): void => {
+    if (!this.pending.size) return;
+    this.deferredUntil = performance.now() + duration;
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
+    this.schedule();
+  };
+
   private schedule(): void {
     if (this.paused || this.timer !== undefined || !this.pending.size) return;
+    const delay = Math.max(16, this.deferredUntil - performance.now());
     // Creating a card checks only its embedded view, not the entire application.
     this.zone.runOutsideAngular(() => {
       this.timer = setTimeout(() => {
@@ -62,7 +72,7 @@ export class CharacterRenderScheduler implements OnDestroy {
         this.rendered$.next();
         if (!this.pending.size) this.synchronousCards = 0;
         this.schedule();
-      }, 16);
+      }, delay);
     });
   }
 

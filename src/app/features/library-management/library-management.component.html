@@ -81,7 +81,8 @@
 
       @if (!loading) {
         <div class="content">
-          <section class="section books-section">
+          <section class="section books-section" [appListMotion]="seriesList" appListMotionKind="groups"
+            [appListMotionMode]="viewMode" [appListMotionDisabled]="listMotionDisabled">
             @if (
               books.length === 0 &&
               seriesList.length === 0 &&
@@ -101,6 +102,9 @@
               @for (group of grouping.seriesGroups; track group.series.id) {
                 <article
                   class="series-shelf"
+                  [attr.data-list-motion-key]="group.series.id"
+                  [appListMotion]="viewMode === 'list' ? group.sagas : []"
+                  [appListMotionKey]="sagaMotionKey" appListMotionKind="groups" [appListMotionMode]="viewMode"
                   [class.drag-over]="dragOverSeriesId === group.series.id"
                   [style.--series-accent]="getSeriesAccent(group.series)"
                   (dragover)="onSeriesDragOver($event, group.series.id)"
@@ -139,7 +143,8 @@
                   @if (viewMode === 'gallery') {
                     <div class="shelf-bay">
                       <div class="shelf-back">
-                        <div class="shelf-row">
+                        <div class="shelf-row" [appListMotion]="group.sagas" [appListMotionKey]="sagaMotionKey"
+                          appListMotionKind="groups">
                           @for (
                             shelf of group.sagas;
                             track shelf.saga!.id;
@@ -147,6 +152,7 @@
                           ) {
                             <div
                               class="saga-segment"
+                              [attr.data-list-motion-key]="shelf.saga!.id"
                               [class.drag-over]="
                                 dragOverSagaId === shelf.saga!.id
                               "
@@ -237,6 +243,7 @@
                     @for (shelf of group.sagas; track shelf.saga!.id) {
                       <div
                         class="saga-band"
+                        [attr.data-list-motion-key]="shelf.saga!.id"
                         [class.drag-over]="dragOverSagaId === shelf.saga!.id"
                         (dragover)="onSagaDragOver($event, shelf.saga!)"
                         (drop)="onSagaDrop($event, shelf.saga!)"
@@ -378,7 +385,7 @@
         (dragleave)="onShelfDragLeave($event)"
         (drop)="onShelfDrop($event, placement)"
       >
-        <div class="bookshelf">
+        <div class="bookshelf" [appListMotion]="books" [appListMotionMode]="gallerySize" [appListMotionDisabled]="listMotionDisabled">
           @for (book of books; track book.id; let i = $index) {
             @for (g of ghostsBefore(placement, i); track g.id) {
               <div class="book-slot book-ghost" aria-hidden="true" inert [class.book-ghost-leave]="g.leaving" [class.book-ghost-initial]="g.initial" (animationend)="onGhostAnimationEnd(g, $event)">
@@ -388,6 +395,7 @@
             <div
               class="book-slot"
               data-book-slot
+              [attr.data-list-motion-key]="book.id"
               [attr.data-book-id]="book.id"
               [class.lifted]="liftedBookId === book.id"
               [class.lift-instant]="liftInstant"
@@ -435,6 +443,7 @@
     @if (books.length > 0 || alwaysShow || isDraggingBook) {
       <div
         class="books-list shelf-panel"
+        [appListMotion]="books" [appListMotionDisabled]="listMotionDisabled"
         [class.settle-instantly]="settleInstantly"
         [class.drag-lit]="isDraggingBook"
         [class.drop-target]="
@@ -464,6 +473,7 @@
             [attr.aria-label]="'Open book ' + getBookTitle(book)"
             class="book-row"
             data-book-slot
+            [attr.data-list-motion-key]="book.id"
             [attr.data-book-id]="book.id"
             [class.lifted]="liftedBookId === book.id"
               [class.lift-instant]="liftInstant"

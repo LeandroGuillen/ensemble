@@ -1,3 +1,4 @@
+import { activeScopeTab, ScopeTabId } from './core/utils/scope-tabs.utils';
 import { SagaMapComponent } from './shared/saga-map/saga-map.component';
 import { SagaZoomService } from './core/services/saga-zoom.service';
 import { RecordSelectionService } from './core/services/record-selection.service';
@@ -73,6 +74,32 @@ export class AppComponent implements OnInit {
   private hierarchyCommandService?: HierarchyCommandService;
   private knowledgeCommandService?: KnowledgeCommandService;
   private readonly destroyRef = inject(DestroyRef);
+  @ViewChild('routedPage') private routedPage?: ElementRef<HTMLElement>;
+  private pageTab: ScopeTabId | null = null;
+  private pageFade?: Animation;
+  private pendingPageFade?: ReturnType<typeof afterNextRender>;
+
+  private fadeScopePage(url: string): void {
+    const previous = this.pageTab;
+    const tab = activeScopeTab(url);
+    this.pageTab = tab;
+    this.pendingPageFade?.destroy();
+    this.pendingPageFade = undefined;
+    this.pageFade?.cancel();
+    this.pageFade = undefined;
+    if (!previous || !tab || tab === previous || !this.showScopeTabs) return;
+    this.pendingPageFade = afterNextRender({
+      write: () => {
+        this.pendingPageFade = undefined;
+        if (this.showScopeTabs && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          this.pageFade = this.routedPage?.nativeElement.animate([{ opacity: .7 }, { opacity: 1 }], {
+            duration: 120, easing: 'ease-out',
+          });
+        }
+      },
+    }, { injector: this.injector });
+  }
+
   private readonly ngZone = inject(NgZone);
   /** IPC arrives outside Angular's zone; re-enter so the conflict dialog is change-detected. */
   private readonly prepareToLeaveHandler = () => {
@@ -267,6 +294,7 @@ export class AppComponent implements OnInit {
       .subscribe((event: NavigationEnd) => {
         this.isWelcomeScreen = event.url === '/project-selector' || event.url === '/';
         this.updateSagaCommand();
+        this.fadeScopePage(event.urlAfterRedirects);
 
         // Save the current route to project settings (but not the project selector)
         if (this.hasProject && !this.isWelcomeScreen) {

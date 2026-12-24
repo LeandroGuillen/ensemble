@@ -13,7 +13,7 @@
     @if (showScopeTabs) { <app-scope-tabs></app-scope-tabs> }
     <div class="app-page">
       <div class="page-stack">
-        <div class="routed-page" [class.saga-covered]="sagaZoom.zoomed()" [inert]="sagaZoom.zoomed()"
+        <div #routedPage class="routed-page" [class.saga-covered]="sagaZoom.zoomed()" [inert]="sagaZoom.zoomed()"
           [attr.aria-hidden]="sagaZoom.zoomed() ? 'true' : null">
           <router-outlet></router-outlet>
         </div>

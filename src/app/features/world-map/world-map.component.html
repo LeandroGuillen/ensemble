@@ -115,9 +115,9 @@
         @let selected = membershipDraft;
         @let removals = membershipRemovalSummary;
         <div class="selection-preview" role="status">{{ selected.size }} included · {{ draftUnpositionedCount }} to position@if (removals) { · <strong class="selection-removals">{{ removals }}</strong> }</div>
-        <div class="membership-list">
+        <div class="membership-list" [appListMotion]="candidates">
           @for (location of candidates; track location.id) {
-            <div class="membership-location">
+            <div class="membership-location" [attr.data-list-motion-key]="location.id">
               <label><input #member type="checkbox" [checked]="selected.has(location.id)" [disabled]="mapBusy || readOnly" (change)="setMember(location.id, member.checked)" /><svg class="ui-icon location-type-icon" [attr.aria-label]="getTypeLabel(location.type)" role="img" [attr.title]="getTypeLabel(location.type)"><use [attr.href]="getTypeIcon(location.type)" /></svg><span>{{ location.name }}</span></label>
               @if (selected.has(location.id)) {
                 <button class="btn btn-sm btn-secondary" [disabled]="readOnly || mapBusy" (click)="beginArea(location)">{{ hasArea(location.id) ? 'Edit area' : 'Draw area' }}</button>
@@ -330,13 +330,14 @@
           </div>
           @if (qa.mode === 'add') {
             @let matches = quickAddMatches;
-            <div class="quick-add-list" role="listbox" aria-label="Locations not on this map">
-              @for (location of quickAddCandidates; track location.id; let i = $index) {
-                <button role="option" class="quick-add-item" [class.highlighted]="i === quickAddIndex" [attr.aria-selected]="i === quickAddIndex" [disabled]="quickAddBusy" (click)="quickAddLocation(location)"><svg class="ui-icon" aria-hidden="true"><use [attr.href]="getTypeIcon(location.type)" /></svg><span>{{ location.name }}</span></button>
+            @let candidates = matches.slice(0, quickAddLimit);
+            <div class="quick-add-list" [appListMotion]="candidates" role="listbox" aria-label="Locations not on this map">
+              @for (location of candidates; track location.id; let i = $index) {
+                <button role="option" class="quick-add-item" [attr.data-list-motion-key]="location.id" [class.highlighted]="i === quickAddIndex" [attr.aria-selected]="i === quickAddIndex" [disabled]="quickAddBusy" (click)="quickAddLocation(location)"><svg class="ui-icon" aria-hidden="true"><use [attr.href]="getTypeIcon(location.type)" /></svg><span>{{ location.name }}</span></button>
               } @empty {
                 <p class="quick-add-empty">{{ quickAddSearch.trim() || quickAddType ? 'No unplaced locations match.' : 'Every location is already on this map.' }}</p>
               }
-              @if (matches.length > quickAddCandidates.length) { <p class="quick-add-more">{{ matches.length - quickAddCandidates.length }} more · type to narrow</p> }
+              @if (matches.length > candidates.length) { <p class="quick-add-more">{{ matches.length - candidates.length }} more · type to narrow</p> }
             </div>
           }
           @if (quickAddError) { <p class="map-form-error" role="alert">{{ quickAddError }}</p> }

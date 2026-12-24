@@ -1,3 +1,4 @@
+import { ListMotionDirective } from '../../../../shared/list-motion/list-motion.directive';
 import { isPlainRecordClick } from '../../../../shared/record-panel/record-click';
 import { IncrementalCharactersDirective } from '../incremental-characters.directive';
 import { Component, Input, Output, EventEmitter } from "@angular/core";
@@ -9,7 +10,7 @@ import { CharacterPortraitCardComponent } from "../../../../shared/character-por
 
 @Component({
     selector: "app-character-gallery-view",
-    imports: [IncrementalCharactersDirective, DragDropModule, CharacterPortraitCardComponent],
+    imports: [ListMotionDirective, IncrementalCharactersDirective, DragDropModule, CharacterPortraitCardComponent],
     templateUrl: "./character-gallery-view.component.html",
     styleUrls: ["./character-gallery-view.component.scss"]
 })
@@ -36,7 +37,7 @@ export class CharacterGalleryViewComponent {
   @Output() dragStarted = new EventEmitter<void>();
   @Output() dragEnded = new EventEmitter<void>();
 
-  private dragInProgress = false;
+  dragInProgress = false;
 
   /** Highlight by occurrence in the flattened nav list, not by character id. */
   isOccurrenceSelected(localIndex: number): boolean {

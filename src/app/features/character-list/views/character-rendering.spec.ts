@@ -80,7 +80,7 @@ for (const view of [CharacterGridViewComponent, CharacterListViewComponent]) {
       fixture.componentRef.setInput('selectedNavIndex', 101);
       fixture.detectChanges();
       tick(1000);
-      const cards: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.character-item'));
+      const cards: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.character-item[data-nav-index]'));
       expect(cards.map(card => card.dataset['characterId'])).toEqual(next.map(character => character.id));
       expect(cards.map(card => card.dataset['navIndex'])).toEqual(['100', '101', '102']);
       expect(cards[1]).toBe(firstCard);
@@ -104,6 +104,43 @@ for (const view of [CharacterGridViewComponent, CharacterListViewComponent]) {
       tick(5000);
       expect(rendered).not.toHaveBeenCalled();
     }));
+
+    it('fills the viewport on a filter change, then resumes slicing the remaining cards', async () => {
+      const fixture = TestBed.createComponent(view as typeof CharacterGridViewComponent);
+      const records = characters().slice(0, 1000);
+      const viewport = document.createElement('div');
+      viewport.style.cssText = 'height: 300px; width: 540px; overflow: auto';
+      fixture.nativeElement.before(viewport);
+      viewport.append(fixture.nativeElement);
+      try {
+        fixture.componentRef.setInput('characters', records.slice(0, 3));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const cards = () => [...viewport.querySelectorAll<HTMLElement>('[data-nav-index]')];
+
+        fixture.componentRef.setInput('characters', records);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const visibleBottom = viewport.getBoundingClientRect().bottom;
+        expect(cards().at(-1)!.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(visibleBottom);
+        expect(cards().length).toBeLessThanOrEqual(24);
+
+        // Wait for the animation interval and the next scheduled slice.
+        const scheduler = TestBed.inject(CharacterRenderScheduler);
+        const firstPass = cards().length;
+        await new Promise<void>(resolve => {
+          const subscription = scheduler.rendered$.subscribe(() => {
+            subscription.unsubscribe();
+            resolve();
+          });
+        });
+        expect(cards().length).toBeGreaterThan(firstPass);
+        expect(cards().length).toBeLessThanOrEqual(firstPass + 12);
+      } finally {
+        fixture.destroy();
+        viewport.remove();
+      }
+    });
 
     it('yields before creating all 2,000 cards and their CDK drags', () => {
       const fixture = TestBed.createComponent(view as typeof CharacterGridViewComponent);

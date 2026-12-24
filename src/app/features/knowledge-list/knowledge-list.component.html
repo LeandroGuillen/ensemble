@@ -63,7 +63,8 @@
     </div>
   </app-page-header>
 
-  <main>
+  <main [appListMotion]="[!loading && !errorMessage && totalVisible === 0]" appListMotionKind="empty"
+    [appListMotionDisabled]="loading || !!errorMessage">
     @if (creating) {
       <form class="create-panel" (ngSubmit)="submitNewNote()" aria-label="Create knowledge note">
         <div class="create-field">
@@ -134,7 +135,7 @@
         <button type="button" class="btn btn-secondary" (click)="refresh()">Try again</button>
       </div>
     } @else if (totalVisible === 0) {
-      <div class="empty">
+      <div class="empty" data-list-motion-key="true">
         <div class="empty-icon">
           <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#book-open" /></svg>
         </div>
@@ -173,10 +174,12 @@
           </button>
         }
       </div>
-    } @else {
-      <div class="knowledge-sections">
+    }
+    @if (!loading && !errorMessage) {
+      <div class="knowledge-sections" [appListMotion]="groups" [appListMotionKey]="groupMotionKey"
+        appListMotionKind="groups" [appListMotionMode]="groupBy">
         @for (group of groups; track group.key) {
-          <section class="type-section" [attr.aria-label]="group.label">
+          <section class="type-section" [attr.data-list-motion-key]="group.key" [attr.aria-label]="group.label">
             @if (collapsible) {
               <button
                 type="button"
@@ -198,10 +201,11 @@
             }
 
             @if (!group.collapsed) {
-              <div class="knowledge-grid">
+              <div class="knowledge-grid" [appListMotion]="group.items" [appListMotionKey]="noteMotionKey">
                 @for (item of group.items; track item.note.id) {
                   <a
                     class="knowledge-card"
+                    [attr.data-list-motion-key]="item.note.id"
                     [class.selected]="selectedIndex === item.flatIndex"
                     [attr.data-index]="item.flatIndex"
                     [routerLink]="['/knowledge/note']"

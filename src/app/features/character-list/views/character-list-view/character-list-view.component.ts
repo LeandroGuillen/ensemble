@@ -1,3 +1,4 @@
+import { ListMotionDirective } from '../../../../shared/list-motion/list-motion.directive';
 import { isPlainRecordClick } from '../../../../shared/record-panel/record-click';
 import { IncrementalCharactersDirective } from '../incremental-characters.directive';
 import { ProjectReadOnlyDirective } from '../../../../shared/project-read-only.directive';
@@ -23,7 +24,7 @@ const PROMPT_IMAGES_PER_ROW = 4;
 
 @Component({
     selector: 'app-character-list-view',
-    imports: [IncrementalCharactersDirective, ProjectReadOnlyDirective, DragDropModule, FadeOverflowDirective, ExcerptPipe, PromptImageComponent],
+    imports: [ListMotionDirective, IncrementalCharactersDirective, ProjectReadOnlyDirective, DragDropModule, FadeOverflowDirective, ExcerptPipe, PromptImageComponent],
     templateUrl: './character-list-view.component.html',
     styleUrls: ['./character-list-view.component.scss']
 })
@@ -58,7 +59,7 @@ export class CharacterListViewComponent implements OnInit {
   @Output() characterSelectionToggle = new EventEmitter<string>();
   @Output() dragStarted = new EventEmitter<void>();
   @Output() dragEnded = new EventEmitter<void>();
-  private dragInProgress = false;
+  dragInProgress = false;
 
   private promptsByCharacter = new Map<string, PromptFile[]>();
   creatingPromptFor: string | null = null;
