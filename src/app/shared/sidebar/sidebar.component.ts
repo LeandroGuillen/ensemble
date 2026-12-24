@@ -1,3 +1,5 @@
+import { ShelfNavComponent } from '../shelf-nav/shelf-nav.component';
+import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { ProjectReadOnlyDirective } from '../project-read-only.directive';
 import { Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -35,11 +37,12 @@ interface NavSection {
 
 @Component({
     selector: 'app-sidebar',
-    imports: [ProjectReadOnlyDirective, ],
+    imports: [ProjectReadOnlyDirective, ShelfNavComponent],
     templateUrl: './sidebar.component.html',
     styleUrls: ['./sidebar.component.scss']
 })
 export class SidebarComponent implements OnInit {
+  readonly navigationLayout = inject(NavigationLayoutService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly projectIconService = inject(ProjectIconService);
   private readonly pinnedBooks = inject(PinnedBooksService);

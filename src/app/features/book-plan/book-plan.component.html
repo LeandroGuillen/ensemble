@@ -1,13 +1,15 @@
 <div class="book-plan" [style.--book-color]="book?.color">
   <app-page-header [title]="bookTitle" class="centered-header">
+    @if (navigationLayout.layout === 'classic') {
     <a pageHeaderPrefix class="header-back-link" routerLink="/library" aria-label="Back to Books">
       <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-left" /></svg>
       <span>Books</span>
     </a>
+    }
     @if (book?.code) {
       <span pageHeaderPrefix class="book-code">{{ book?.code }}</span>
     }
-    @if (state) {
+    @if (state && navigationLayout.layout === 'classic') {
       <div pageHeaderCenter class="view-toggle view-toggle-text" role="tablist" aria-label="Book view">
         <button type="button" class="toggle-option" [class.active]="view === 'plan'" role="tab" [attr.aria-selected]="view === 'plan'" (click)="setView('plan')">Plan</button>
         <button type="button" class="toggle-option" [class.active]="view === 'timeline'" role="tab" [attr.aria-selected]="view === 'timeline'" (click)="setView('timeline')" title="Chapters in story time">Timeline</button>

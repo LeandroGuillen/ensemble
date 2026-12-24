@@ -55,3 +55,24 @@
   color: var(--color-text-primary);
   font-size: 0.875rem;
 }
+
+// A few older screens size their page to the viewport. Give them the space
+// left by the tabs (and the read-only banner) instead.
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  height: 0;
+}
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * > .character-list-container,
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * > .character-detail,
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * > .houses-page,
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * > .house-page,
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * > .cast-list,
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * > .cast-detail,
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * > .backstage-container,
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * > .library-management,
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * > .book-plan,
+:host ::ng-deep .app-main.with-scope-tabs > router-outlet + * > .timeline-page {
+  height: 100%;
+}

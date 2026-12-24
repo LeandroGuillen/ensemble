@@ -1,3 +1,5 @@
+import { ScopeTabsComponent } from './shared/scope-tabs/scope-tabs.component';
+import { NavigationLayoutService } from './core/services/navigation-layout.service';
 import { DestroyRef, ElementRef, Injector, NgZone, inject, Component, OnInit, HostListener, ViewChild } from "@angular/core";
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet, NavigationEnd } from "@angular/router";
@@ -26,11 +28,16 @@ import { PendingEditsService } from "./core/services/pending-edits.service";
 
 @Component({
     selector: "app-root",
-    imports: [TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
+    imports: [ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
     templateUrl: "./app.component.html",
     styleUrls: ["./app.component.scss"]
 })
 export class AppComponent implements OnInit {
+  readonly navigationLayout = inject(NavigationLayoutService);
+  get showScopeTabs(): boolean {
+    const path = this.router.url.split(/[?#]/)[0];
+    return this.hasProject && !this.isWelcomeScreen && path !== '/' && path !== '/project-selector' && path !== '/settings' && !path.startsWith('/settings/') && this.navigationLayout.layout === 'shelf';
+  }
   title = "Ensemble";
   @ViewChild(RouterOutlet) private outlet?: RouterOutlet;
   @ViewChild('mainContent') private mainContent?: ElementRef<HTMLElement>;
@@ -273,6 +280,11 @@ export class AppComponent implements OnInit {
     const skins = this.skinService.getAvailableSkins();
 
     this.commandPaletteService.replaceGroup('Appearance', [
+      ...(['shelf', 'classic'] as const).map(layout => ({
+        id: `navigation-layout-${layout}`, label: `Use ${layout} navigation`,
+        keywords: ['navigation', 'sidebar', 'layout', layout], group: 'Appearance',
+        action: () => this.navigationLayout.setLayout(layout),
+      })),
       ...themes.map((theme) => ({
         id: `theme-${theme.id}`,
         label: `Switch to ${theme.name}`,

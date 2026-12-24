@@ -1,0 +1,14 @@
+<nav class="scope-tabs" aria-label="Scope navigation" [style.--scope-color]="color">
+  <span class="scope-name" [title]="scopeName">{{ scopeName }}</span>
+  @for (tab of tabs; track tab.id) {
+    <a class="scope-tab" [class.divider]="tab.dividerBefore" [class.active]="active === tab.id"
+       [routerLink]="tab.commands || tab.path" [queryParams]="tab.queryParams || {}" [attr.aria-current]="active === tab.id ? 'page' : null">{{ tab.label }}</a>
+    @if (tab.id === 'houses' && scope.kind === 'world' && active === 'houses') {
+      <span class="house-switch" aria-label="Houses view">
+        <a routerLink="/houses" [class.selected]="!isHierarchy" [attr.aria-current]="!isHierarchy ? 'page' : null">Houses</a>
+        <span aria-hidden="true">|</span>
+        <a routerLink="/hierarchies" [class.selected]="isHierarchy" [attr.aria-current]="isHierarchy ? 'page' : null">Hierarchies</a>
+      </span>
+    }
+  }
+</nav>

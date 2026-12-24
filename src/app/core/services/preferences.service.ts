@@ -6,12 +6,22 @@ import { Injectable } from '@angular/core';
  * Provides type-safe access to localStorage with proper serialization.
  */
 /** Character list views; `prompts` is the List view with each character's linked prompts. */
+export type NavigationLayout = 'shelf' | 'classic';
+
 export type CharacterViewMode = 'grid' | 'list' | 'compact' | 'gallery' | 'prompts';
 
 @Injectable({
   providedIn: 'root'
 })
 export class PreferencesService {
+  getNavigationLayout(): NavigationLayout {
+    return localStorage.getItem('navigationLayout') === 'classic' ? 'classic' : 'shelf';
+  }
+
+  setNavigationLayout(layout: NavigationLayout): void {
+    localStorage.setItem('navigationLayout', layout);
+  }
+
   // Character list view preferences
   getViewMode(): CharacterViewMode {
     return (localStorage.getItem('characterViewMode') as any) || 'grid';

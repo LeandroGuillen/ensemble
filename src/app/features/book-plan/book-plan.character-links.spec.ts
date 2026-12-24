@@ -130,7 +130,7 @@ describe('Book plan character linking text', () => {
           CharacterPickerService, CharacterService, ElectronService, LoggingService,
           MetadataService, NotificationService, ProjectService, WikiLinkTargetsService,
           CommandPaletteService, PinnedBooksService].map(provide => ({ provide, useValue: {} })),
-        { provide: PreferencesService, useValue: { getPlanOutlineSide: () => 'left' } },
+        { provide: PreferencesService, useValue: { getPlanOutlineSide: () => 'left', getNavigationLayout: () => 'classic' } },
       ],
     });
     TestBed.overrideComponent(BookPlanComponent, {

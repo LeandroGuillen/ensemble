@@ -84,6 +84,26 @@ describe('WorldMapComponent', () => {
   const background = { file: 'assets/maps/coast.svg', name: 'Coast.svg', x: -50000, y: -25000,
     width: 100000, height: 50000, opacity: 0.75, visible: true };
 
+  it('follows the book query, keeps it when opening a place, and rolls back a rejected filter change', async () => {
+    const route = TestBed.inject(ActivatedRoute);
+    (route.snapshot as any).queryParamMap = convertToParamMap({ map: 'world', book: 'b1' });
+    const a = { ...loc('a', 'A'), books: ['b1'] };
+    const b = { ...loc('b', 'B'), books: ['b2'] };
+    locations$.next([a, b]);
+    setState(emptyWorldMap());
+    await render();
+    expect(component.filteredLocations.map(place => place.id)).toEqual(['a']);
+    await component.openLocation(a);
+    expect(router.navigate).toHaveBeenCalledWith(['/location', 'a'], jasmine.objectContaining({ queryParamsHandling: 'merge' }));
+    (route.snapshot as any).queryParamMap = convertToParamMap({ map: 'world', book: 'b2' });
+    router.events.next(new NavigationEnd(1, '/locations?book=b2', '/locations?book=b2'));
+    expect(component.filteredLocations.map(place => place.id)).toEqual(['b']);
+    router.navigate.and.resolveTo(false);
+    await component.setBookFilter('b1');
+    expect(router.navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { book: 'b1' }, queryParamsHandling: 'merge' }));
+    expect(component.selectedBook).toBe('b2');
+  });
+
   it('draws an area without creating a pin and supports cancellation and removal', async () => {
     const location = loc('region', 'The North', 'region');
     locations$.next([location]);
@@ -1560,6 +1580,33 @@ describe('Locations map navigation guard', () => {
     }
     expect(load).toHaveBeenCalledTimes(1);
     expect(backgroundImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a book through location navigation and guards book-filter changes', async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter(['locations', 'location/:id'].map(path => ({
+        path, component: WorldMapComponent, data: { mapCanvas: true },
+        canDeactivate: [locationEditorGuard], runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const,
+      }))),
+      { provide: RouteReuseStrategy, useClass: MapRouteReuseStrategy },
+      { provide: WorldMapService, useValue: { state$: new BehaviorSubject(null), load: async () => {} } },
+      { provide: LocationService, useValue: { getLocations: () => new BehaviorSubject([]), loadLocations: async () => {} } },
+      { provide: ProjectService, useValue: { getCurrentProject: () => ({ path: '/fiction' }) } },
+      { provide: NotificationService, useValue: { showError: () => {} } },
+      { provide: LoggingService, useValue: { error: () => {} } },
+    ] });
+    TestBed.overrideComponent(WorldMapComponent, { set: { template: '<svg #canvas></svg>', imports: [] } });
+    const harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl('/locations?book=b1', WorldMapComponent);
+    await component.openLocation(loc('a', 'Town'));
+    const router = TestBed.inject(Router);
+    expect(router.url).toContain('book=b1');
+    const leave = jasmine.createSpy('canLeave').and.resolveTo(false);
+    component.details = { canLeave: leave } as any;
+    await component.setBookFilter('b2');
+    expect(leave).toHaveBeenCalled();
+    expect(router.url).toContain('book=b1');
+    expect(component.selectedBook).toBe('b1');
   });
 
   it('protects unsaved sidebar edits when selecting another location and when closing', async () => {

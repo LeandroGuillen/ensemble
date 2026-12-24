@@ -28,6 +28,7 @@ describe('SidebarComponent adaptive layout and current section', () => {
   };
 
   beforeEach(async () => {
+    localStorage.setItem('navigationLayout', 'classic');
     localStorage.removeItem('sidebar-collapsed');
     width = 1440;
     spyOnProperty(window, 'innerWidth', 'get').and.callFake(() => width);
@@ -53,7 +54,7 @@ describe('SidebarComponent adaptive layout and current section', () => {
     }).compileComponents();
   });
 
-  afterEach(() => localStorage.removeItem('sidebar-collapsed'));
+  afterEach(() => { localStorage.removeItem('sidebar-collapsed'); localStorage.removeItem('navigationLayout'); });
 
   it('without a saved choice follows the window width on every resize, not only at start-up', () => {
     width = 1200;

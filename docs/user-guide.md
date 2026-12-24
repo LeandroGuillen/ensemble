@@ -20,6 +20,18 @@ To explore before writing anything, open the bundled
 checkout, it opens as a writable copy in Ensemble's user data folder, so the
 checkout stays unchanged.
 
+## Navigation
+
+The sidebar shelf starts with **The World**, followed by your books grouped by
+series. Select a book or the world, then use the tabs above the page to open
+People, Places and Houses. Books also have Plan and Timeline tabs; the world has
+History, and its Houses tab offers Hierarchies. Your current tab stays selected
+when you move between books where possible. **More** holds the remaining pages.
+With many series, fold them by their names; pinned books stay visible.
+
+In Settings → Appearance, choose **Navigation layout** to switch between the
+shelf and the classic sidebar. This choice is saved on this computer.
+
 ## People: Characters, Lore and drafts
 
 - **Characters** are your main cast: full profiles with a category, tags,
@@ -66,13 +78,10 @@ a character **per book**:
 - per-book **category**, **tags** and **portrait** overrides change how they
   look in that book without altering their main profile.
 
-**Pin** a book from its page (the Pin button in the header), or drag it from the
-Books page onto the sidebar, to keep it in the
-sidebar, just above the Story section. The card shows the book's status and how
-many of its planned chapters are drafted (updated when you come back to the
-window), with shortcuts to its plan and its
-story time. Pin more books and they appear as small chips on the card; clicking
-one opens it and makes it the card's book. Hover the card to unpin.
+**Pin** a book from its page or drag it from the Books page onto the shelf.
+Pinned books show a pin and remain visible when their series is folded. The
+current book's open cover shows its status and drafted chapter progress. In the
+classic sidebar, pinned books appear on a card above the Story section.
 
 While a book is pinned, the Characters toolbar has a button with that book's
 code next to **Filters**: click it to show only the characters in the current
@@ -95,7 +104,7 @@ Characters belong to one or more Houses across your world's history.
 
 ## World map
 
-The **World map** (sidebar, under Locations) answers "what is near what?".
+The **World map** (the Places tab) answers "what is near what?".
 Double-click an empty spot to add a place right there: the popover lists
 locations not yet on this map (filter them with the type icons or by typing a
 name), and typing a new name offers **Create "…" here**. Right-click an empty
@@ -144,7 +153,7 @@ so they travel with your files and diff cleanly in Git.
 
 ## Timeline
 
-The **Timeline** page (sidebar → Timeline) shows your world's history in two views,
+The **Timeline** page (The World → History) shows your world's history in two views,
 both using the project's own calendar (Settings → Timeline: month names and lengths,
 a name and a year suffix such as *CR*). Dates are written `322`, `322-03` (a month),
 `322-03-09` (a day) or `c. 322` (approximate); ranges use `→`.
@@ -169,7 +178,7 @@ written back to the plan.
 
 ## Hierarchies
 
-Open **Hierarchies** under **World** in the sidebar, or search the Command Palette
+Open **Hierarchies** from The World → Houses, or search the Command Palette
 by page or hierarchy name. Create a hierarchy for a pantheon, guild, or other
 ranked group. The hierarchy selector lets you switch, rename, duplicate, or
 delete a hierarchy. A duplicate has its own tiers, placements, and links.
