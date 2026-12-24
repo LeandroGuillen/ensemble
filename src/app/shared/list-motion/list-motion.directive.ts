@@ -20,6 +20,7 @@ interface Frame {
   bounds: Bounds;
   cards: Map<string, Snapshot>;
   leavingCards: number;
+  styles: HTMLStyleElement[];
 }
 
 interface Effect {
@@ -220,7 +221,7 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
     return ready;
   }
 
-  plan(): { effects: Effect[]; origin?: Bounds; width?: number; visible: number } {
+  plan(): { effects: Effect[]; origin?: Bounds; width?: number; visible: number; styles?: HTMLStyleElement[] } {
     const old = this.before;
     this.before = undefined;
     if (this.destroyed || this.disabled || this.reduced.matches || !this.host.isConnected) {
@@ -266,10 +267,10 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
           : [{ opacity: card.opacity }, { opacity: 0 }],
       });
     }
-    return { effects, origin: old.bounds, width: next.width, visible };
+    return { effects, origin: old.bounds, width: next.width, visible, styles: old.styles };
   }
 
-  play({ effects, origin, width }: ReturnType<ListMotionDirective['plan']>): void {
+  play({ effects, origin, width, styles }: ReturnType<ListMotionDirective['plan']>): void {
     for (const effect of effects) {
       const { node, frames, delay, leaving, rect } = effect;
       if (leaving !== undefined && rect && origin) {
@@ -291,6 +292,10 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
       });
       this.running.set(node, animation);
       animation.onfinish = () => this.cancel(node);
+    }
+    // Angular drops a component's stylesheet with its last instance. The copies still need it.
+    for (const style of styles ?? []) {
+      if (!style.isConnected) this.layer?.element.append(style.cloneNode(true));
     }
     if (effects.length && width !== undefined) this.watch(width);
   }
@@ -326,7 +331,8 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
         }
       }
     }
-    return { width, bounds, cards, leavingCards };
+    const styles = next ? Array.from(this.host.ownerDocument.head.querySelectorAll('style')) : [];
+    return { width, bounds, cards, leavingCards, styles };
   }
 
   private leavingLayer(bounds: Bounds): NonNullable<ListMotionDirective['layer']> {

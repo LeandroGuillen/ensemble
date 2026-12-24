@@ -3,19 +3,27 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ListMotionDirective } from './list-motion.directive';
 
 @Component({
-  imports: [ListMotionDirective],
+  selector: 'app-motion-picture',
+  template: '<i></i>',
+  styles: 'i { display: block; width: 12px; height: 12px; }',
+})
+class MotionPicture {}
+
+@Component({
+  imports: [ListMotionDirective, MotionPicture],
   template: `
     <div [appListMotion]="items" [appListMotionMode]="mode" [appListMotionKind]="kind"
       style="display: grid; grid-template-columns: repeat(3, 80px); gap: 4px">
       @for (item of items; track item.id) {
         <button [attr.data-list-motion-key]="item.id" [attr.data-nav-index]="$index"
-          style="height: 30px">{{ item.label }}</button>
+          style="height: 30px">{{ item.label }}@if (pictures) {<app-motion-picture />}</button>
       }
     </div>
   `,
 })
 class MotionHost {
   @Input() items = ['a', 'b', 'c'].map(id => ({ id, label: id }));
+  @Input() pictures = false;
   @Input() mode = 'grid';
   @Input() kind: 'cards' | 'groups' | 'empty' = 'cards';
 }
@@ -136,6 +144,17 @@ describe(ListMotionDirective.name, () => {
     expect(animate).not.toHaveBeenCalled();
     await update(...ids.reverse());
     expect(animate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the styles of leaving cards when the last one goes', async () => {
+    fixture.componentRef.setInput('pictures', true);
+    await update('a', 'b', 'c');
+    const styles = document.querySelectorAll('style').length;
+    await update();
+    expect(getComputedStyle(copy()!.querySelector('i')!).width).toBe('12px');
+    for (const call of animate.calls.all()) finish(call.returnValue);
+    expect(host.children.length).toBe(0);
+    expect(document.querySelectorAll('style').length).toBe(styles - 1);
   });
 
   it('cleans up motion when destroyed', async () => {
