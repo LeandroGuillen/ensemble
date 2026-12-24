@@ -76,6 +76,8 @@ describe('Reference cleanup snapshots', () => {
             useValue: {
               currentProject$: project$,
               getCurrentProject: () => project$.value,
+              getHousesFolder: () => 'houses',
+              getHousesFolderPath: () => `${project$.value.path}/houses`,
             },
           },
           {
@@ -361,6 +363,8 @@ describe('Reference cleanup snapshots', () => {
               getCurrentPinboard: () => project$.value?.metadata.pinboards?.[0] || null,
               getPinboards: () => project$.value?.metadata.pinboards || [],
               getCastsFolderPath: () => `${PROJECT_PATH}/casts`,
+              getHousesFolder: () => 'houses',
+              getHousesFolderPath: () => `${PROJECT_PATH}/houses`,
               updateMetadata: jasmine.createSpy('updateMetadata').and.callFake(async (metadata: any) => {
                 const project = project$.value!;
                 project.metadata = { ...project.metadata, ...metadata };

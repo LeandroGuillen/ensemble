@@ -12,7 +12,6 @@ import { requireProject } from '../../utils/project.utils';
 import { ElectronService } from '../electron.service';
 import { ProjectService } from '../project.service';
 import {
-  COMFY_WORKFLOWS_DIR,
   ComfyUiProvider,
   describeComfyWorkflowIncompatibility,
   resolveComfyWorkflowPath,
@@ -97,15 +96,14 @@ export class ImageGenerationService {
     return await this.provider(settings).listWorkflows();
   }
 
-  /** Absolute path to the project's `comfyui-workflows/` folder. */
+  /** Absolute path to the project's configured ComfyUI workflows folder. */
   getComfyWorkflowsDirectory(): string {
-    const project = requireProject(this.projectService.getCurrentProject());
-    return pathJoin(project.path, COMFY_WORKFLOWS_DIR);
+    return this.projectService.getWorkflowsFolderPath();
   }
 
   /**
    * Open a file picker, validate the selected ComfyUI API workflow, and copy it
-   * into the project's `comfyui-workflows/` folder. Returns null if cancelled.
+   * into the project's configured ComfyUI workflows folder. Returns null if cancelled.
    */
   async pickAndImportComfyWorkflow(): Promise<ImageWorkflow | null> {
     const sourcePath = await this.electronService.selectJson();
@@ -140,7 +138,7 @@ export class ImageGenerationService {
 
     const mkdir = await this.electronService.createDirectory(workflowsDir);
     if (!mkdir.success) {
-      throw new Error(mkdir.error || 'Could not create comfyui-workflows folder');
+      throw new Error(mkdir.error || `Could not create ${this.projectService.getWorkflowsFolder()} folder`);
     }
 
     const destName = await this.findAvailableWorkflowFilename(workflowsDir, filename);
@@ -272,7 +270,7 @@ export class ImageGenerationService {
         return new GeminiImageProvider(this.electronService, settings.gemini || { apiKey: '' });
       case 'comfyui': {
         const project = this.projectService.getCurrentProject();
-        const workflowsDir = project ? pathJoin(project.path, COMFY_WORKFLOWS_DIR) : '';
+        const workflowsDir = project ? this.projectService.getWorkflowsFolderPath() : '';
         return new ComfyUiProvider(
           this.electronService,
           settings.comfyui?.baseUrl || defaultImageGenerationSettings().comfyui!.baseUrl,

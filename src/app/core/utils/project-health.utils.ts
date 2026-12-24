@@ -6,10 +6,12 @@ import { Location } from '../interfaces/location.interface';
 import { House } from '../interfaces/house.interface';
 import { Cast, ProjectMetadata } from '../interfaces/project.interface';
 import { PlotBoard } from '../interfaces/plot-board.interface';
+import { DEFAULT_HOUSES_FOLDER } from '../constants/project.constants';
 export interface HealthDocument { name: string; content: string; route: string[]; queryParams?: Record<string, string>; }
 export interface HealthSnapshot {
   metadata: ProjectMetadata; characters: Character[]; drafts: Character[]; locations: Location[];
   houses: House[]; casts: Cast[]; boards: { path: string; board: PlotBoard }[]; documents: HealthDocument[];
+  housesFolder?: string;
 }
 export interface HealthFix { kind: 'house' | 'cast' | 'pinboard' | 'thread' | 'pov' | 'plan'; owner: string; field: string; missing: string; }
 export interface HealthFinding extends HealthDocument { group: string; message: string; fix?: HealthFix; }
@@ -19,7 +21,7 @@ export function checkProjectHealth(data: HealthSnapshot): HealthFinding[] {
   const collections: WikiLinkCollection[] = [
     { targets: data.characters, folder: settings.charactersFolder || 'characters', route: 'character', singular: 'Character' },
     { targets: data.locations, folder: settings.locationsFolder || 'locations', route: 'location', singular: 'Location' },
-    { targets: data.houses, folder: 'houses', route: 'house', singular: 'House' },
+    { targets: data.houses, folder: data.housesFolder || DEFAULT_HOUSES_FOLDER, route: 'house', singular: 'House' },
     { targets: data.drafts, folder: settings.charactersFolder || 'characters', route: 'character-draft', singular: 'Draft', secondary: true },
   ];
   const documents: HealthDocument[] = [...data.documents];

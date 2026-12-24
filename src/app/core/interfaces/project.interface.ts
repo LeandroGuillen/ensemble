@@ -221,6 +221,12 @@ export interface ProjectSettings {
   locationsFolder?: string;
   /** Relative path from project root for prompt files (default: 'prompts') */
   promptsFolder?: string;
+  /** Relative path from project root for House files (default: 'houses') */
+  housesFolder?: string;
+  /** Relative path from project root for ComfyUI workflow files (default: 'comfyui-workflows') */
+  workflowsFolder?: string;
+  /** Relative path from project root for knowledge notes (default: 'worldbuilding') */
+  knowledgeFolder?: string;
   /** Relative path from project root for the casts folder (default: 'characters/casts') */
   castsFolder?: string;
   /** Relative path from project root for the names/list file (default: 'characters/names.md') */

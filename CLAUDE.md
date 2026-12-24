@@ -144,16 +144,17 @@ project-folder/
 ├── ensemble.json           # Project metadata: categories, tags, settings (incl. calendar), lastSession, pinboards, pinnedBookIds
 ├── chronicle.md            # Timeline chronicle: `#` eras, `## <date> · <title>` entries (path configurable)
 ├── .ensemble-trash/        # Staged deletes before OS trash (exclude from backups/exports)
-├── comfyui-workflows/      # ComfyUI API-format workflow JSON (optional; image generation)
+├── comfyui-workflows/      # ComfyUI API-format workflow JSON (optional; image generation; path configurable)
 ├── world-map.md            # World map: location pins and roads (created on first pin)
 ├── hierarchies.md          # Named hierarchies with tiers, nodes, and links (created on first save)
 ├── locations/              # Location files (recursively scanned)
 │   └── _<slug>.md          # Location file (e.g., "_grey-harbor.md")
 ├── prompts/                # Prompt files in any subfolders (configurable; see docs/data-format.md)
 │   └── _images/            # Images attached from outside the project
-├── houses/                 # House folders (one folder per House)
+├── houses/                 # House folders (one folder per House; path configurable)
 │   └── <house-slug>/
 │       └── <house-slug>.md # House frontmatter + Markdown history
+├── worldbuilding/          # Knowledge notes (path configurable)
 ├── characters/             # Configurable character root
 │   ├── <character-slug>/
 │   │   ├── <character-slug>.md

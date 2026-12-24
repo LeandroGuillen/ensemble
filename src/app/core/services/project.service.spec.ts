@@ -723,6 +723,46 @@ describe('ProjectService', () => {
     });
   });
 
+  describe('configurable base folders', () => {
+    const open = async (settings: Partial<ProjectMetadata['settings']> = {}) => {
+      const metadata = createValidMetadata();
+      metadata.settings = { ...metadata.settings, ...settings };
+      electronService.isDirectory.and.resolveTo(true);
+      electronService.fileExists.and.callFake(async (p: string) => p.endsWith('/ensemble.json'));
+      electronService.readFile.and.resolveTo({ success: true, content: JSON.stringify(metadata) });
+      electronService.createDirectory.and.resolveTo({ success: true });
+      electronService.writeFileAtomic.and.resolveTo({ success: true });
+      await service.loadProject('/p');
+    };
+
+    it('uses the default folders when the settings are absent', async () => {
+      await open();
+      expect(service.getHousesFolder()).toBe('houses');
+      expect(service.getHousesFolderPath()).toBe('/p/houses');
+      expect(service.getWorkflowsFolderPath()).toBe('/p/comfyui-workflows');
+      expect(service.getKnowledgeFolderPath()).toBe('/p/worldbuilding');
+    });
+
+    it('uses configured folders and normalizes messy slashes', async () => {
+      await open({
+        housesFolder: ' //Noble//Houses/ ',
+        workflowsFolder: ' //flows//comfy/ ',
+        knowledgeFolder: ' //notes//world/ ',
+      });
+      expect(service.getHousesFolder()).toBe('Noble/Houses');
+      expect(service.getHousesFolderPath()).toBe('/p/Noble/Houses');
+      expect(service.getWorkflowsFolderPath()).toBe('/p/flows/comfy');
+      expect(service.getKnowledgeFolderPath()).toBe('/p/notes/world');
+    });
+
+    it('falls back to defaults for blank folder settings', async () => {
+      await open({ housesFolder: '  ', workflowsFolder: ' ', knowledgeFolder: '' });
+      expect(service.getHousesFolder()).toBe('houses');
+      expect(service.getWorkflowsFolderPath()).toBe('/p/comfyui-workflows');
+      expect(service.getKnowledgeFolderPath()).toBe('/p/worldbuilding');
+    });
+  });
+
   describe('recent projects', () => {
     it('should get recent projects', async () => {
       electronService.getRecentProjects.and.returnValue(Promise.resolve([

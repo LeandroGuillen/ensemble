@@ -18,6 +18,7 @@ import { ElectronService } from './electron.service';
 import { LoggingService } from './logging.service';
 import { pathBasename, pathJoin } from '../utils/path.utils';
 import { Character } from '../interfaces/character.interface';
+import { DEFAULT_HOUSES_FOLDER } from '../constants/project.constants';
 
 const EMPTY_INDEX: BacklinkIndex = { byTargetId: {}, excluded: [] };
 
@@ -132,7 +133,7 @@ export class BacklinkService {
       const collections: WikiLinkCollection[] = [
         { targets: reference, folder: settings?.charactersFolder || 'characters', route: 'character', singular: 'Character' },
         { targets: locations, folder: settings?.locationsFolder || 'locations', route: 'location', singular: 'Location' },
-        { targets: houses, folder: 'houses', route: 'house', singular: 'House' },
+        { targets: houses, folder: project ? this.projects.getHousesFolder() : DEFAULT_HOUSES_FOLDER, route: 'house', singular: 'House' },
         // Drafts are link targets too, set up exactly as in WikiLinkTargetsService so
         // "Mentioned in" agrees with the editors.
         { targets: drafts, folder: settings?.charactersFolder || 'characters', route: 'character-draft', singular: 'Draft', secondary: true },

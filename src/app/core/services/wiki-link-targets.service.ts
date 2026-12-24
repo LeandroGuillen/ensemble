@@ -7,6 +7,7 @@ import { HouseService } from './house.service';
 import { LocationService } from './location.service';
 import { LoggingService } from './logging.service';
 import { ProjectService } from './project.service';
+import { DEFAULT_HOUSES_FOLDER } from '../constants/project.constants';
 
 export type WikiLinkRoute = 'character' | 'location' | 'house';
 
@@ -67,7 +68,7 @@ export class WikiLinkTargetsService {
         const collections: WikiLinkCollection[] = [
           { targets: characters, folder: settings?.charactersFolder || 'characters', route: 'character', singular: 'Character' },
           { targets: locations, folder: settings?.locationsFolder || 'locations', route: 'location', singular: 'Location' },
-          { targets: houses, folder: 'houses', route: 'house', singular: 'House' },
+          { targets: houses, folder: project ? this.projects.getHousesFolder() : DEFAULT_HOUSES_FOLDER, route: 'house', singular: 'House' },
           // Every existing note is a valid link target (Obsidian-style), so drafts
           // link like any other note; they stay out of all other character consumers.
           // Their paths are relative to the characters folder (`characters/@drafts/x/x`), and a

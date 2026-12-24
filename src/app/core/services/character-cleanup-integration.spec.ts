@@ -121,6 +121,8 @@ describe('Character Cleanup Integration (Real DI)', () => {
             getCurrentProject: () => project$.value,
             getCurrentPinboard: () => project$.value?.metadata?.pinboards?.[0] || null,
             getCharactersFolderPath: () => '/test/project/characters',
+            getHousesFolder: () => 'houses',
+            getHousesFolderPath: () => '/test/project/houses',
             // No prompts folder on disk (fileExists is false): prompt cleanup is a no-op.
             getPromptsFolderPath: () => '/test/project/prompts',
             getDefaultCharacterStyle: () => 'default',

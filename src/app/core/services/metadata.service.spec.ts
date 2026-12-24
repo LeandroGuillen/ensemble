@@ -37,7 +37,7 @@ describe('MetadataService', () => {
 
   beforeEach(() => {
     const electronSpy = jasmine.createSpyObj('ElectronService', ['isElectron', 'readDirectoryRecursive', 'readFile', 'writeFile', 'writeFileAtomic', 'stageForTrash']);
-    const projectSpy = jasmine.createSpyObj('ProjectService', ['getCurrentProject', 'updateMetadata', 'getCharactersFolderPath', 'getLocationsFolderPath'], {
+    const projectSpy = jasmine.createSpyObj('ProjectService', ['getCurrentProject', 'updateMetadata', 'getCharactersFolderPath', 'getLocationsFolderPath', 'getHousesFolderPath'], {
       currentProject$: new BehaviorSubject<Project | null>(null)
     });
     const castSpy = jasmine.createSpyObj('CastService', ['createCast', 'updateCast', 'deleteCast']);
@@ -63,6 +63,7 @@ describe('MetadataService', () => {
     projectService.updateMetadata.and.returnValue(Promise.resolve());
     projectService.getCharactersFolderPath.and.returnValue('/test/project/characters');
     projectService.getLocationsFolderPath.and.returnValue('/test/project/locations');
+    projectService.getHousesFolderPath.and.returnValue('/test/project/houses');
     electronService.readDirectoryRecursive.and.returnValue(Promise.resolve({ success: true, files: [] }));
   });
 

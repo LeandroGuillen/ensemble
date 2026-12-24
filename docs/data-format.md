@@ -19,7 +19,8 @@ under the usual draft priority rules. Explicit file paths can disambiguate share
 
 ## Houses
 
-Houses are stored under `houses/`, one folder per House. The main Markdown file
+Houses are stored under the Houses folder (`settings.housesFolder`, default
+`houses/`), one folder per House. The main Markdown file
 has `type: house` in its YAML frontmatter. Crests use the same project image
 references as character thumbnails. Membership is stored in the House's
 `characterIds`; characters may belong to multiple Houses, regardless of book.

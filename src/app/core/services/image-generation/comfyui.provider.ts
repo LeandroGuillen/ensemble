@@ -17,13 +17,10 @@ interface ComfyApiNode {
 
 type ComfyApiPrompt = Record<string, ComfyApiNode>;
 
-/** Project-relative folder that stores uploaded ComfyUI API workflows. */
-export const COMFY_WORKFLOWS_DIR = 'comfyui-workflows';
-
 /**
  * Image generation via a local/self-hosted ComfyUI server.
  *
- * Workflows are stored in the Ensemble project under `comfyui-workflows/`.
+ * Workflows are stored in the Ensemble project's configured ComfyUI workflows folder.
  * Compatible workflows expose nodes titled "Positive Prompt" and "Negative Prompt"
  * (StringConcatenate, CLIPTextEncode, or PrimitiveString*). For StringConcatenate,
  * Ensemble writes the character prompt into `string_b` and keeps `string_a` as the

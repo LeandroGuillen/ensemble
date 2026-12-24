@@ -8,7 +8,7 @@ import {
   ReferenceRestoreResult,
 } from '../interfaces/reference-snapshot.interface';
 import { ProjectValidator } from '../validators/project.validator';
-import { pathBasename, pathJoin } from '../utils/path.utils';
+import { pathBasename } from '../utils/path.utils';
 import { slugify } from '../utils/slug.utils';
 import { parseMarkdown, generateMarkdown } from '../utils/markdown.utils';
 import {
@@ -1293,7 +1293,7 @@ export class MetadataService {
         },
       },
       {
-        path: pathJoin(this.currentProjectPath, 'houses'),
+        path: this.projectService.getHousesFolderPath(),
         pattern: '*.md',
         label: 'House',
         transform: (frontmatter: Record<string, unknown>) => {

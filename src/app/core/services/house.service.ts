@@ -61,8 +61,8 @@ export class HouseService {
       }
     });
     watcher.fileChanges$.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (!event || !this.projectPath) return;
-      const root = pathJoin(this.projectPath, 'houses').replace(/\\/g, '/') + '/';
+      if (!event || !this.projectPath || !this.projects.getCurrentProject()) return;
+      const root = pathJoin(this.projectPath, this.projects.getHousesFolder()).replace(/\\/g, '/') + '/';
       if (event.path.replace(/\\/g, '/').startsWith(root) && event.filename.endsWith('.md')) {
         void this.loadHouses(true).catch(error => this.logger.error('Failed to reload houses', error));
       }
@@ -75,7 +75,7 @@ export class HouseService {
   async readHealthSnapshot(): Promise<House[]> {
     const project = this.projects.getCurrentProject();
     if (!project) return [];
-    const root = pathJoin(project.path, 'houses');
+    const root = this.projects.getHousesFolderPath();
     if (!(await this.electron.fileExists(root))) return [];
     const scan = await this.electron.readDirectoryRecursive(root, '*.md');
     if (!scan.success || !scan.files) throw new Error(scan.error || 'Could not read Houses.');
@@ -125,10 +125,19 @@ export class HouseService {
     return this.serial(() => this.load(projectPath, force));
   }
 
+  /** Reload from the currently configured Houses folder after the setting changes. */
+  async forceReloadHouses(): Promise<void> {
+    this.loaded = false;
+    const projectPath = this.projects.getCurrentProject()?.path;
+    if (!projectPath) return;
+    this.subject.next([]);
+    await this.loadHouses(true);
+  }
+
   private async load(projectPath: string, force = false): Promise<void> {
     if (projectPath !== this.projects.getCurrentProject()?.path) return;
     if (this.loaded && !force && this.projectPath === projectPath) return;
-    const root = pathJoin(projectPath, 'houses');
+    const root = this.projects.getHousesFolderPath();
     const readOnly = !!this.projects.getCurrentProject()?.readOnly;
     if (!readOnly) assertIpcSuccess(await this.electron.createDirectory(root), 'Create houses folder');
     if (readOnly && !(await this.electron.fileExists(root))) {
@@ -179,7 +188,7 @@ export class HouseService {
       if (projectPath !== this.projects.getCurrentProject()?.path) throw new Error('The project changed.');
       const id = generateId();
       const slug = asciiSlugify(data.name) || 'house';
-      const root = pathJoin(projectPath, 'houses');
+      const root = this.projects.getHousesFolderPath();
       let folder = slug;
       if (await this.electron.fileExists(pathJoin(root, folder))) folder = `${slug}-${id}`;
       assertIpcSuccess(await this.electron.createDirectory(pathJoin(root, folder)), 'Create house folder');

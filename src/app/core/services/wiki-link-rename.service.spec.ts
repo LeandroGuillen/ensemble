@@ -30,7 +30,7 @@ describe('WikiLinkRenameService', () => {
     modal.confirm.and.resolveTo(true);
     TestBed.configureTestingModule({ providers: [
       { provide: ElectronService, useValue: electron },
-      { provide: ProjectService, useValue: { getCurrentProject: () => ({ path: '/project', metadata: { settings: {} } }) } },
+      { provide: ProjectService, useValue: { getCurrentProject: () => ({ path: '/project', metadata: { settings: {} } }), getHousesFolder: () => 'houses' } },
       { provide: ModalService, useValue: modal },
       { provide: WikiLinkTargetsService, useValue: { targets$: () => of(buildWikiLinkTargets([{ folder: 'characters', route: 'character', singular: 'Character', targets: [old, { ...saved(), id: 'new' }] }])) } },
       { provide: CharacterService, useValue: { forceReloadCharacters: async () => {} } },
@@ -142,7 +142,7 @@ describe('WikiLinkRenameService name conflicts', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [
       { provide: ElectronService, useValue: electron },
-      { provide: ProjectService, useValue: { getCurrentProject: () => ({ path: '/project', metadata: { settings: {} } }) } },
+      { provide: ProjectService, useValue: { getCurrentProject: () => ({ path: '/project', metadata: { settings: {} } }), getHousesFolder: () => 'houses' } },
       { provide: ModalService, useValue: modal },
       { provide: WikiLinkTargetsService, useValue: { targets$: () => of(buildWikiLinkTargets(collections)) } },
       { provide: CharacterService, useValue: { forceReloadCharacters: async () => {} } },

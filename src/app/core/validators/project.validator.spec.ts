@@ -510,5 +510,47 @@ describe('ProjectValidator', () => {
       expect(result.isValid).toBe(false);
       expect(result.errors.some(e => e.field === 'defaultCategory' && e.code === 'REQUIRED_FIELD')).toBe(true);
     });
+
+    it('accepts the Houses, Workflows and Knowledge folders', () => {
+      const result = ProjectValidator.validateProjectSettings({
+        defaultCategory: 'main-character',
+        housesFolder: 'noble-houses',
+        workflowsFolder: 'flows/comfy',
+        knowledgeFolder: 'notes/world',
+      });
+      expect(result.isValid).toBe(true);
+    });
+
+    for (const [field, label] of [
+      ['housesFolder', 'Houses'],
+      ['workflowsFolder', 'Workflows'],
+      ['knowledgeFolder', 'Knowledge'],
+    ] as const) {
+      it(`rejects a parent path in ${field}`, () => {
+        const result = ProjectValidator.validateProjectSettings({
+          defaultCategory: 'main-character',
+          [field]: '../outside',
+        });
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain(jasmine.objectContaining({
+          field,
+          code: 'INVALID_VALUE',
+          message: `${label} folder cannot contain parent path (..)`,
+        }));
+      });
+
+      it(`rejects invalid characters in ${field}`, () => {
+        const result = ProjectValidator.validateProjectSettings({
+          defaultCategory: 'main-character',
+          [field]: 'bad:name',
+        });
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain(jasmine.objectContaining({
+          field,
+          code: 'INVALID_VALUE',
+          message: `${label} folder contains invalid characters`,
+        }));
+      });
+    }
   });
 });

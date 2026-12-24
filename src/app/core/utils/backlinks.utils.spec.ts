@@ -71,6 +71,17 @@ describe('buildBacklinkIndex', () => {
     expect(index.byTargetId['h-vell'].length).toBe(1);
   });
 
+  it('resolves a House link with the configured folder prefix', () => {
+    const custom = collectionsFrom({
+      characters: [],
+      locations: [],
+      houses: [{ id: 'h-vell', name: 'House Vell', relativePath: 'vell/vell.md' }],
+      housesFolder: 'noble-houses',
+    });
+    const index = buildBacklinkIndex([doc({ content: 'Under [[noble-houses/vell/vell]].' })], custom);
+    expect(index.byTargetId['h-vell'].length).toBe(1);
+  });
+
   it('excludes missing links and counts them', () => {
     const index = buildBacklinkIndex([doc({ content: 'A [[Ghost]] appears.' })], collections);
     expect(index.byTargetId['c-mara']).toBeUndefined();

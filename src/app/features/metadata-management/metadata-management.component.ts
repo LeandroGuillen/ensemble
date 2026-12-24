@@ -13,6 +13,7 @@ import { ProjectIconService } from '../../core/services/project-icon.service';
 import { CharacterService } from '../../core/services/character.service';
 import { CastService } from '../../core/services/cast.service';
 import { LocationService } from '../../core/services/location.service';
+import { HouseService } from '../../core/services/house.service';
 import { PromptService } from '../../core/services/prompt.service';
 import { BackstageService } from '../../core/services/backstage.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -35,7 +36,12 @@ import { DEFAULT_BASE_COLORS } from '../../core/utils/color-palette.utils';
 import { slugify } from '../../core/utils/slug.utils';
 import { characterUsesCategory, characterUsesTag } from '../../core/utils/character-category.utils';
 import { requireProject } from '../../core/utils/project.utils';
-import { DEFAULT_CHARACTER_STYLE_ID } from '../../core/constants/project.constants';
+import {
+  DEFAULT_CHARACTER_STYLE_ID,
+  DEFAULT_HOUSES_FOLDER,
+  DEFAULT_KNOWLEDGE_FOLDER,
+  DEFAULT_WORKFLOWS_FOLDER,
+} from '../../core/constants/project.constants';
 import type { SettingsSectionId } from '../settings/settings-section';
 import { SettingsSearchableDirective } from '../settings/settings-searchable.directive';
 
@@ -146,6 +152,7 @@ export class MetadataManagementComponent implements OnInit, OnChanges, OnDestroy
     private characterService: CharacterService,
     private castService: CastService,
     private locationService: LocationService,
+    private houseService: HouseService,
     private promptService: PromptService,
     private backstageService: BackstageService,
     private themeService: ThemeService,
@@ -175,6 +182,9 @@ export class MetadataManagementComponent implements OnInit, OnChanges, OnDestroy
       charactersFolder: ['', [Validators.maxLength(200)]],
       locationsFolder: ['', [Validators.maxLength(200)]],
       promptsFolder: ['', [Validators.maxLength(200)]],
+      housesFolder: ['', [Validators.maxLength(200)]],
+      workflowsFolder: ['', [Validators.maxLength(200)]],
+      knowledgeFolder: ['', [Validators.maxLength(200)]],
       castsFolder: ['', [Validators.maxLength(200)]],
       namesFile: ['', [Validators.maxLength(500)]],
       imagesFolder: ['', [Validators.maxLength(200)]],
@@ -407,6 +417,9 @@ export class MetadataManagementComponent implements OnInit, OnChanges, OnDestroy
           charactersFolder: this.settings.charactersFolder ?? 'characters',
           locationsFolder: this.settings.locationsFolder ?? 'locations',
           promptsFolder: this.settings.promptsFolder ?? 'prompts',
+          housesFolder: this.settings.housesFolder ?? DEFAULT_HOUSES_FOLDER,
+          workflowsFolder: this.settings.workflowsFolder ?? DEFAULT_WORKFLOWS_FOLDER,
+          knowledgeFolder: this.settings.knowledgeFolder ?? DEFAULT_KNOWLEDGE_FOLDER,
           castsFolder: this.settings.castsFolder ?? 'characters/casts',
           namesFile: this.settings.namesFile ?? 'characters/names.md',
           imagesFolder: this.settings.imagesFolder ?? 'img',
@@ -592,6 +605,9 @@ export class MetadataManagementComponent implements OnInit, OnChanges, OnDestroy
         const charactersFolder = formData.charactersFolder?.trim() || 'characters';
         const locationsFolder = formData.locationsFolder?.trim() || 'locations';
         const promptsFolder = formData.promptsFolder?.trim() || 'prompts';
+        const housesFolder = formData.housesFolder?.trim() || DEFAULT_HOUSES_FOLDER;
+        const workflowsFolder = formData.workflowsFolder?.trim() || DEFAULT_WORKFLOWS_FOLDER;
+        const knowledgeFolder = formData.knowledgeFolder?.trim() || DEFAULT_KNOWLEDGE_FOLDER;
         const castsFolder = formData.castsFolder?.trim() || 'characters/casts';
         const namesFile = formData.namesFile?.trim() || 'characters/names.md';
         const imagesFolder = formData.imagesFolder?.trim() || 'img';
@@ -604,6 +620,9 @@ export class MetadataManagementComponent implements OnInit, OnChanges, OnDestroy
           charactersFolder,
           locationsFolder,
           promptsFolder,
+          housesFolder,
+          workflowsFolder,
+          knowledgeFolder,
           castsFolder,
           namesFile,
           imagesFolder,
@@ -621,6 +640,7 @@ export class MetadataManagementComponent implements OnInit, OnChanges, OnDestroy
         const previousCharactersFolder = previousSettings?.charactersFolder?.trim() || 'characters';
         const previousLocationsFolder = previousSettings?.locationsFolder?.trim() || 'locations';
         const previousPromptsFolder = previousSettings?.promptsFolder?.trim() || 'prompts';
+        const previousHousesFolder = previousSettings?.housesFolder?.trim() || DEFAULT_HOUSES_FOLDER;
         const previousCastsFolder = previousSettings?.castsFolder?.trim() || 'characters/casts';
         const previousNamesFile = previousSettings?.namesFile?.trim() || 'characters/names.md';
         await this.metadataService.updateSettings(settingsUpdate);
@@ -633,6 +653,9 @@ export class MetadataManagementComponent implements OnInit, OnChanges, OnDestroy
         }
         if (promptsFolder !== previousPromptsFolder) {
           await this.promptService.forceReload();
+        }
+        if (housesFolder !== previousHousesFolder) {
+          await this.houseService.forceReloadHouses();
         }
         if (castsFolder !== previousCastsFolder) {
           await this.castService.forceReloadCasts();

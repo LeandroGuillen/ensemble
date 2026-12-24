@@ -856,6 +856,23 @@
                   }
                   <small class="form-help">Relative path from project root where location files are stored (default: locations).</small>
                 </div>
+                <div class="form-group" [settingsSearchable]="['Houses Folder', 'dynasties', 'path', settings?.housesFolder || 'houses']">
+                  <label for="housesFolder">Houses Folder</label>
+                  <input appProjectReadOnly
+                    type="text"
+                    id="housesFolder"
+                    formControlName="housesFolder"
+                    class="form-control"
+                    placeholder="houses"
+                    [class.error]="getFieldError(settingsForm, 'housesFolder')"
+                    />
+                  @if (getFieldError(settingsForm, 'housesFolder')) {
+                    <div class="field-error">
+                      {{ getFieldError(settingsForm, 'housesFolder') }}
+                    </div>
+                  }
+                  <small class="form-help">Relative path from project root where House files are stored (default: houses).</small>
+                </div>
                 <div class="form-group" [settingsSearchable]="['Prompts Folder', 'image prompts', 'path', settings?.promptsFolder || 'prompts']">
                   <label for="promptsFolder">Prompts Folder</label>
                   <input appProjectReadOnly
@@ -872,6 +889,40 @@
                     </div>
                   }
                   <small class="form-help">Relative path from project root where prompt files are stored (default: prompts).</small>
+                </div>
+                <div class="form-group" [settingsSearchable]="['ComfyUI Workflows Folder', 'comfyui', 'workflows', 'path', settings?.workflowsFolder || 'comfyui-workflows']">
+                  <label for="workflowsFolder">ComfyUI Workflows Folder</label>
+                  <input appProjectReadOnly
+                    type="text"
+                    id="workflowsFolder"
+                    formControlName="workflowsFolder"
+                    class="form-control"
+                    placeholder="comfyui-workflows"
+                    [class.error]="getFieldError(settingsForm, 'workflowsFolder')"
+                    />
+                  @if (getFieldError(settingsForm, 'workflowsFolder')) {
+                    <div class="field-error">
+                      {{ getFieldError(settingsForm, 'workflowsFolder') }}
+                    </div>
+                  }
+                  <small class="form-help">Relative path from project root where ComfyUI workflow files are stored (default: comfyui-workflows).</small>
+                </div>
+                <div class="form-group" [settingsSearchable]="['Knowledge Folder', 'worldbuilding', 'notes', 'path', settings?.knowledgeFolder || 'worldbuilding']">
+                  <label for="knowledgeFolder">Knowledge Folder</label>
+                  <input appProjectReadOnly
+                    type="text"
+                    id="knowledgeFolder"
+                    formControlName="knowledgeFolder"
+                    class="form-control"
+                    placeholder="worldbuilding"
+                    [class.error]="getFieldError(settingsForm, 'knowledgeFolder')"
+                    />
+                  @if (getFieldError(settingsForm, 'knowledgeFolder')) {
+                    <div class="field-error">
+                      {{ getFieldError(settingsForm, 'knowledgeFolder') }}
+                    </div>
+                  }
+                  <small class="form-help">Relative path from project root where knowledge notes are stored (default: worldbuilding).</small>
                 </div>
                 <div class="form-group" [settingsSearchable]="['Casts Folder', 'path', settings?.castsFolder || 'characters/casts']">
                   <label for="castsFolder">Casts Folder</label>

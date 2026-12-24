@@ -91,6 +91,27 @@ export const SETTINGS_FIELD_INDEX: SettingsFieldIndex[] = [
     valueKeys: ['promptsFolder'],
   },
   {
+    id: 'houses-folder',
+    section: 'general',
+    label: 'Houses Folder',
+    keywords: ['houses folder', 'dynasties', 'path', 'directory'],
+    valueKeys: ['housesFolder'],
+  },
+  {
+    id: 'workflows-folder',
+    section: 'general',
+    label: 'ComfyUI Workflows Folder',
+    keywords: ['comfyui workflows folder', 'comfyui', 'workflows', 'path', 'directory'],
+    valueKeys: ['workflowsFolder'],
+  },
+  {
+    id: 'knowledge-folder',
+    section: 'general',
+    label: 'Knowledge Folder',
+    keywords: ['knowledge folder', 'worldbuilding', 'notes', 'path', 'directory'],
+    valueKeys: ['knowledgeFolder'],
+  },
+  {
     id: 'casts-folder',
     section: 'general',
     label: 'Casts Folder',

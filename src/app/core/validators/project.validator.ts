@@ -14,6 +14,9 @@ const FOLDER_SETTINGS = [
   ['charactersFolder', 'Characters'],
   ['locationsFolder', 'Locations'],
   ['promptsFolder', 'Prompts'],
+  ['housesFolder', 'Houses'],
+  ['workflowsFolder', 'Workflows'],
+  ['knowledgeFolder', 'Knowledge'],
   ['castsFolder', 'Casts'],
   ['imagesFolder', 'Images'],
 ] as const;

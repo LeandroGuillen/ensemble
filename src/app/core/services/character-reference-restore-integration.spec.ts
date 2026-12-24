@@ -155,6 +155,8 @@ describe('Character reference restore integration (Real DI)', () => {
       getPinboards: () => project$.value?.metadata.pinboards || [],
       getCastsFolderPath: () => `${PROJECT_PATH}/casts`,
       getCharactersFolderPath: () => `${PROJECT_PATH}/characters`,
+      getHousesFolder: () => 'houses',
+      getHousesFolderPath: () => `${PROJECT_PATH}/houses`,
       // No prompts folder on disk: prompt cleanup is a no-op.
       getPromptsFolderPath: () => `${PROJECT_PATH}/prompts`,
       getDefaultCharacterStyle: () => 'default',
