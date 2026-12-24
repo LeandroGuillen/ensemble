@@ -1,3 +1,4 @@
+import { ListMotionDirective } from '../../shared/list-motion/list-motion.directive';
 import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { ViewTabDirective, ViewTabsComponent } from '../../shared/view-tabs/view-tabs.component';
 import { peopleCollection } from '../../shared/scope-filter/filter-collection';
@@ -58,7 +59,7 @@ import {
 } from './views';
 @Component({
     selector: 'app-character-list',
-    imports: [ProjectReadOnlyDirective,
+    imports: [ListMotionDirective, ProjectReadOnlyDirective,
     DragDropModule,
     FormsModule,
     AsyncPipe,
@@ -100,6 +101,15 @@ export class CharacterListComponent implements OnInit {
       this.selectedPictureFilter, this.selectedPromptFilter, this.povOnly,
       this.columns, this.selectedCharacterStyle, this.galleryThumbnailSize]);
   }
+
+  get listMotionDisabled(): boolean {
+    return this.isDraggingCharacter || this.restoringScroll !== null;
+  }
+
+  readonly categoryGroupKey = (group: { categoryId: string }) => group.categoryId;
+  readonly tagGroupKey = (group: { tagId: string }) => group.tagId;
+  readonly castGroupKey = (group: { castId: string }) => group.castId;
+  readonly bookGroupKey = (group: { bookId: string }) => group.bookId;
 
   cancelScrollRestore(): void { this.restoringScroll = null; }
 

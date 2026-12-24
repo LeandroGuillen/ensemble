@@ -16,7 +16,7 @@
 .character-card {
   position: relative;
   cursor: pointer;
-  transition: all var(--transition-base);
+  transition: background-color var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base);
   padding: 0;
   overflow: hidden;
   display: flex;

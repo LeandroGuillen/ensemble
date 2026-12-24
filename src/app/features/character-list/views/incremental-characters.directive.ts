@@ -1,5 +1,6 @@
 import { Directive, EmbeddedViewRef, Input, OnChanges, OnDestroy, TemplateRef, ViewContainerRef, inject } from '@angular/core';
 import { Character } from '../../../core/interfaces';
+import { ListMotionDirective } from '../../../shared/list-motion/list-motion.directive';
 import { CharacterRenderScheduler } from './character-render-scheduler.service';
 
 interface CharacterContext {
@@ -19,19 +20,54 @@ export class IncrementalCharactersDirective implements OnChanges, OnDestroy {
   private readonly scheduler = inject(CharacterRenderScheduler);
   private readonly views = new Map<string, EmbeddedViewRef<CharacterContext>>();
   private cursor = 0;
+  private readonly motion = inject(ListMotionDirective, { optional: true });
+
+  constructor() {
+    if (this.motion) {
+      this.motion.fillVisible = (bounds, budget) => this.fillVisible(bounds.bottom, budget);
+      this.motion.deferRemaining = this.scheduler.deferRemaining;
+    }
+  }
+
+  private advance(): void {
+    const characters = this.appIncrementalCharactersOf;
+    while (this.cursor < characters.length && this.views.has(characters[this.cursor].id)) this.cursor++;
+  }
+
+  private fillVisible(bottom: number, budget: { remaining: number }): boolean {
+    const host = this.motion!.host;
+    if (!host.isConnected || host.getBoundingClientRect().top >= bottom) return true;
+    const columns = Math.max(1, getComputedStyle(host).gridTemplateColumns.split(' ').length);
+    const characters = this.appIncrementalCharactersOf;
+    this.advance();
+    while (this.cursor < characters.length) {
+      const rowStart = this.cursor - this.cursor % columns;
+      if (rowStart > 0) {
+        const previous = this.views.get(characters[rowStart - 1].id);
+        const node = previous?.rootNodes.find(node => node.nodeType === Node.ELEMENT_NODE) as HTMLElement | undefined;
+        if (node && node.getBoundingClientRect().bottom >= bottom) return true;
+      }
+      const end = Math.min(rowStart + columns, characters.length);
+      while (this.cursor < end) {
+        if (budget.remaining <= 0) return false;
+        budget.remaining--;
+        this.step();
+        this.advance();
+      }
+    }
+    this.scheduler.cancel(this.step);
+    return true;
+  }
 
   private readonly step = (): boolean => {
     const characters = this.appIncrementalCharactersOf;
-    while (this.cursor < characters.length && this.views.has(characters[this.cursor].id)) this.cursor++;
+    this.advance();
     if (this.cursor >= characters.length) return false;
     const index = this.cursor++;
     const character = characters[index];
-    let view = this.views.get(character.id);
-    if (!view) {
-      view = this.container.createEmbeddedView(this.template, { $implicit: character, index }, { index });
-      this.views.set(character.id, view);
-      view.detectChanges();
-    }
+    const view = this.container.createEmbeddedView(this.template, { $implicit: character, index }, { index });
+    this.views.set(character.id, view);
+    view.detectChanges();
     return this.cursor < characters.length;
   };
 
@@ -56,7 +92,7 @@ export class IncrementalCharactersDirective implements OnChanges, OnDestroy {
       position++;
     });
     this.cursor = 0;
-    if (characters.length <= 24) {
+    if (characters.length <= 24 && !this.motion?.needsVisibleCards) {
       // Small collections appear immediately, within the budget shared by all groups.
       this.scheduler.renderSmall(this.step);
     } else {

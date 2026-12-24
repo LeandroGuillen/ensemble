@@ -1,12 +1,13 @@
-<div class="character-grid">
+<div [appListMotion]="characters" [appListMotionDisabled]="dragInProgress" #motion="appListMotion" class="character-grid">
   <ng-container *appIncrementalCharacters="let character of characters; let i = index">
     <div
       class="character-card card character-item"
+      [attr.data-list-motion-key]="character.id"
       cdkDrag
       [cdkDragData]="character"
       [cdkDragDisabled]="!dndEnabled"
       [cdkDragPreviewClass]="'character-drag-preview'"
-      (cdkDragStarted)="onDragStarted()"
+      (cdkDragStarted)="motion.stop(); onDragStarted()"
       (cdkDragEnded)="onDragEnded()"
       [class.dnd-enabled]="dndEnabled"
       [class.selected]="selectedRecordId === character.id || isOccurrenceSelected(i)"

@@ -1,3 +1,4 @@
+import { ListMotionDirective } from '../../shared/list-motion/list-motion.directive';
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import {
   ChangeDetectionStrategy,
@@ -76,7 +77,7 @@ export const FOLDABLE_TYPE_THRESHOLD = 8;
 
 @Component({
   selector: 'app-knowledge-list',
-  imports: [ProjectReadOnlyDirective, FormsModule, RouterLink, PageHeaderComponent, ExcerptPipe],
+  imports: [ListMotionDirective, ProjectReadOnlyDirective, FormsModule, RouterLink, PageHeaderComponent, ExcerptPipe],
   templateUrl: './knowledge-list.component.html',
   styleUrls: ['./knowledge-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -102,6 +103,8 @@ export class KnowledgeListComponent implements OnInit {
   groupBy: KnowledgeGroupBy = 'type';
   bookId = '';
   groups: KnowledgeGroupSection[] = [];
+  readonly groupMotionKey = (group: KnowledgeGroupSection) => group.key;
+  readonly noteMotionKey = (item: KnowledgeGroupSection['items'][number]) => item.note.id;
   flatNotes: KnowledgeNote[] = [];
   totalVisible = 0;
   totalInProject = 0;

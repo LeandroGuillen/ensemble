@@ -1,12 +1,13 @@
-<div class="character-list-view" [class.single-column]="columns === 1" [class.two-columns]="columns === 2">
+<div [appListMotion]="characters" [appListMotionDisabled]="dragInProgress" #motion="appListMotion" [appListMotionMode]="[columns, showPrompts]" class="character-list-view" [class.single-column]="columns === 1" [class.two-columns]="columns === 2">
   <ng-container *appIncrementalCharacters="let character of characters; let i = index">
     <div
       class="character-list-item character-item"
+      [attr.data-list-motion-key]="character.id"
       cdkDrag
       [cdkDragData]="character"
       [cdkDragDisabled]="!dndEnabled"
       [cdkDragPreviewClass]="'character-drag-preview'"
-      (cdkDragStarted)="onDragStarted()"
+      (cdkDragStarted)="motion.stop(); onDragStarted()"
       (cdkDragEnded)="onDragEnded()"
       [class.dnd-enabled]="dndEnabled"
       [class.selected]="selectedRecordId === character.id || isOccurrenceSelected(i)"

@@ -1,3 +1,4 @@
+import { ListMotionDirective } from '../../../../shared/list-motion/list-motion.directive';
 import { isPlainRecordClick } from '../../../../shared/record-panel/record-click';
 import { IncrementalCharactersDirective } from '../incremental-characters.directive';
 import { ProjectReadOnlyDirective } from '../../../../shared/project-read-only.directive';
@@ -12,7 +13,7 @@ import { ExcerptPipe } from "../../../../shared/pipes/excerpt.pipe";
 
 @Component({
     selector: "app-character-grid-view",
-    imports: [IncrementalCharactersDirective, ProjectReadOnlyDirective, DragDropModule, ExcerptPipe],
+    imports: [ListMotionDirective, IncrementalCharactersDirective, ProjectReadOnlyDirective, DragDropModule, ExcerptPipe],
     templateUrl: "./character-grid-view.component.html",
     styleUrls: ["./character-grid-view.component.scss"]
 })
@@ -46,7 +47,7 @@ export class CharacterGridViewComponent {
   @Output() dragStarted = new EventEmitter<void>();
   @Output() dragEnded = new EventEmitter<void>();
 
-  private dragInProgress = false;
+  dragInProgress = false;
 
   constructor(public metadataHelper: MetadataHelperService) {}
 

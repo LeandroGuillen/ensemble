@@ -5,6 +5,8 @@
   gap: var(--spacing-lg);
   padding: var(--spacing-sm);
 
+  &:empty { padding: 0; }
+
   @media (min-width: 768px) {
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   }
@@ -50,7 +52,7 @@
 .gallery-item {
   position: relative;
   cursor: pointer;
-  transition: all var(--transition-base);
+  transition: background-color var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base);
   background-color: var(--color-bg-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);

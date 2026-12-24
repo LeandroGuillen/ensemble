@@ -1,3 +1,4 @@
+import { ListMotionDirective } from '../../shared/list-motion/list-motion.directive';
 import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
@@ -85,7 +86,7 @@ const KEY_STEP = 10;
 
 @Component({
   selector: 'app-world-map',
-  imports: [AsyncPipe, LocationDetailComponent, ProjectReadOnlyDirective, FormsModule, ModalFrameComponent, CdkMenuModule, OverlayModule],
+  imports: [ListMotionDirective, AsyncPipe, LocationDetailComponent, ProjectReadOnlyDirective, FormsModule, ModalFrameComponent, CdkMenuModule, OverlayModule],
   templateUrl: './world-map.component.html',
   styleUrls: ['./world-map.component.scss'],
 })
@@ -1157,7 +1158,8 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
       .filter(location => !search || [location.name, ...(location.aliases || [])].some(name => name.toLowerCase().includes(search)))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
-  get quickAddCandidates(): Location[] { return this.quickAddMatches.slice(0, WorldMapComponent.QUICK_ADD_LIMIT); }
+  readonly quickAddLimit = WorldMapComponent.QUICK_ADD_LIMIT;
+  get quickAddCandidates(): Location[] { return this.quickAddMatches.slice(0, this.quickAddLimit); }
   /** Offer to create only when the typed name matches neither a name nor an alias. */
   get quickAddNewName(): string {
     const name = this.quickAddSearch.trim();

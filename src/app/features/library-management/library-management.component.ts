@@ -1,3 +1,4 @@
+import { ListMotionDirective } from '../../shared/list-motion/list-motion.directive';
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { DestroyRef, inject, Component, HostListener, OnInit } from '@angular/core';
@@ -24,6 +25,7 @@ import {
 import {
   BookPlacement,
   LibraryGrouping,
+  LibraryShelf,
   buildLibraryGrouping,
   placementKey,
 } from "../../core/utils/library-grouping.utils";
@@ -55,7 +57,7 @@ interface BookGhost {
 }
 @Component({
   selector: "app-library-management",
-  imports: [ProjectReadOnlyDirective,
+  imports: [ListMotionDirective, ProjectReadOnlyDirective,
     NgTemplateOutlet,
     FormsModule,
     ReactiveFormsModule,
@@ -236,6 +238,12 @@ export class LibraryManagementComponent implements OnInit {
       this.seriesList,
       this.sagasList
     );
+  }
+
+  readonly sagaMotionKey = (shelf: LibraryShelf) => shelf.saga!.id;
+
+  get listMotionDisabled(): boolean {
+    return this.dragKind !== null || this.settlingDrop;
   }
 
   get isDraggingBook(): boolean {
