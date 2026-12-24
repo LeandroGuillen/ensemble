@@ -24,7 +24,7 @@ describe('Book plan chapter restoration', () => {
     Object.assign(component, {
       bookId: 'book', view: 'plan', cursorLine: 0, hiddenLines: [], pendingLine: requestedLine,
       editor: { revealLine }, bookPlan, destroyRef: { destroyed: false },
-      projectService: { getBooks: () => [] },
+      projectService: { getBooks: () => [] }, recordSelection: { setOpenChapter: () => {} },
       route: { snapshot: { queryParamMap: convertToParamMap(requestedLine === null ? {} : { line: requestedLine }) } },
       router: { navigate: jasmine.createSpy('navigate') },
     });

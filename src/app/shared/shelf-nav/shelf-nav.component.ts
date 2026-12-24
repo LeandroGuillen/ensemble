@@ -9,7 +9,7 @@ import { FileWatcherService } from '../../core/services/file-watcher.service';
 import { NavigationScopeService } from '../../core/services/navigation-scope.service';
 import { PinnedBookProgress, PinnedBooksService } from '../../core/services/pinned-books.service';
 import { ProjectService } from '../../core/services/project.service';
-import { getBookDisplayName, getBookSpineLabel, getBookTitle } from '../../core/utils/book-display.utils';
+import { getBookDisplayName, getBookLabel, getBookSpineLabel } from '../../core/utils/book-display.utils';
 import { pathJoin } from '../../core/utils/path.utils';
 import { groupShelfBooks, ShelfGroup, visibleShelfBooks } from '../../core/utils/shelf-nav.utils';
 import { activeScopeTab, isWorldTab, ScopeTabId, targetBookTab, targetWorldTab } from '../../core/utils/scope-tabs.utils';
@@ -99,7 +99,7 @@ export class ShelfNavComponent {
   get worldLink() { return targetWorldTab(this.url, this.lastWorldTab); }
   bookLink(book: Book) { return targetBookTab(book.id, this.url); }
   bookName(book: Book): string { return getBookDisplayName(book); }
-  bookTitle(book: Book): string { return getBookTitle(book) === 'Untitled' ? getBookSpineLabel(book) : getBookTitle(book); }
+  readonly bookTitle = getBookLabel;
   shortLabel(book: Book): string { return getBookSpineLabel(book).slice(0, 4); }
   bookMeta(book: Book): string {
     const statuses: Record<string, string> = { draft: 'Draft', 'in-progress': 'In progress', published: 'Published', archived: 'Archived' };

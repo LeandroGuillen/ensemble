@@ -1,4 +1,5 @@
 import { AsyncPipe } from '@angular/common';
+import { RecordSelectionService } from '../../core/services/record-selection.service';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { ChapterPeopleComponent } from './chapter-people.component';
 import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
@@ -123,6 +124,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   @ViewChild('scroller') scroller?: ElementRef<HTMLElement>;
 
   readonly markerLabels = PLAN_MARKER_LABELS;
+  private readonly recordSelection = inject(RecordSelectionService);
   readonly matchingChapters$ = inject(ScopeFilterMatchesService).chapters$;
   chapterPeopleLine: number | null = null;
   chapterPeopleLocked = false;
@@ -255,6 +257,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
           this.bookId = id;
           this.chapterPeopleLocked = false;
           this.chapterPeopleLine = null;
+          this.recordSelection.setOpenChapter(null);
           this.cursorLine = 0;
           this.lastTopPos = null;
           this.pendingLine = requestedLine;
@@ -305,6 +308,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.recordSelection.setOpenChapter(null);
     if (this.overscrollDrainTimer) clearTimeout(this.overscrollDrainTimer);
     clearTimeout(this.savedFeedbackTimer);
     this.saveViewState();
@@ -476,7 +480,9 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
   private updateChapterPeopleLine(): void {
     if (!this.chapterPeopleLocked) {
-      this.chapterPeopleLine = this.trail.find(heading => heading.kind === 'chapter')?.line ?? null;
+      const line = this.trail.find(heading => heading.kind === 'chapter')?.line ?? null;
+      this.chapterPeopleLine = line;
+      this.recordSelection.setOpenChapter(line === null ? null : { bookId: this.bookId, line });
     }
   }
 

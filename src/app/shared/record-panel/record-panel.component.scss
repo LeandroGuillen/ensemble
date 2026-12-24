@@ -18,7 +18,7 @@
   .record-panel {
     position: fixed;
     inset: 0 0 0 auto;
-    z-index: 20;
+    z-index: 120; // over the sticky page header
     box-shadow: var(--shadow-lg);
   }
 }

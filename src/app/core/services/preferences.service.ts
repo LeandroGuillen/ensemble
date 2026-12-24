@@ -23,6 +23,15 @@ export class PreferencesService {
     localStorage.setItem('navigationLayout', layout);
   }
 
+  /** Shelf layout: whether the chapter strip along the bottom is folded to a line. */
+  getSagaStripCollapsed(): boolean {
+    return localStorage.getItem('sagaStripCollapsed') === 'true';
+  }
+
+  setSagaStripCollapsed(collapsed: boolean): void {
+    localStorage.setItem('sagaStripCollapsed', String(collapsed));
+  }
+
   // Character list view preferences
   getViewMode(): CharacterViewMode {
     return (localStorage.getItem('characterViewMode') as any) || 'grid';

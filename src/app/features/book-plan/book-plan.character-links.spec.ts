@@ -1,5 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import { Directive, forwardRef, NO_ERRORS_SCHEMA } from '@angular/core';
+import { RecordSelectionService } from '../../core/services/record-selection.service';
 import { TestBed } from '@angular/core/testing';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -132,6 +133,7 @@ describe('Book plan character linking text', () => {
           MetadataService, NotificationService, ProjectService, WikiLinkTargetsService,
           CommandPaletteService, PinnedBooksService].map(provide => ({ provide, useValue: {} })),
         { provide: PreferencesService, useValue: { getPlanOutlineSide: () => 'left', getNavigationLayout: () => 'classic' } },
+        { provide: RecordSelectionService, useValue: { setOpenChapter: () => {} } },
       ],
     });
     TestBed.overrideComponent(BookPlanComponent, {

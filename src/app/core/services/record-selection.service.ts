@@ -6,6 +6,9 @@ export type RecordKind = 'character' | 'location' | 'house' | 'knowledge';
 /** A record by its stable id (Knowledge notes: the path inside the Knowledge folder). */
 export interface RecordRef { kind: RecordKind; id: string; }
 
+/** A plan chapter by its 0-based heading line. */
+export interface OpenChapter { bookId: string; line: number; }
+
 export const sameRecord = (a: RecordRef | null, b: RecordRef | null): boolean => a?.kind === b?.kind && a?.id === b?.id;
 
 /**
@@ -22,6 +25,11 @@ export class RecordSelectionService {
   /** What the page currently lists, in order: the panel steps through it. */
   readonly list$ = this.listSubject.asObservable();
 
+  private readonly openChapterSubject = new BehaviorSubject<OpenChapter | null>(null);
+  /** The chapter being read on a book's page, which the saga strip marks and follows from. */
+  readonly openChapter$ = this.openChapterSubject.pipe(
+    distinctUntilChanged((a, b) => a?.bookId === b?.bookId && a?.line === b?.line));
+
   constructor() {
     inject(ProjectService).currentProject$
       .pipe(map(project => project?.path), distinctUntilChanged(), skip(1))
@@ -33,6 +41,8 @@ export class RecordSelectionService {
   select(record: RecordRef): void { this.selectedSubject.next(record); }
 
   clear(): void { this.selectedSubject.next(null); }
+
+  setOpenChapter(chapter: OpenChapter | null): void { this.openChapterSubject.next(chapter); }
 
   /** Pages publish their visible records, and an empty list when they are left. */
   setList(records: readonly RecordRef[]): void { this.listSubject.next(records); }

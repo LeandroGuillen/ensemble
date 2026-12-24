@@ -50,6 +50,12 @@ export function getBookSpineLabel(book: Pick<Book, 'name' | 'code'>): string {
   return normalizeBookCode(book.code) || getBookTitle(book);
 }
 
+/** Navigation label: the title, or the code while the book has no title. */
+export function getBookLabel(book: Pick<Book, 'name' | 'code'>): string {
+  const title = getBookTitle(book);
+  return title === UNTITLED_BOOK_NAME ? getBookSpineLabel(book) : title;
+}
+
 /** Cover title: code preferred (more important than description/title when set). */
 export function getBookCoverTitle(book: Pick<Book, 'name' | 'code'>): string {
   return normalizeBookCode(book.code) || getBookTitle(book);

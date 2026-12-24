@@ -28,6 +28,15 @@ People, Places and Houses. Books also have Plan and Timeline tabs; the world has
 History, and its Houses tab offers Hierarchies. Your current tab stays selected
 when you move between books or to The World, where possible. **More** holds the remaining pages.
 With many series, fold them by their names; pinned books stay visible.
+The sentence at the left of the tabs names what you are looking at and where,
+such as **Everyone in Tidebreak** or **The plan of Tidebreak**. Both underlined
+words open menus: the first changes the page, the second changes the book or
+The World.
+The strip along the bottom of the window shows every chapter of every book as a bar;
+its height is how many people the chapter names. Select a character, place or
+house to highlight the chapters that mention it and step through them with
+**Follow**. Use the small button to fold the strip to a line; the choice is
+remembered on this computer.
 
 In Settings → Appearance, choose **Navigation layout** to switch between the
 shelf and the classic sidebar. This choice is saved on this computer.
