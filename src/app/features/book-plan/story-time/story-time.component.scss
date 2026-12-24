@@ -116,3 +116,5 @@ code { font-family: var(--font-mono); color: var(--color-accent-secondary); font
 @media (max-width: 640px) {
   .lane-labels, .lane-label { width: 120px; }
 }
+
+.filter-dim { opacity: 0.45; }

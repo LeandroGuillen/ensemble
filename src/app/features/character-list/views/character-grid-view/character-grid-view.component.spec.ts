@@ -54,6 +54,30 @@ describe('CharacterGridViewComponent card actions', () => {
     expect(buttons.every(b => b.type === 'button')).toBeTrue();
   });
 
+  it('selects on a shelf click and opens on double click, modified click or Edit', async () => {
+    const { fixture, root, component } = await setup();
+    const picked = spyOn(component.characterPick, 'emit');
+    const opened = spyOn(component.characterClick, 'emit');
+    fixture.componentRef.setInput('recordPanel', true);
+    fixture.detectChanges();
+    const card = root.querySelector<HTMLElement>('.character-card')!;
+    card.click();
+    expect(picked).toHaveBeenCalledTimes(1);
+    expect(opened).not.toHaveBeenCalled();
+    card.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    card.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
+    root.querySelector<HTMLButtonElement>('.edit-btn')!.click();
+    expect(opened).toHaveBeenCalledTimes(3);
+    expect(picked).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('recordPanel', false);
+    fixture.detectChanges();
+    card.click();
+    card.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(opened).toHaveBeenCalledTimes(4);
+    expect(picked).toHaveBeenCalledTimes(1);
+  });
+
   it('emits characterDuplicate from the Duplicate button without opening the card', async () => {
     const { root, component } = await setup();
     const duplicated: string[] = [];

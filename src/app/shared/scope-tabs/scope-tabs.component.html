@@ -11,4 +11,5 @@
       </span>
     }
   }
+  <app-scope-filter [hide]="url.split('?')[0].split('#')[0] === '/characters'" [bookId]="scope.kind === 'book' ? scope.bookId : null" />
 </nav>

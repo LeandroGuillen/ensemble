@@ -32,6 +32,22 @@ With many series, fold them by their names; pinned books stay visible.
 In Settings → Appearance, choose **Navigation layout** to switch between the
 shelf and the classic sidebar. This choice is saved on this computer.
 
+### Filter and side panel
+
+In the shelf layout, use **Filter** in the scope tabs to narrow the view by
+people. The button counts active filters and shares them with the People page.
+In a book, the current book sets the scope. **Clear** restores the full view.
+Houses show matches only. Plan chapters, timeline entries and map pins that
+fall outside the filter are dimmed and can still be opened.
+
+Click a person or House card to open its side panel. The panel stays open as
+you switch tabs and books. Use the arrows to step through the current list or
+**Full page** to open the record for editing. Double-click a card or use its keyboard edit action to open the edit page. Press Escape to close the panel when
+focus is outside the editor and other controls using that key.
+
+On a book plan, click a name beneath the open chapter’s heading to see that
+person’s details. Use **+n** to reveal additional names.
+
 ## People: Characters, Lore and drafts
 
 - **Characters** are your main cast: full profiles with a category, tags,

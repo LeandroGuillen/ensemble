@@ -9,10 +9,11 @@
       (cdkDragStarted)="onDragStarted()"
       (cdkDragEnded)="onDragEnded()"
       [class.dnd-enabled]="dndEnabled"
-      [class.selected]="isOccurrenceSelected(i)"
+      [class.selected]="selectedRecordId === character.id || isOccurrenceSelected(i)"
       [attr.data-character-id]="character.id"
       [attr.data-nav-index]="navIndexOffset + i"
-      (click)="onCharacterClick(character)"
+      (click)="onCharacterClick(character, $event)"
+      (dblclick)="onCharacterDoubleClick(character, $event)"
       >
       <div class="drag-preview-chip" *cdkDragPreview>
         {{ getCharacterDisplayName(character) }}

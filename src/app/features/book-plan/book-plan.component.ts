@@ -1,3 +1,6 @@
+import { AsyncPipe } from '@angular/common';
+import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
+import { ChapterPeopleComponent } from './chapter-people.component';
 import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
@@ -64,6 +67,8 @@ const SLIDE_IN_MS = 340;
 @Component({
   selector: 'app-book-plan',
   imports: [
+    AsyncPipe,
+    ChapterPeopleComponent,
     ProjectReadOnlyDirective,
     FormsModule,
     CdkTrapFocus,
@@ -118,6 +123,10 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   @ViewChild('scroller') scroller?: ElementRef<HTMLElement>;
 
   readonly markerLabels = PLAN_MARKER_LABELS;
+  readonly matchingChapters$ = inject(ScopeFilterMatchesService).chapters$;
+  chapterPeopleLine: number | null = null;
+  chapterPeopleLocked = false;
+
   readonly outlineMarkers = OUTLINE_MARKERS;
 
   bookId = '';
@@ -244,6 +253,8 @@ export class BookPlanComponent implements OnInit, OnDestroy {
         if (id !== this.bookId) {
           this.saveViewState();
           this.bookId = id;
+          this.chapterPeopleLocked = false;
+          this.chapterPeopleLine = null;
           this.cursorLine = 0;
           this.lastTopPos = null;
           this.pendingLine = requestedLine;
@@ -425,11 +436,14 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   }
 
   onTextChange(text: string): void {
+    this.chapterPeopleLocked = this.navigationLayout?.layout === 'shelf';
     this.linkReport = null;
     this.bookPlan.update(text);
   }
 
   onEditorBlur(): void {
+    this.chapterPeopleLocked = false;
+    this.updateChapterPeopleLine();
     void this.bookPlan.flush();
   }
 
@@ -450,6 +464,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     this.cursorLine = line;
     if (!this.state) return;
     this.trail = headingTrail(this.state.parsed, line);
+    this.updateChapterPeopleLine();
     const target = focusTargetAtLine(this.targets, line);
     this.current = target;
     const range = this.focusMode && target ? { from: target.from, to: target.to } : null;
@@ -457,6 +472,12 @@ export class BookPlanComponent implements OnInit, OnDestroy {
       this.focusRange = range;
     }
     this.updateHiddenLines(target);
+  }
+
+  private updateChapterPeopleLine(): void {
+    if (!this.chapterPeopleLocked) {
+      this.chapterPeopleLine = this.trail.find(heading => heading.kind === 'chapter')?.line ?? null;
+    }
   }
 
   private updateHiddenLines(target: PlanFocusTarget | null): void {
@@ -484,6 +505,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
   /** Move the cursor to a plan line (focus follows), recording it for Back/Forward. */
   jumpToLine(line: number, record = true, topPos?: number): void {
+    this.chapterPeopleLocked = false;
     if (!this.state) return;
     if (record && line !== this.cursorLine) {
       this.back.push(this.cursorLine);

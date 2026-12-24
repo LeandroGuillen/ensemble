@@ -1,6 +1,6 @@
 import { ProjectWriteProtectionService } from '../../../core/services/project-write-protection.service';
 import { ProjectReadOnlyDirective } from '../../../shared/project-read-only.directive';
-import { Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
+import { Input, Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -134,6 +134,12 @@ export class ChronicleViewComponent implements OnInit {
 
   private readonly portraits = new TimelinePortraits(this.characterService);
   private pendingScrollKey: string | null = null;
+
+  @Input() matchingPeople: ReadonlySet<string> | null = null;
+
+  isEventDimmed(people: readonly string[]): boolean {
+    return !!this.matchingPeople && !people.some(id => this.matchingPeople!.has(id));
+  }
 
   ngOnInit(): void {
     void this.timeline.ensureLoaded();

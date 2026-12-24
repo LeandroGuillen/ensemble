@@ -1,3 +1,5 @@
+import { AsyncPipe } from '@angular/common';
+import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -12,7 +14,7 @@ export type TimelineView = 'chronicle' | 'lifelines';
 /** Timeline page: the Chronicle (world history) and Lifelines (everyone's life on one chart). */
 @Component({
   selector: 'app-timeline',
-  imports: [RouterLink, PageHeaderComponent, ChronicleViewComponent, LifelinesViewComponent],
+  imports: [AsyncPipe, RouterLink, PageHeaderComponent, ChronicleViewComponent, LifelinesViewComponent],
   template: `
     <div class="timeline-page">
       <app-page-header title="Timeline">
@@ -31,9 +33,9 @@ export type TimelineView = 'chronicle' | 'lifelines';
         </div>
       </app-page-header>
       @if (view === 'chronicle') {
-        <app-chronicle-view />
+        <app-chronicle-view [matchingPeople]="matchingPeople$ | async" />
       } @else {
-        <app-lifelines-view />
+        <app-lifelines-view [matchingPeople]="matchingPeople$ | async" />
       }
     </div>
   `,
@@ -77,6 +79,8 @@ export class TimelineComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly timeline = inject(TimelineService);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly matchingPeople$ = inject(ScopeFilterMatchesService).people$;
 
   view: TimelineView = 'chronicle';
   refreshing = false;

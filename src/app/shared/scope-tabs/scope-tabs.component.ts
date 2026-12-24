@@ -6,10 +6,11 @@ import { NavigationScopeService } from '../../core/services/navigation-scope.ser
 import { NavigationScope, WORLD_SCOPE } from '../../core/utils/navigation-scope.utils';
 import { activeScopeTab, scopeTabs } from '../../core/utils/scope-tabs.utils';
 import { getBookSpineLabel, getBookTitle } from '../../core/utils/book-display.utils';
+import { ScopeFilterComponent } from '../scope-filter/scope-filter.component';
 
 @Component({
   selector: 'app-scope-tabs',
-  imports: [RouterLink],
+  imports: [RouterLink, ScopeFilterComponent],
   templateUrl: './scope-tabs.component.html',
   styleUrls: ['./scope-tabs.component.scss'],
 })

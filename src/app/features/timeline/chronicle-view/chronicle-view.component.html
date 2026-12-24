@@ -143,7 +143,7 @@
                 [attr.data-kind]="item.kind"
                 [class.derived]="item.entryLine === undefined"
                 [class.approx]="item.date?.start?.approx"
-                [class.selected]="item.key === selectedKey"
+                [class.selected]="item.key === selectedKey" [class.filter-dim]="isEventDimmed(item.people)"
                 [style.--entry-color]="itemColor(item) || null"
               >
                 @let parts = dateParts(item);
@@ -186,7 +186,7 @@
           <section class="undated" aria-label="Undated entries">
             <h4>Undated · {{ undated.length }}</h4>
             @for (item of undated; track item.key) {
-              <div class="undated-row" (dblclick)="editEntry(item, true)" role="button" tabindex="0" [class.selected]="item.key === selectedKey" (click)="select(item)" (keydown.enter)="select(item)" (keydown.space)="$event.preventDefault(); select(item)">
+              <div class="undated-row" (dblclick)="editEntry(item, true)" role="button" tabindex="0" [class.selected]="item.key === selectedKey" [class.filter-dim]="isEventDimmed(item.people)" (click)="select(item)" (keydown.enter)="select(item)" (keydown.space)="$event.preventDefault(); select(item)">
                 @if (form && form.line !== null && item.key === selectedKey) {
                   <input appProjectReadOnly class="form-control inline-title" aria-label="Event title" [(ngModel)]="form.title" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()" (keydown)="$event.stopPropagation()" (keydown.enter)="saveForm()" (keydown.escape)="cancelEdit()" />
                 } @else {

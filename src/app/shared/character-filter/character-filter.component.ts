@@ -36,6 +36,7 @@ export class CharacterFilterComponent {
   @Input() selectedBook = '';
   /** The page is already inside this book, so it does not count as a filter to clear. */
   @Input() bookIsScope = false;
+  @Input() showBookPicker = true;
   @Input() selectedPictureFilter: '' | 'with' | 'without' = '';
   @Input() povOnly = false;
   /** '' = all, 'with' = linked to at least one prompt file, 'without' = none. */

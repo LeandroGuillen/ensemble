@@ -1,3 +1,5 @@
+import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
+import { AsyncPipe } from '@angular/common';
 import { LocationDetailComponent } from '../location-detail/location-detail.component';
 import { PreferencesService } from '../../core/services/preferences.service';
 import { getBookDisplayName } from '../../core/utils/book-display.utils';
@@ -81,7 +83,7 @@ const KEY_STEP = 10;
 
 @Component({
   selector: 'app-world-map',
-  imports: [LocationDetailComponent, ProjectReadOnlyDirective, FormsModule, ModalFrameComponent, CdkMenuModule, OverlayModule],
+  imports: [AsyncPipe, LocationDetailComponent, ProjectReadOnlyDirective, FormsModule, ModalFrameComponent, CdkMenuModule, OverlayModule],
   templateUrl: './world-map.component.html',
   styleUrls: ['./world-map.component.scss'],
 })
@@ -119,6 +121,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly locationTypes = LOCATION_TYPES;
   readonly mapImageAccept = MAP_IMAGE_ACCEPT;
   readonly bookLabel = getBookDisplayName;
+  readonly matchingLocations$ = inject(ScopeFilterMatchesService).locations$;
   thumbnailUrls = new Map<string, string>();
   private thumbnailGeneration = 0;
   get detailsSide(): 'left' | 'right' { return this.preferences.getLocationDetailsSide(); }

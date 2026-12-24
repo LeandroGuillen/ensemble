@@ -5,9 +5,9 @@
     }
     <div class="page-actions">
       <div class="search-box">
-        <input class="search-input house-search" type="search" aria-label="Search houses" placeholder="Search houses by name or motto…" [(ngModel)]="search" />
+        <input class="search-input house-search" type="search" aria-label="Search houses" placeholder="Search houses by name or motto…" [ngModel]="search" (ngModelChange)="setSearch($event)" />
         @if (search) {
-          <button type="button" class="search-clear" (click)="search = ''" title="Clear search" aria-label="Clear search">
+          <button type="button" class="search-clear" (click)="setSearch('')" title="Clear search" aria-label="Clear search">
             <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>
           </button>
         }
@@ -32,17 +32,25 @@
         <div class="empty-icon">
           <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#shield" /></svg>
         </div>
-        <h2>{{ search ? 'No houses found' : bookId ? 'No houses in this book' : 'Your world’s dynasties start here' }}</h2>
-        <p>{{ bookId ? 'Houses appear here when a member, leadership entry, or seat belongs to this book.' : search ? 'Try another name or motto.' : 'Record their identity, members, and generations of leadership.' }}</p>
-        @if (bookId) { <a routerLink="/houses">View all houses</a> }
-        @if (!search && !bookId) { <button appProjectReadOnly type="button" class="btn btn-primary" (click)="createNewHouse()">Create First House</button> }
+        @if (matchingHouseIds) {
+          <h2>No houses match the character filters</h2>
+          <button type="button" class="btn btn-secondary" (click)="clearScopeFilter()">Clear filters</button>
+        } @else {
+          <h2>{{ search ? 'No houses found' : bookId ? 'No houses in this book' : 'Your world’s dynasties start here' }}</h2>
+          <p>{{ bookId ? 'Houses appear here when a member, leadership entry, or seat belongs to this book.' : search ? 'Try another name or motto.' : 'Record their identity, members, and generations of leadership.' }}</p>
+          @if (bookId) { <a routerLink="/houses">View all houses</a> }
+          @if (!search && !bookId) { <button appProjectReadOnly type="button" class="btn btn-primary" (click)="createNewHouse()">Create First House</button> }
+        }
       </div>
     } @else {
       <div class="house-grid">
         @for (house of filtered; track house.id; let i = $index) {
           <a
             class="house-card house-item"
-            [class.selected]="selectedHouseIndex === i"
+            [class.selected]="selectedHouseIndex === i || (navigationLayout.layout === 'shelf' && selectedRecordId === house.id)"
+            [appRecordLink]="navigationLayout.layout === 'shelf'"
+            (recordPick)="selectHouse(house)"
+            (dblclick)="navigationLayout.layout === 'shelf' && openHouse(house)"
             [attr.data-index]="i"
             [routerLink]="['/house', house.id]"
             [queryParams]="bookId ? { book: bookId } : {}"

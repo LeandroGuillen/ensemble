@@ -1,10 +1,11 @@
+import { RecordSelectionService } from '../../core/services/record-selection.service';
 import { CharacterRenderScheduler } from './views/character-render-scheduler.service';
 import { CharacterListScrollService } from './views/character-list-scroll.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, inject, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, inject, Injector, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CharacterFilterPreset, CharacterFilters } from '../../core/interfaces/project.interface';
 import {
@@ -105,6 +106,13 @@ export class CharacterListComponent implements OnInit {
 
   private readonly toasts = inject(NotificationService);
   readonly navigationLayout = inject(NavigationLayoutService);
+  private readonly injector = inject(Injector);
+  private recordSelection?: RecordSelectionService;
+  selectedRecordId: string | null = null;
+
+  get recordPanel(): boolean {
+    return this.collection === 'characters' && this.navigationLayout.layout === 'shelf';
+  }
   /** The last load failed: hide the (empty) list; the toast offers Retry. */
   loadFailed = false;
   @ViewChild('scrollableContent', { static: false })
@@ -216,6 +224,17 @@ export class CharacterListComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.navigationLayout.layout$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(layout => {
+      if (layout === 'shelf' && !this.recordSelection) {
+        this.recordSelection = this.injector.get(RecordSelectionService);
+        this.recordSelection.selected$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(record => {
+          this.selectedRecordId = record?.kind === 'character' ? record.id : null;
+          this.cdr.markForCheck();
+        });
+      }
+      this.publishRecords();
+    });
+    this.destroyRef.onDestroy(() => this.recordSelection?.setList([]));
     this.renderScheduler.rendered$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.restoreScroll();
       this.scrollPendingSelection();
@@ -624,6 +643,7 @@ export class CharacterListComponent implements OnInit {
 
     try {
       this.isLoading = true;
+      this.publishRecords();
       await this.characterService.loadCharacters(this.currentProject.path);
       this.loadFailed = false;
     } catch (error) {
@@ -636,6 +656,7 @@ export class CharacterListComponent implements OnInit {
       this.logger.error('Failed to load characters:', error);
     } finally {
       this.isLoading = false;
+      this.publishRecords();
     }
   }
 
@@ -644,12 +665,14 @@ export class CharacterListComponent implements OnInit {
 
     try {
       this.isLoading = true;
+      this.publishRecords();
       await this.characterService.forceReloadCharacters();
     } catch (error) {
       this.toasts.showError(`Failed to refresh characters: ${error}`);
       this.logger.error('Failed to refresh characters:', error);
     } finally {
       this.isLoading = false;
+      this.publishRecords();
     }
   }
 
@@ -1059,6 +1082,7 @@ export class CharacterListComponent implements OnInit {
 
   setGroupBy(groupBy: 'none' | 'category' | 'tag' | 'cast' | 'book'): void {
     this.groupBy = groupBy;
+    this.publishRecords();
     localStorage.setItem('characterGroupBy', this.groupBy);
     this.activeDropCategoryId = null;
     this.updateCategoryDropListIds();
@@ -1119,6 +1143,17 @@ export class CharacterListComponent implements OnInit {
   }
 
   // Methods for view components
+  selectRecord(character: Character): void {
+    this.recordSelection?.select({ kind: 'character', id: character.id });
+  }
+
+  private publishRecords(): void {
+    if (!this.recordSelection) return;
+    const ids = this.recordPanel && !this.isLoading && !this.loadFailed
+      ? new Set(this.getNavigationCharacters().map(character => character.id)) : [];
+    this.recordSelection.setList([...ids].map(id => ({ kind: 'character', id })));
+  }
+
   onViewCharacterClick(character: Character): void {
     this.editCharacter(character);
   }
@@ -1147,6 +1182,7 @@ export class CharacterListComponent implements OnInit {
     this.groupedByTag = this.computeGroupedByTag();
     this.groupedByCast = this.computeGroupedByCast();
     this.groupedByBook = this.computeGroupedByBook();
+    this.publishRecords();
   }
 
   private computeGroupedCharacters(): Array<{

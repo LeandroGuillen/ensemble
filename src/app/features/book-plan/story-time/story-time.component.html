@@ -99,6 +99,7 @@
             type="button"
             class="chapter"
             [class.selected]="block.chapter.key === selectedKey"
+            [class.filter-dim]="isDimmed(block.chapter)"
             [class.conflict]="block.conflict"
             [style.left.px]="block.x"
             [style.top.px]="block.y"
@@ -204,7 +205,7 @@
             <p>Not placed on the story-time axis. Pick one and type its date.</p>
             <div class="tray">
               @for (chapter of undatedIssues(); track chapter.key) {
-                <button type="button" [class.invalid]="chapter.invalid" (click)="select(chapter)">{{ chapterLabel(chapter) }} · {{ chapter.title }}</button>
+                <button type="button" [class.invalid]="chapter.invalid" [class.filter-dim]="isDimmed(chapter)" (click)="select(chapter)">{{ chapterLabel(chapter) }} · {{ chapter.title }}</button>
               }
             </div>
           </div>
