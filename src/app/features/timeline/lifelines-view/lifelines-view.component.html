@@ -133,7 +133,7 @@
             @for (lane of lanes; track lane.id) {
               <g
                 class="lane-name"
-                [class.dim]="lane.dim"
+                [class.dim]="lane.dim || (matchingPeople && !matchingPeople.has(lane.id))"
                 [class.focused]="focusId === lane.id"
                 role="button"
                 tabindex="0"
@@ -148,7 +148,7 @@
                 </foreignObject>
                 <text class="lane-label" x="42" [attr.y]="lane.cy + 4">{{ lane.name }}</text>
               </g>
-              <g clip-path="url(#lifelines-clip)" [class.dim]="lane.dim">
+              <g clip-path="url(#lifelines-clip)" [class.dim]="lane.dim || (matchingPeople && !matchingPeople.has(lane.id))">
                 @for (segment of lane.segments; track $index) {
                   <line
                     class="segment"
@@ -182,7 +182,7 @@
               @for (mark of marks; track mark.index) {
                 <g
                   class="event"
-                  [class.dim]="mark.dim"
+                  [class.dim]="mark.dim || isEventDimmed(events[mark.index].people)"
                   [class.selected]="eventIndex === mark.index"
                   [attr.data-event]="mark.index"
                   role="button"
@@ -281,7 +281,7 @@
         }
         <div class="label">Events</div>
         @for (event of f.events; track event.index) {
-          <button type="button" class="event-row" (click)="selectEvent(event.index)">
+          <button type="button" class="event-row" [class.dim]="isEventDimmed(events[event.index].people)" (click)="selectEvent(event.index)">
             {{ event.title }}<small>{{ event.date }} · age {{ event.age }}{{ event.book ? ' · ' + event.book : '' }}</small>
           </button>
         } @empty { <p class="muted small">No chronicle events with them yet.</p> }
@@ -327,7 +327,7 @@
         }
         <div class="label">Events in {{ yearLabel(pinnedYear).split(' ').pop() }}</div>
         @for (row of snap.events; track row.index) {
-          <button type="button" class="event-row" (click)="selectEvent(row.index)">{{ row.e.title }}<small>{{ itemDate(row.e) }}</small></button>
+          <button type="button" class="event-row" [class.dim]="isEventDimmed(row.e.people)" (click)="selectEvent(row.index)">{{ row.e.title }}<small>{{ itemDate(row.e) }}</small></button>
         } @empty { <p class="muted small">Nothing in the chronicle.</p> }
       }
     </aside>

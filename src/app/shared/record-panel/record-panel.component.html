@@ -1,0 +1,62 @@
+@if (vm$ | async; as vm) {
+  <aside class="record-panel" aria-label="Record details">
+    <div class="record-toolbar">
+      <a class="btn btn-secondary btn-sm" [routerLink]="['/', vm.ref.kind, vm.ref.id]"
+        [queryParams]="vm.bookId && vm.ref.kind === 'house' ? { book: vm.bookId } : {}">Full page</a>
+      <span class="toolbar-spacer"></span>
+      @if (vm.index >= 0) {
+        <span class="record-position" aria-live="polite">{{ vm.index + 1 }} of {{ vm.length }}</span>
+        <button type="button" class="btn btn-secondary btn-sm" aria-label="Previous record" [disabled]="vm.index === 0" (click)="selection.step(-1)">↑</button>
+        <button type="button" class="btn btn-secondary btn-sm" aria-label="Next record" [disabled]="vm.index === vm.length - 1" (click)="selection.step(1)">↓</button>
+      }
+      <button type="button" class="btn btn-secondary btn-sm" aria-label="Close record panel" (click)="selection.clear()">×</button>
+    </div>
+    <div class="record-scroll">
+      <div class="record-image" [class.crest]="vm.ref.kind === 'house'">
+        @if (vm.image) {
+          <img [src]="vm.image" alt="">
+        } @else {
+          <svg class="ui-icon" aria-hidden="true"><use [attr.href]="vm.icon" /></svg>
+        }
+      </div>
+      <div class="record-body">
+        <h2>{{ vm.selected.record.name }}</h2>
+        @if (vm.subheading) { <p class="record-subheading">{{ vm.subheading }}</p> }
+        @if (vm.labels.length) {
+          <div class="record-labels">
+            @for (label of vm.labels; track $index) { <span>{{ label }}</span> }
+          </div>
+        }
+        @if (vm.selected.record.content | excerpt:240; as excerpt) { <p>{{ excerpt }}</p> }
+        @if (vm.place; as place) {
+          <h3>{{ vm.placeLabel }}</h3>
+          <button class="btn btn-secondary btn-sm" type="button" (click)="selection.select(place)">{{ place.name }}</button>
+        }
+        @if (vm.related.length) {
+          <h3>{{ vm.relatedLabel }}</h3>
+          <div class="record-labels">
+            @for (record of vm.related; track record.id) {
+              <button class="btn btn-secondary btn-sm" type="button" (click)="selection.select(record)">{{ record.name }}</button>
+            }
+          </div>
+        }
+        @if (vm.books.length) {
+          <h3>Books</h3>
+          @for (book of vm.books; track book.id) {
+            <div class="record-book">
+              <a class="record-book-name" [routerLink]="['/book', book.id]">{{ book.name }}</a>
+              <div class="record-labels">
+                @for (chapter of book.chapters; track chapter.line) {
+                  <a class="btn btn-secondary btn-sm" [routerLink]="['/book', book.id]" [queryParams]="{line: chapter.line}"
+                    [title]="chapter.title" [attr.aria-label]="book.name + ': ' + chapter.title">{{ chapter.code || chapter.order + 1 }}</a>
+                } @empty {
+                  <span>No chapters yet</span>
+                }
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+  </aside>
+}

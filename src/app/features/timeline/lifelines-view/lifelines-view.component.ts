@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, DestroyRef, ElementRef, NgZone, OnInit, ViewChild, inject } from '@angular/core';
+import { Input, AfterViewInit, Component, DestroyRef, ElementRef, NgZone, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Character } from '../../../core/interfaces/character.interface';
@@ -123,6 +123,12 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
   private readonly portraits = new TimelinePortraits(this.characterService);
   private initialized = false;
   private drag: { mode: 'move' | 'left' | 'right'; startYear: number; range: [number, number] } | null = null;
+
+  @Input() matchingPeople: ReadonlySet<string> | null = null;
+
+  isEventDimmed(people: readonly string[]): boolean {
+    return !!this.matchingPeople && !people.some(id => this.matchingPeople!.has(id));
+  }
 
   ngOnInit(): void {
     void this.timeline.ensureLoaded();

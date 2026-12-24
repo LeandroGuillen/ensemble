@@ -1,3 +1,4 @@
+import { AsyncPipe } from '@angular/common';
 import { Directive, forwardRef, NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
@@ -134,7 +135,7 @@ describe('Book plan character linking text', () => {
       ],
     });
     TestBed.overrideComponent(BookPlanComponent, {
-      set: { imports: [FormsModule, StubPlanEditor], schemas: [NO_ERRORS_SCHEMA] },
+      set: { imports: [AsyncPipe, FormsModule, StubPlanEditor], schemas: [NO_ERRORS_SCHEMA] },
     });
     spyOn(BookPlanComponent.prototype, 'ngOnInit');
     spyOn(BookPlanComponent.prototype, 'ngOnDestroy');

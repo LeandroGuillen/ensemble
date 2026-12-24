@@ -1,3 +1,4 @@
+import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { Location as BrowserLocation } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -6,7 +7,7 @@ import { locationEditorGuard } from '../../core/guards/location-editor.guard';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, ActivatedRoute, convertToParamMap, provideRouter, RouteReuseStrategy, NavigationEnd } from '@angular/router';
-import { BehaviorSubject, Subject, firstValueFrom, filter } from 'rxjs';
+import { BehaviorSubject, Subject, firstValueFrom, filter, of } from 'rxjs';
 import { ElectronService } from '../../core/services/electron.service';
 import { FileWatcherService } from '../../core/services/file-watcher.service';
 import { WorldMapComponent } from './world-map.component';
@@ -26,6 +27,7 @@ describe('WorldMapComponent', () => {
   let fixture: ComponentFixture<WorldMapComponent>;
   let component: WorldMapComponent;
   let locations$: BehaviorSubject<Location[]>;
+  let matchingLocations$: BehaviorSubject<ReadonlySet<string> | null>;
   let state$: BehaviorSubject<WorldMapState | null>;
   let worldMap: jasmine.SpyObj<WorldMapService> & { snapshot: WorldMapState | null };
   let router: { navigate: jasmine.Spy; events: Subject<unknown> };
@@ -37,6 +39,7 @@ describe('WorldMapComponent', () => {
     (WorldMapComponent as any).views.clear();
     for (const key of ['locationSearchTerm', 'locationSelectedBook', 'locationSelectedType', 'locationSelectedPicture', 'mapMarkerMode']) localStorage.removeItem(key);
     locations$ = new BehaviorSubject<Location[]>([]);
+    matchingLocations$ = new BehaviorSubject<ReadonlySet<string> | null>(null);
     state$ = new BehaviorSubject<WorldMapState | null>(null);
     worldMap = jasmine.createSpyObj('WorldMapService', ['load', 'apply', 'undo', 'redo', 'backgroundImage', 'importBackground', 'duplicateMap', 'deleteMap', 'selectMap']) as any;
     Object.defineProperty(worldMap, 'state$', { value: state$.asObservable() });
@@ -52,6 +55,7 @@ describe('WorldMapComponent', () => {
     TestBed.configureTestingModule({
       imports: [WorldMapComponent],
       providers: [
+        { provide: ScopeFilterMatchesService, useValue: { locations$: matchingLocations$ } },
         { provide: ActivatedRoute, useValue: { paramMap: new BehaviorSubject(convertToParamMap({})), snapshot: { paramMap: convertToParamMap({}), queryParamMap: convertToParamMap({ map: 'world' }), routeConfig: { path: 'locations' } } } },
         { provide: WorldMapService, useValue: worldMap },
         {
@@ -80,6 +84,18 @@ describe('WorldMapComponent', () => {
     fixture.detectChanges();
   };
   const query = (sel: string): HTMLElement | null => fixture.nativeElement.querySelector(sel);
+
+  it('dims unmatched pins without hiding them', async () => {
+    locations$.next([loc('harbor', 'Bright Harbor'), loc('moor', 'Little Moor')]);
+    setState({ ...emptyWorldMap(), pins: [{ locationId: 'harbor', x: 0, y: 0 }, { locationId: 'moor', x: 40, y: 60 }] });
+    matchingLocations$.next(new Set(['harbor']));
+    await render();
+    expect(query('[data-location-id="moor"].filter-dim')).not.toBeNull();
+    expect(query('[data-location-id="harbor"].filter-dim')).toBeNull();
+    matchingLocations$.next(null);
+    await render();
+    expect(query('[data-location-id="moor"].filter-dim')).toBeNull();
+  });
 
   const background = { file: 'assets/maps/coast.svg', name: 'Coast.svg', x: -50000, y: -25000,
     width: 100000, height: 50000, opacity: 0.75, visible: true };
@@ -1325,6 +1341,7 @@ describe('WorldMapComponent persistence and history', () => {
     TestBed.configureTestingModule({
       imports: [WorldMapComponent],
       providers: [
+        { provide: ScopeFilterMatchesService, useValue: { locations$: of(null) } },
         { provide: ActivatedRoute, useValue: { paramMap: new BehaviorSubject(convertToParamMap({})), snapshot: { paramMap: convertToParamMap({}), queryParamMap: convertToParamMap({ map: 'world' }), routeConfig: { path: 'locations' } } } },
         WorldMapService,
         { provide: ElectronService, useValue: electron },

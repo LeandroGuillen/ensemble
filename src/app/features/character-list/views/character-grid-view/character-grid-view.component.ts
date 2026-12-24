@@ -1,3 +1,4 @@
+import { isPlainRecordClick } from '../../../../shared/record-panel/record-click';
 import { IncrementalCharactersDirective } from '../incremental-characters.directive';
 import { ProjectReadOnlyDirective } from '../../../../shared/project-read-only.directive';
 import { Component, Input, Output, EventEmitter } from "@angular/core";
@@ -33,6 +34,9 @@ export class CharacterGridViewComponent {
   /** Color for the PoV badge pill. */
   @Input() povBadgeColor = 'var(--color-accent-primary)';
 
+  @Input() recordPanel = false;
+  @Input() selectedRecordId: string | null = null;
+  @Output() characterPick = new EventEmitter<Character>();
   @Output() characterClick = new EventEmitter<Character>();
   @Output() characterDuplicate = new EventEmitter<Character>();
   @Output() characterDelete = new EventEmitter<{
@@ -78,11 +82,22 @@ export class CharacterGridViewComponent {
     return this.thumbnailDataUrls.get(character.id) || null;
   }
 
-  onCharacterClick(character: Character): void {
+  onCharacterClick(character: Character, event?: MouseEvent): void {
     if (this.dragInProgress) {
       return;
     }
+    if (this.recordPanel && event && isPlainRecordClick(event)) {
+      this.characterPick.emit(character);
+      return;
+    }
     this.characterClick.emit(character);
+  }
+
+  onCharacterDoubleClick(character: Character, event: MouseEvent): void {
+    if (this.recordPanel && !this.dragInProgress && isPlainRecordClick(event) &&
+        !(event.target instanceof Element && event.target.closest('button, a, input, select, textarea'))) {
+      this.characterClick.emit(character);
+    }
   }
 
   onCharacterClickWithStop(character: Character, event: Event): void {

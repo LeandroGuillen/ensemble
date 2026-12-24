@@ -181,3 +181,5 @@
 
 .inline-title { flex: 1; min-width: 100px; font-weight: 600; font-size: 0.875rem; }
 .card:focus-visible, .undated-row:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+
+.filter-dim { opacity: 0.45; }

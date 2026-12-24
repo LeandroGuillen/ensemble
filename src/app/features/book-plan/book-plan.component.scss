@@ -564,3 +564,11 @@ app-story-time {
     display: none;
   }
 }
+
+.outline-filter-count {
+  margin: var(--spacing-xs) var(--spacing-sm);
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+}
+
+.outline-row.filter-dim { opacity: 0.45; }

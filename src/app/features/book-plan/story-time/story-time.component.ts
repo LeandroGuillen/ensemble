@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, DestroyRef, ElementRef, EventEmitter, Input, NgZone, OnChanges, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, EventEmitter, Input, NgZone, OnChanges, OnInit, Output, SimpleChanges, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Character } from '../../../core/interfaces/character.interface';
@@ -63,6 +63,11 @@ export class StoryTimeComponent implements OnInit, OnChanges, AfterViewInit {
   private readonly zone = inject(NgZone);
 
   @Input({ required: true }) bookId!: string;
+  @Input() matchingChapters: ReadonlyMap<string, ReadonlySet<number>> | null = null;
+
+  isDimmed(chapter: StoryChapter): boolean {
+    return !!this.matchingChapters && !this.matchingChapters.get(chapter.bookId)?.has(chapter.line);
+  }
   /** Open a book's plan at a line (the book page switches to the plan view). */
   @Output() openLine = new EventEmitter<{ bookId: string; line: number }>();
 
@@ -109,7 +114,8 @@ export class StoryTimeComponent implements OnInit, OnChanges, AfterViewInit {
     });
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes?: SimpleChanges): void {
+    if (changes && !changes['bookId']) return;
     this.autoFit = true;
     this.selectedKey = null;
     this.rebuild();

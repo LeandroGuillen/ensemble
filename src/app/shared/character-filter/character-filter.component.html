@@ -124,15 +124,17 @@
       <!-- Book Filter -->
       @if (books.length > 0) {
         <div class="filter-section section-book" role="group" aria-labelledby="character-filter-book">
-          <h3 class="filter-label" id="character-filter-book">Book</h3>
-          <div class="single-select-options">
-            <app-category-toggle
-              [options]="getBookToggleOptions()"
-              [selectedValue]="selectedBook"
-              [emptyLabel]="'All'"
-              (valueChange)="bookChange.emit($event)"
-            ></app-category-toggle>
-          </div>
+          <h3 class="filter-label" id="character-filter-book">{{ showBookPicker ? 'Book' : 'Point of view' }}</h3>
+          @if (showBookPicker) {
+            <div class="single-select-options">
+              <app-category-toggle
+                [options]="getBookToggleOptions()"
+                [selectedValue]="selectedBook"
+                [emptyLabel]="'All'"
+                (valueChange)="bookChange.emit($event)"
+              ></app-category-toggle>
+            </div>
+          }
           @if (allowPov) {
           <div class="pov-filter-row">
             <app-category-toggle

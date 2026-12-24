@@ -573,3 +573,5 @@
   text { fill: var(--color-text-primary); font-size: 14px; pointer-events: none; }
   &:focus { outline: none; circle { stroke-width: 3px; } }
 }
+
+.filter-dim { opacity: 0.45; }

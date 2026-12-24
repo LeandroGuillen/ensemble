@@ -268,10 +268,12 @@
             </g>
           }
 
+          @let matchingLocations = matchingLocations$ | async;
           @for (pin of placed; track pin.location.id) {
             <g
               class="pin"
               [class.selected]="selectedLocationId === pin.location.id"
+              [class.filter-dim]="matchingLocations && !matchingLocations.has(pin.location.id)"
               [class.label-visible]="labels.has(pin.location.id)"
               [class.dragging]="dragPosition?.id === pin.location.id"
               [class.road-from]="roadFrom === pin.location.id"

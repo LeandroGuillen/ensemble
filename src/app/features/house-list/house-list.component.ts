@@ -1,6 +1,10 @@
+import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
+import { RecordSelectionService } from '../../core/services/record-selection.service';
+import { RecordLinkDirective } from '../../shared/record-panel/record-link.directive';
+import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { NotificationService } from '../../core/services/notification.service';
-import { ChangeDetectorRef, Component, DestroyRef, HostListener, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, HostListener, inject, Injector, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -22,7 +26,7 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 
 @Component({
   selector: 'app-house-list',
-  imports: [ProjectReadOnlyDirective, FormsModule, RouterLink, PageHeaderComponent],
+  imports: [ProjectReadOnlyDirective, FormsModule, RouterLink, PageHeaderComponent, RecordLinkDirective],
   templateUrl: './house-list.component.html',
   styleUrls: ['./house-list.component.scss'],
 })
@@ -37,6 +41,13 @@ export class HouseListComponent implements OnInit {
   private readonly locations = inject(LocationService);
   private readonly projects = inject(ProjectService);
 
+  private readonly injector = inject(Injector);
+  readonly navigationLayout = inject(NavigationLayoutService);
+  private readonly scopeFilter = inject(ScopeFilterMatchesService);
+  private selection?: RecordSelectionService;
+  selectedRecordId: string | null = null;
+  matchingHouseIds: ReadonlySet<string> | null = null;
+
   records: House[] = [];
   bookId = '';
   private people: Character[] = [];
@@ -47,21 +58,43 @@ export class HouseListComponent implements OnInit {
   selectedHouseIndex = -1;
 
   ngOnInit(): void {
+    this.navigationLayout.layout$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(layout => {
+      if (layout === 'shelf' && !this.selection) {
+        this.selection = this.injector.get(RecordSelectionService);
+        this.selection.selected$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(record => {
+          this.selectedRecordId = record?.kind === 'house' ? record.id : null;
+          this.cdr.markForCheck();
+        });
+      }
+      this.publishRecords();
+      this.cdr.markForCheck();
+    });
+    this.destroyRef.onDestroy(() => this.selection?.setList([]));
+    this.scopeFilter.houses$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(ids => {
+      this.matchingHouseIds = ids;
+      this.selectedHouseIndex = -1;
+      this.publishRecords();
+      this.cdr.markForCheck();
+    });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.bookId = params.get('book') || '';
       this.selectedHouseIndex = -1;
+      this.publishRecords();
       this.cdr.markForCheck();
     });
     this.characters.getReferenceCharacters().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(people => {
       this.people = people;
+      this.publishRecords();
       this.cdr.markForCheck();
     });
     this.locations.getLocations().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(places => {
       this.places = places;
+      this.publishRecords();
       this.cdr.markForCheck();
     });
     this.houses.houses$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((records) => {
       this.records = records;
+      this.publishRecords();
       this.crests.clear();
       this.selectedHouseIndex = -1;
       for (const house of records) {
@@ -82,6 +115,7 @@ export class HouseListComponent implements OnInit {
   get filtered(): House[] {
     const query = this.search.trim().toLowerCase();
     return this.records.filter(house => {
+      if (this.matchingHouseIds && !this.matchingHouseIds.has(house.id)) return false;
       if (this.bookId) {
         const member = house.characterIds.some(id => this.people.some(person => person.id === id && person.books.includes(this.bookId)));
         const leadership = house.leadership.some(entry => entry.books.includes(this.bookId));
@@ -94,6 +128,7 @@ export class HouseListComponent implements OnInit {
 
   async refresh(): Promise<void> {
     this.loading = true;
+    this.publishRecords();
     try {
       const project = this.projects.getCurrentProject();
       await Promise.all([
@@ -104,8 +139,29 @@ export class HouseListComponent implements OnInit {
       this.toasts.showError(String(error));
     } finally {
       this.loading = false;
+      this.publishRecords();
       this.cdr.markForCheck();
     }
+  }
+
+  setSearch(value: string): void {
+    this.search = value;
+    this.publishRecords();
+  }
+
+  clearScopeFilter(): void {
+    this.scopeFilter.clear();
+  }
+
+  selectHouse(house: House): void {
+    this.selectedHouseIndex = -1;
+    this.selection?.select({ kind: 'house', id: house.id });
+  }
+
+  private publishRecords(): void {
+    this.selection?.setList(!this.loading && this.navigationLayout.layout === 'shelf'
+      ? this.filtered.map(house => ({ kind: 'house', id: house.id }))
+      : []);
   }
 
   createNewHouse(): void {
