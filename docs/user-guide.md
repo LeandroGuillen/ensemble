@@ -59,6 +59,7 @@ The button counts active filters.
 In a book, the current book sets the scope. **Clear** restores the full view.
 **Save this filter** keeps the current filter as a chip: click it to apply it and
 again to clear it. Its **⋯** menu renames, updates or deletes it.
+On Places, it also filters the map by place type and image.
 Houses show matches only: a House matches by its own text or through a member. Plan chapters, timeline entries and map pins that
 fall outside the filter are dimmed and can still be opened.
 

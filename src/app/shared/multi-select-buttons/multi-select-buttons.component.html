@@ -7,11 +7,12 @@
       [attr.aria-pressed]="isItemSelected(item.id)"
       (click)="onItemToggle(item.id)"
       >
-      <span class="select-dot" aria-hidden="true" [style.background-color]="item.color"></span>
+      <span class="select-dot" aria-hidden="true" [style.background-color]="item.color">
+        @if (isItemSelected(item.id)) {
+          <svg class="select-check" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="check-edge" d="M19 7 10 17l-5-5"/><path d="M19 7 10 17l-5-5"/></svg>
+        }
+      </span>
       <span class="select-name">{{ item.name }}</span>
-      @if (isItemSelected(item.id)) {
-        <svg class="select-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-      }
     </button>
   }
 </div>

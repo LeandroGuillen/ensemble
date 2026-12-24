@@ -178,6 +178,13 @@ describe(ListMotionDirective.name, () => {
     expect(animate).toHaveBeenCalled();
   });
 
+  it('keeps moving when only the list itself resizes, as when a scrollbar goes', async () => {
+    await update('c', 'a');
+    host.style.width = `${host.getBoundingClientRect().width - 12}px`;
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(item('c').getAnimations().length).toBe(1);
+  });
+
   it('cleans up motion when destroyed', async () => {
     await update('c', 'a', 'd');
     expect(copy()).not.toBeNull();

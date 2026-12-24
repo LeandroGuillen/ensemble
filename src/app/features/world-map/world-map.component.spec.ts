@@ -1,3 +1,4 @@
+import { PlaceFilterService } from '../../shared/scope-filter/place-filter.service';
 import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { Location as BrowserLocation } from '@angular/common';
@@ -706,6 +707,20 @@ describe('WorldMapComponent', () => {
     expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
   });
 
+  it('takes the place type and image from the top bar filter in the shelf', async () => {
+    const filter = TestBed.inject(PlaceFilterService);
+    locations$.next([{ ...loc('a', 'Harbor', 'settlement'), thumbnail: 'harbor.png' }, loc('b', 'Castle', 'building')]);
+    setState({ pins: [{ locationId: 'a', x: 0, y: 0 }, { locationId: 'b', x: 200, y: 0 }], roads: [], notes: '' });
+    await render();
+    expect(fixture.nativeElement.querySelector('[aria-label="Filter this map"]')).toBeNull();
+    filter.patch({ type: 'building' });
+    expect(component.placed.map(pin => pin.location.id)).toEqual(['b']);
+    filter.patch({ type: '', picture: 'with' });
+    expect(component.placed.map(pin => pin.location.id)).toEqual(['a']);
+    component.clearFilters();
+    expect(component.placed.length).toBe(2);
+  });
+
   it('filters the map and roads together without deleting hidden pins when placing matches', async () => {
     TestBed.inject(NavigationLayoutService).setLayout('classic');
     const a = { ...loc('a', 'Harbor', 'settlement'), aliases: ['Port'], content: 'On the coast', thumbnail: 'harbor.png' };
@@ -1015,6 +1030,7 @@ describe('WorldMapComponent', () => {
   });
 
   it('anchors the filter popup below its button and closes it with the same button', async () => {
+    TestBed.inject(NavigationLayoutService).setLayout('classic');
     setState(emptyWorldMap());
     await render();
     (fixture.nativeElement as HTMLElement).style.width = '600px';
@@ -1033,6 +1049,7 @@ describe('WorldMapComponent', () => {
     trigger.click();
     await render();
     expect(overlay.querySelector('.map-filter-panel')).toBeNull();
+    TestBed.inject(NavigationLayoutService).setLayout('shelf');
   });
 
   it('includes matching types automatically without inventing positions or moving pins', async () => {

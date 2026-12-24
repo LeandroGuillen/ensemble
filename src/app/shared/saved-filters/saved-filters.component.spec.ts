@@ -100,6 +100,14 @@ describe('SavedFiltersComponent', () => {
     expect(savedButtons().map(button => button.textContent?.trim())).toEqual(['Harbor council']);
   });
 
+  it('adds no row for an unsaved filter when the host has the save button', async () => {
+    fixture.componentRef.setInput('saveInRow', false);
+    service.patch('characters', { selectedTags: ['council'] });
+    await render();
+    expect(host.querySelector('.saved-row')).toBeNull();
+    expect(fixture.componentInstance.showSave()).toBeTrue();
+  });
+
   it('keeps the automatic name on Escape and prevents the default', async () => {
     service.patch('characters', { selectedTags: ['smuggler'] });
     await render();

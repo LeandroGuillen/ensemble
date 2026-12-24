@@ -3,13 +3,15 @@ export interface FilterPage {
   searchLabel: string;
   /** The page's records have no link to people, so only the text applies. */
   textOnly: boolean;
+  /** Offer the place type and image filters. */
+  places?: boolean;
 }
 
 const PAGES: Record<string, FilterPage> = {
   houses: { searchLabel: 'Filter houses, mottos, or members', textOnly: false },
-  locations: { searchLabel: 'Filter places or people', textOnly: false },
-  location: { searchLabel: 'Filter places or people', textOnly: false },
-  'world-map': { searchLabel: 'Filter places or people', textOnly: false },
+  locations: { searchLabel: 'Filter places or people', textOnly: false, places: true },
+  location: { searchLabel: 'Filter places or people', textOnly: false, places: true },
+  'world-map': { searchLabel: 'Filter places or people', textOnly: false, places: true },
   timeline: { searchLabel: 'Filter events, people, or places', textOnly: false },
   knowledge: { searchLabel: 'Filter notes by name or text', textOnly: true },
   casts: { searchLabel: 'Filter casts or characters', textOnly: true },

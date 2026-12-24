@@ -38,10 +38,7 @@
     <button type="button" class="locations-trigger" title="Manage Locations" aria-label="Manage Locations" [disabled]="!state || mapBusy || backgroundBusy" (click)="openMembership()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg><span class="locations-label">Manage Locations</span><span class="toolbar-count">{{ mapLocations.length }}</span></button>
     @if (navigationLayout.layout === 'shelf') { <span class="map-search-gap"></span> } @else {
     <input class="form-control map-search" type="search" placeholder="Search this map…" aria-label="Search this map" [(ngModel)]="searchTerm" (ngModelChange)="filtersChanged()" />
-    }
     <button type="button" #filterButton cdkOverlayOrigin #filterOrigin="cdkOverlayOrigin" class="icon-btn" title="Filter this map" aria-label="Filter this map" [attr.aria-expanded]="filtersOpen" [class.active]="filtersOpen" (click)="filtersOpen = !filtersOpen"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#filter" /></svg></button>
-    <button type="button" class="btn btn-primary new-location-btn" title="Add a location (N). Tip: double-click or right-click the map to add one right there" [disabled]="readOnly || mapBusy || backgroundBusy || quickAddBusy" (click)="openQuickAdd('add', null)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg><span class="new-location-label">New location</span></button>
-  </header>
   <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="filterOrigin"
     [cdkConnectedOverlayOpen]="filtersOpen" [cdkConnectedOverlayPositions]="filterPositions"
     [cdkConnectedOverlayFlexibleDimensions]="true" [cdkConnectedOverlayPush]="false" [cdkConnectedOverlayViewportMargin]="8"
@@ -54,6 +51,9 @@
           <button type="button" class="option-action" (click)="clearFilters()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg>Clear filters</button>
         </div>
   </ng-template>
+    }
+    <button type="button" class="btn btn-primary new-location-btn" title="Add a location (N). Tip: double-click or right-click the map to add one right there" [disabled]="readOnly || mapBusy || backgroundBusy || quickAddBusy" (click)="openQuickAdd('add', null)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg><span class="new-location-label">New location</span></button>
+  </header>
 
 
   @if (deleteMapTarget; as target) {

@@ -51,7 +51,7 @@
       </div>
     }
 
-    @if (!textOnly && hasActiveFilters()) {
+    @if (showClear && hasActiveFilters()) {
       <button
         class="clear-all-btn"
         (click)="onClearFilters(); $event.stopPropagation()"
@@ -62,6 +62,8 @@
       </button>
     }
   </div>
+
+  <ng-content />
 
   <!-- Expanded State: All Filter Options -->
   @if (!textOnly && (sidebar || isExpanded)) {

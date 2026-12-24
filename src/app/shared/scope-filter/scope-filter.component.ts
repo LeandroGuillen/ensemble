@@ -11,11 +11,14 @@ import { CharacterFilterComponent } from '../character-filter/character-filter.c
 import { SavedFiltersComponent } from '../saved-filters/saved-filters.component';
 import { scopeFilterCollection } from './filter-collection';
 import { filterPage } from './filter-page';
+import { PlaceFilterService } from './place-filter.service';
+import { LOCATION_TYPES } from '../../core/interfaces/location.interface';
+import { CategoryToggleComponent } from '../category-toggle/category-toggle.component';
 import { countScopeFilters } from './scope-filter-matches.service';
 
 @Component({
   selector: 'app-scope-filter',
-  imports: [CharacterFilterComponent, SavedFiltersComponent, CdkTrapFocus, OverlayModule],
+  imports: [CategoryToggleComponent, CharacterFilterComponent, SavedFiltersComponent, CdkTrapFocus, OverlayModule],
   templateUrl: './scope-filter.component.html',
   styleUrl: './scope-filter.component.scss',
 })
@@ -42,9 +45,17 @@ export class ScopeFilterComponent {
     drawer: 'Drawer filters',
   })[this.collection()]);
   readonly options = toSignal(this.service.options$);
-  readonly count = computed(() => this.page().textOnly
-    ? Number(!!this.filters().searchTerm.trim())
-    : countScopeFilters(this.filters(), this.bookId()));
+  readonly saved = viewChild(SavedFiltersComponent);
+  readonly places = inject(PlaceFilterService);
+  readonly placeFilters = toSignal(this.places.filters$, { requireSync: true });
+  readonly locationTypes = LOCATION_TYPES;
+  readonly pictureOptions = [{ id: 'with', name: 'With image' }, { id: 'without', name: 'Without' }];
+  readonly count = computed(() => {
+    if (this.page().textOnly) return Number(!!this.filters().searchTerm.trim());
+    const { type, picture } = this.placeFilters();
+    return countScopeFilters(this.filters(), this.bookId())
+      + (this.page().places ? Number(!!type) + Number(!!picture) : 0);
+  });
   readonly enabledCategories = computed(() => this.options()?.categories
     .filter(category => !this.filters().disabledCategoryIds.includes(category.id)).map(category => category.id) ?? []);
   readonly open = signal(false);
@@ -65,6 +76,11 @@ export class ScopeFilterComponent {
   clear(): void {
     if (this.page().textOnly) this.patch({ searchTerm: '' });
     else this.service.clear(this.collection());
+    if (this.page().places) this.places.clear();
+  }
+
+  setPlacePicture(value: string): void {
+    this.places.patch({ picture: value === 'with' || value === 'without' ? value : '' });
   }
 
   dismiss(event?: KeyboardEvent): void {

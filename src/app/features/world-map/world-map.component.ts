@@ -1,3 +1,4 @@
+import { PlaceFilterService } from '../../shared/scope-filter/place-filter.service';
 import { ListMotionDirective } from '../../shared/list-motion/list-motion.directive';
 import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
@@ -95,6 +96,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly preferences = inject(PreferencesService);
   private readonly route = inject(ActivatedRoute);
   readonly navigationLayout = inject(NavigationLayoutService);
+  private readonly placeFilter = inject(PlaceFilterService);
 
   @ViewChild(LocationDetailComponent) details?: LocationDetailComponent;
   private static readonly views = new Map<string, { tx: number; ty: number; k: number }>();
@@ -171,6 +173,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   }
   clearFilters(): void {
     this.searchTerm = this.selectedType = this.selectedPictureFilter = '';
+    this.placeFilter.clear();
     void this.setBookFilter('');
     this.filtersChanged();
   }
@@ -392,6 +395,14 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
       this.cdr.markForCheck();
     };
     updateDrawer();
+    if (this.navigationLayout.layout === 'shelf') {
+      this.placeFilter.filters$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ type, picture }) => {
+        this.selectedType = type;
+        this.selectedPictureFilter = picture;
+        this.filtersChanged();
+        this.cdr.markForCheck();
+      });
+    }
     this.syncBookFromRoute();
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
       if (event instanceof NavigationEnd) {
@@ -467,8 +478,10 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     const filters = key ? this.mapFilters.get(key) : undefined;
     if (filters || !initialLegacy) {
       this.searchTerm = filters?.search || '';
-      this.selectedType = filters?.type || '';
-      this.selectedPictureFilter = filters?.picture || '';
+      if (this.navigationLayout.layout !== 'shelf') {
+        this.selectedType = filters?.type || '';
+        this.selectedPictureFilter = filters?.picture || '';
+      }
     }
     this.cancelArea();
     this.drag = null;

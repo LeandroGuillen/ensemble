@@ -16,7 +16,6 @@ interface Snapshot {
 }
 
 interface Frame {
-  width: number;
   bounds: Bounds;
   cards: Map<string, Snapshot>;
   leavingCards: number;
@@ -233,7 +232,7 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
     return ready;
   }
 
-  plan(): { effects: Effect[]; origin?: Bounds; width?: number; visible: number; styles?: HTMLStyleElement[] } {
+  plan(): { effects: Effect[]; origin?: Bounds; pane?: Bounds; visible: number; styles?: HTMLStyleElement[] } {
     const old = this.before;
     this.before = undefined;
     this.replaced = false;
@@ -280,10 +279,10 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
           : [{ opacity: card.opacity }, { opacity: 0 }],
       });
     }
-    return { effects, origin: old.bounds, width: next.width, visible, styles: old.styles };
+    return { effects, origin: old.bounds, pane: next.bounds, visible, styles: old.styles };
   }
 
-  play({ effects, origin, width, styles }: ReturnType<ListMotionDirective['plan']>): void {
+  play({ effects, origin, pane, styles }: ReturnType<ListMotionDirective['plan']>): void {
     for (const effect of effects) {
       const { node, frames, delay, leaving, rect } = effect;
       if (leaving !== undefined && rect && origin) {
@@ -307,12 +306,11 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
       animation.onfinish = () => this.cancel(node);
     }
     if (this.layer && styles) this.keepStyles(this.layer.element, styles);
-    if (effects.length && width !== undefined) this.watch(width);
+    if (effects.length && pane) this.watch(pane);
   }
 
   private measure(next?: Set<string>): Frame {
     const bounds = listViewport(this.host);
-    const width = this.host.getBoundingClientRect().width;
     const cards = new Map<string, Snapshot>();
     for (const node of Array.from(this.host.children) as HTMLElement[]) {
       const key = node.getAttribute(KEY);
@@ -342,7 +340,7 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
       }
     }
     const styles = next ? Array.from(this.host.ownerDocument.head.querySelectorAll('style')) : [];
-    return { width, bounds, cards, leavingCards, styles };
+    return { bounds, cards, leavingCards, styles };
   }
 
   private leavingLayer(bounds: Bounds): NonNullable<ListMotionDirective['layer']> {
@@ -379,10 +377,12 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
     this.styleObserver.observe(this.host.ownerDocument.head, { childList: true });
   }
 
-  private watch(width: number): void {
+  private watch(pane: Bounds): void {
     if (this.observer) return;
-    this.observer = new ResizeObserver(([entry]) => {
-      if (Math.abs(entry.borderBoxSize[0].inlineSize - width) > 1) this.stop();
+    // A scrollbar that comes or goes with the cards also resizes the list; only a resized pane ends the motion.
+    this.observer = new ResizeObserver(() => {
+      const now = listViewport(this.host);
+      if (Math.abs(now.left - pane.left) > 1 || Math.abs(now.right - pane.right) > 1) this.stop();
     });
     this.observer.observe(this.host, { box: 'border-box' });
     this.reduced.addEventListener('change', this.stopMotion);

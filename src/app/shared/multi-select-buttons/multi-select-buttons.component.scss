@@ -11,7 +11,7 @@
     align-items: center;
     gap: 6px;
     min-height: 30px;
-    padding: 4px 10px 4px 9px;
+    padding: 4px 10px 4px 6px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-full);
     background: transparent;
@@ -41,16 +41,27 @@
     flex-shrink: 0;
     width: 8px;
     height: 8px;
+    margin: 0 3px;
     border-radius: 50%;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
   }
 
+  // The check grows inside the dot's own space, so selecting never moves other chips.
+  .active .select-dot {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+  }
+
   .select-check {
-    flex-shrink: 0;
-    width: 13px;
-    height: 13px;
-    margin-left: 1px;
-    color: var(--color-accent-primary);
+    display: block;
+    width: 14px;
+    height: 14px;
+    stroke: #fff;
+    stroke-width: 3.5;
+
+    // Keeps the white check readable on light user colors.
+    .check-edge { stroke: rgba(0, 0, 0, 0.6); stroke-width: 7; }
   }
 
   &.compact {
@@ -58,7 +69,7 @@
 
     .select-button {
       min-height: 26px;
-      padding: 2px 8px 2px 7px;
+      padding: 2px 8px 2px 4px;
       font-size: 0.75rem;
     }
   }

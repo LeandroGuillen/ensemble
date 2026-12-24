@@ -47,6 +47,8 @@ export class CharacterFilterComponent {
   @Input() searchLabel = '';
   /** Show the text box alone. */
   @Input() textOnly = false;
+  /** Offer Clear next to the text box; off where the host has its own. */
+  @Input() showClear = true;
 
   @Output() searchTermChange = new EventEmitter<string>();
   @Output() categoriesChange = new EventEmitter<string[]>();

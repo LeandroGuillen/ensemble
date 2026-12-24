@@ -22,6 +22,9 @@ export class SavedFiltersComponent {
   readonly bookId = input<string | null>(null);
   readonly options = input<CharacterFilterOptions | null>(null);
 
+  /** Whether this row holds the save button; the filter popover keeps it in its footer. */
+  readonly saveInRow = input(true);
+
   private readonly service = inject(CharacterFilterService);
   private readonly protection = inject(ProjectWriteProtectionService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -50,7 +53,8 @@ export class SavedFiltersComponent {
     .map(preset => preset.id)));
   readonly showSave = computed(() => this.hasActiveFilter() && this.presets()
     .every(preset => !sameCharacterFilters(preset.filters, this.filters(), this.scopeBook())));
-  readonly visible = computed(() => this.presets().length > 0 || this.hasActiveFilter() || !!this.deleted());
+  readonly visible = computed(() => this.presets().length > 0 || !!this.deleted()
+    || (this.saveInRow() ? this.hasActiveFilter() : !!this.notice()));
 
   get readOnly(): boolean {
     return !!this.protection.readOnlyPath;
