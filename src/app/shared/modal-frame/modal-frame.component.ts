@@ -84,9 +84,12 @@ export class ModalFrameComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   onDocumentKeydown(event: KeyboardEvent): void {
-    if (!this.closeOnEscape || event.key !== 'Escape') {
+    if (!this.closeOnEscape || event.key !== 'Escape' || event.defaultPrevented) {
       return;
     }
+    const panel = this.dialogPanel?.nativeElement;
+    const focused = event.target instanceof Element ? event.target.closest('[role="dialog"], dialog, [role="menu"]') : null;
+    if (panel?.closest('[inert]') || (panel && focused && !panel.contains(focused))) return;
     event.preventDefault();
     event.stopPropagation();
     this.close();

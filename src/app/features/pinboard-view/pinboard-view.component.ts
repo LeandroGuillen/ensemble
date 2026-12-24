@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { ProjectWriteProtectionService } from '../../core/services/project-write-protection.service';
 import {
@@ -50,6 +51,7 @@ import { ConnectionEditDialogComponent } from './components/connection-edit-dial
 
 })
 export class PinboardViewComponent implements OnInit, OnDestroy, AfterViewInit {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly writeProtection = inject(ProjectWriteProtectionService);
   get readOnly(): boolean { return !!this.writeProtection.readOnlyPath; }
   @ViewChild('pinboardContainer', { static: true }) pinboardContainer!: ElementRef;
@@ -153,6 +155,7 @@ export class PinboardViewComponent implements OnInit, OnDestroy, AfterViewInit {
 
   @HostListener('document:keydown.escape', ['$event'])
   handleEscapeKey(event: Event): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     const keyboardEvent = event as KeyboardEvent;
     if (this.interactionService.connectionMode) {
       keyboardEvent.preventDefault();
@@ -169,6 +172,7 @@ export class PinboardViewComponent implements OnInit, OnDestroy, AfterViewInit {
 
   @HostListener('document:keydown.p', ['$event'])
   handlePKey(event: Event): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     const keyboardEvent = event as KeyboardEvent;
     if (
       keyboardEvent.ctrlKey ||

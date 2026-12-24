@@ -13,7 +13,7 @@
 
 .saga-strip.collapsed {
   align-items: center;
-  height: 16px;
+  height: 34px;
   padding: 0 8px;
   border-bottom: 1px solid var(--color-border-subtle);
 }
@@ -164,3 +164,25 @@
 @media (prefers-reduced-motion: reduce) {
   .bar i, .collapse-icon { transition: none; }
 }
+
+.saga-zoom-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: .75rem;
+  cursor: pointer;
+}
+
+.saga-zoom-toggle:hover { border-color: var(--color-accent-primary); }
+.saga-zoom-toggle:focus-visible { outline: 2px solid var(--color-accent-primary); }
+.saga-zoom-toggle kbd { color: var(--color-text-secondary); font: inherit; }
+.saga-strip [hidden] { display: none; }
+.saga-strip.zoomed:not(.collapsed) .saga-zoom-toggle { align-self: center; }

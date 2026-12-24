@@ -38,6 +38,12 @@ house to highlight the chapters that mention it and step through them with
 **Follow**. Use the small button to fold the strip to a line; the choice is
 remembered on this computer.
 
+Choose **Zoom out** on the strip to see who appears across the whole saga.
+Select a name to show its side panel, or select a chapter mark to open that
+chapter. Use **Filter** to narrow the rows. Choose **Zoom in** to return to
+your page. Escape does the same when nothing else is open. In a book's plan,
+the first Escape leaves the text and the next one zooms out.
+
 In Settings → Appearance, choose **Navigation layout** to switch between the
 shelf and the classic sidebar. This choice is saved on this computer.
 

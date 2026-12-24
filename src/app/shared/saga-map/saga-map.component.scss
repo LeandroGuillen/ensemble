@@ -1,0 +1,160 @@
+:host {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  animation: saga-open .18s ease-out;
+}
+
+@keyframes saga-open {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.saga-picture {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  cursor: pointer;
+}
+
+.saga-picture:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: -2px; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.book-header, .row-name, .category-label {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-header {
+  top: 8px;
+  padding: 4px 2px;
+  border-top: 2px solid var(--book-color);
+  background: color-mix(in srgb, var(--book-color) 10%, var(--color-bg-primary));
+  color: var(--color-text-secondary);
+  font-size: .75rem;
+  text-align: center;
+  text-decoration: none;
+}
+
+.book-header.current, .book-header:hover {
+  background: color-mix(in srgb, var(--book-color) 24%, var(--color-bg-primary));
+  color: var(--color-text-primary);
+}
+.book-header.current { font-weight: 700; }
+
+.category-gutter {
+  position: absolute;
+  inset: 0 auto 8px 0;
+  pointer-events: none;
+}
+.category-gutter.stack-labels { overflow: auto; pointer-events: auto; }
+.category-gutter.stack-labels .category-label { position: static; min-height: 17px; }
+.category-label { right: 0; pointer-events: auto; }
+.row-name, .category-label {
+  left: 0;
+  padding-inline: 8px 3px;
+  color: var(--color-text-secondary);
+  font-size: .75rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.row-name, .category-label button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-family: inherit;
+  line-height: 1.15;
+  cursor: pointer;
+  text-align: start;
+}
+.category-label button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0;
+  font: inherit;
+  min-width: 0;
+  width: 100%;
+}
+.category-label small { color: var(--color-text-muted); }
+.category-label span, .row-text { overflow: hidden; text-overflow: ellipsis; }
+.row-name:hover, .row-name.selected, .category-label button:hover { color: var(--color-text-primary); }
+
+.row-name img, .initial {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+.initial {
+  display: grid;
+  place-items: center;
+  background: var(--color-bg-tertiary);
+}
+.row-name.dim { opacity: .55; }
+.row-name.dim:hover { opacity: 1; }
+
+.book-header:focus-visible, .category-label button:focus-visible {
+  outline: 2px solid var(--color-accent-primary);
+  outline-offset: -2px;
+}
+
+.empty {
+  position: absolute;
+  inset: 40px 0 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+.saga-tooltip {
+  position: absolute;
+  z-index: 1;
+  max-width: min(220px, 90%);
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font-size: .75rem;
+  pointer-events: none;
+}
+.saga-tooltip span { display: block; color: var(--color-text-secondary); }
+.saga-summary {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: .75rem;
+}
+.saga-summary strong { color: var(--color-text-primary); }
+.saga-summary a { color: var(--color-accent-primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  :host { animation: none; }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

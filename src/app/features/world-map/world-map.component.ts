@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { AsyncPipe } from '@angular/common';
 import { LocationDetailComponent } from '../location-detail/location-detail.component';
@@ -36,7 +37,7 @@ import { LoggingService } from '../../core/services/logging.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ProjectService } from '../../core/services/project.service';
 import { WorldMapService, WorldMapState } from '../../core/services/world-map.service';
-import { isEditableKeyboardTarget, isInteractiveKeyboardTarget } from '../../core/utils/list-keyboard.utils';
+import { isBlockingDialogOpen, isEditableKeyboardTarget, isInteractiveKeyboardTarget } from '../../core/utils/list-keyboard.utils';
 import {
   WorldMap,
   MapPoint, WorldMapArea, DEFAULT_AREA_COLOR, normalizeAreaPoints, setLocationArea, removeLocationArea,
@@ -88,6 +89,7 @@ const KEY_STEP = 10;
   styleUrls: ['./world-map.component.scss'],
 })
 export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly preferences = inject(PreferencesService);
   private readonly route = inject(ActivatedRoute);
   @ViewChild(LocationDetailComponent) details?: LocationDetailComponent;
@@ -1618,6 +1620,8 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
+    if (event.key === 'Escape' && (event.defaultPrevented || isBlockingDialogOpen())) return;
     if (event.key === 'Escape' && this.optionsRef?.nativeElement.open) {
       this.optionsRef.nativeElement.open = false;
       this.optionsRef.nativeElement.querySelector('summary')?.focus();

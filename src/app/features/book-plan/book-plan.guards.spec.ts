@@ -47,3 +47,39 @@ describe('BookPlanComponent leave guards', () => {
     expect(native).not.toHaveBeenCalled();
   });
 });
+
+describe('BookPlanComponent Escape in the editor', () => {
+  let editor: HTMLElement;
+  let layout: string;
+
+  const press = (init: KeyboardEventInit = {}): KeyboardEvent => {
+    const component = Object.create(BookPlanComponent.prototype);
+    Object.assign(component, { state: {}, view: 'plan', searchOpen: false, showEditor: false, navigationLayout: { layout } });
+    const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, ...init });
+    component.onKeydown(event);
+    return event;
+  };
+
+  beforeEach(() => {
+    layout = 'shelf';
+    editor = document.createElement('div');
+    editor.className = 'cm-content';
+    editor.tabIndex = 0;
+    document.body.append(editor);
+    editor.focus();
+  });
+  afterEach(() => editor.remove());
+
+  it('steps out of the editor once, then leaves Escape to the side panel and zoom', () => {
+    expect(press().defaultPrevented).toBeTrue();
+    expect(document.activeElement).not.toBe(editor);
+    expect(press().defaultPrevented).toBeFalse();
+  });
+
+  it('keeps the cursor in the editor on a key repeat and in the classic layout', () => {
+    expect(press({ repeat: true }).defaultPrevented).toBeFalse();
+    layout = 'classic';
+    expect(press().defaultPrevented).toBeFalse();
+    expect(document.activeElement).toBe(editor);
+  });
+});

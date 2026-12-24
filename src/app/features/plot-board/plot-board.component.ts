@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { ProjectWriteProtectionService } from '../../core/services/project-write-protection.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { ModalService } from '../../core/services/modal.service';
@@ -73,6 +74,7 @@ export type ZoomLevel = 1 | 2 | 3;
   ],
 })
 export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly writeProtection = inject(ProjectWriteProtectionService);
   get readOnly(): boolean { return !!this.writeProtection.readOnlyPath; }
   private readonly destroyRef = inject(DestroyRef);
@@ -848,6 +850,7 @@ export class PlotBoardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   @HostListener('document:keydown', ['$event'])
   onDocumentKeydownNavigateCells(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if (!this.hasOpenFile || this.plotBoardModalsOpen() || this.isLoading) {
       return;
     }

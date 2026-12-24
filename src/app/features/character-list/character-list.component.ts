@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { RecordSelectionService } from '../../core/services/record-selection.service';
 import { CharacterRenderScheduler } from './views/character-render-scheduler.service';
 import { CharacterListScrollService } from './views/character-list-scroll.service';
@@ -77,6 +78,7 @@ import {
     ]
 })
 export class CharacterListComponent implements OnInit {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly renderScheduler = inject(CharacterRenderScheduler);
   private readonly scrollState = inject(CharacterListScrollService);
   private restoringScroll: number | null = null;
@@ -532,6 +534,7 @@ export class CharacterListComponent implements OnInit {
 
   @HostListener('document:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     // A dialog over the list owns the keyboard until it closes.
     if (isBlockingDialogOpen()) {
       return;

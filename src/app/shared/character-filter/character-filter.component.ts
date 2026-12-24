@@ -116,9 +116,10 @@ export class CharacterFilterComponent {
     this.expandedChange.emit(false);
   }
 
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    if (this.sidebar || !this.isExpanded) return;
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event?: Event): void {
+    if (this.sidebar || !this.isExpanded || event?.defaultPrevented || this.host.nativeElement.closest('[inert]')) return;
+    event?.preventDefault();
     this.isExpanded = false;
     this.expandedChange.emit(false);
   }

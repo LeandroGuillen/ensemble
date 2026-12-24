@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { AsyncPipe } from '@angular/common';
 import { RecordSelectionService } from '../../core/services/record-selection.service';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
@@ -85,6 +86,7 @@ const SLIDE_IN_MS = 340;
   styleUrl: './book-plan.component.scss',
 })
 export class BookPlanComponent implements OnInit, OnDestroy {
+  private readonly sagaZoom = inject(SagaZoomService);
   readonly navigationLayout = inject(NavigationLayoutService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
@@ -790,6 +792,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if (this.searchOpen || this.showEditor || !this.state || this.view !== 'plan') return;
     const mod = event.ctrlKey || event.metaKey;
 
@@ -811,6 +814,8 @@ export class BookPlanComponent implements OnInit, OnDestroy {
       this.goBack();
     } else if (mod && event.altKey && event.key === 'ArrowRight') {
       this.goForward();
+    } else if (event.key === 'Escape' && this.leaveEditor(event)) {
+      // Handled: the next Escape closes the side panel or zooms out.
     } else {
       handled = false;
     }
@@ -818,6 +823,15 @@ export class BookPlanComponent implements OnInit, OnDestroy {
       event.preventDefault();
       event.stopPropagation();
     }
+  }
+
+  /** The plan opens with the cursor in the editor, so Escape has to step out of it before it can zoom out. */
+  private leaveEditor(event: KeyboardEvent): boolean {
+    const focused = document.activeElement;
+    if (this.navigationLayout.layout !== 'shelf' || event.defaultPrevented || event.isComposing || event.repeat) return false;
+    if (!(focused instanceof HTMLElement) || !focused.closest('.cm-content')) return false;
+    focused.blur();
+    return true;
   }
 
   async resolveConflict(keep: 'disk' | 'mine'): Promise<void> {

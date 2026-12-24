@@ -37,6 +37,7 @@ export class CommandPaletteComponent implements OnInit {
 
   /** Element focused before the palette opened; focus returns there on close. */
   private returnFocusTo: HTMLElement | null = null;
+  get focusBeforeOpen(): HTMLElement | null { return this.returnFocusTo; }
 
   /** When false, hover must not move selection (keyboard / scroll under cursor). */
   private pointerSelectEnabled = false;

@@ -217,7 +217,7 @@ export class ScopeTabsComponent {
 
   @HostListener('document:keydown', ['$event'])
   onDocumentKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && this.openMenu) {
+    if (event.key === 'Escape' && this.openMenu && !event.defaultPrevented) {
       event.preventDefault();
       this.closeMenu(true);
     }

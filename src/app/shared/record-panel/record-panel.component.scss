@@ -23,6 +23,14 @@
   }
 }
 
+@media (800px <= width < 1000px) {
+  .record-panel.in-saga {
+    position: static;
+    width: clamp(220px, 32vw, 300px);
+    box-shadow: none;
+  }
+}
+
 .record-toolbar, .record-labels {
   display: flex;
   align-items: center;

@@ -155,7 +155,7 @@
                 <div class="card" (dblclick)="editEntry(item, true)" role="button" tabindex="0" (click)="select(item)" (keydown.enter)="select(item)" (keydown.space)="$event.preventDefault(); select(item)" [attr.aria-pressed]="item.key === selectedKey">
                   <span class="card-title">
                     @if (form && form.line !== null && item.key === selectedKey) {
-                      <input appProjectReadOnly class="form-control inline-title" aria-label="Event title" [(ngModel)]="form.title" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()" (keydown)="$event.stopPropagation()" (keydown.enter)="saveForm()" (keydown.escape)="cancelEdit()" />
+                      <input appProjectReadOnly class="form-control inline-title" aria-label="Event title" [(ngModel)]="form.title" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()" (keydown)="$event.stopPropagation()" (keydown.enter)="saveForm()" (keydown.escape)="$event.preventDefault(); cancelEdit()" />
                     } @else {
                       <span class="title">{{ item.title }}</span>
                     }
@@ -188,7 +188,7 @@
             @for (item of undated; track item.key) {
               <div class="undated-row" (dblclick)="editEntry(item, true)" role="button" tabindex="0" [class.selected]="item.key === selectedKey" [class.filter-dim]="isEventDimmed(item.people)" (click)="select(item)" (keydown.enter)="select(item)" (keydown.space)="$event.preventDefault(); select(item)">
                 @if (form && form.line !== null && item.key === selectedKey) {
-                  <input appProjectReadOnly class="form-control inline-title" aria-label="Event title" [(ngModel)]="form.title" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()" (keydown)="$event.stopPropagation()" (keydown.enter)="saveForm()" (keydown.escape)="cancelEdit()" />
+                  <input appProjectReadOnly class="form-control inline-title" aria-label="Event title" [(ngModel)]="form.title" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()" (keydown)="$event.stopPropagation()" (keydown.enter)="saveForm()" (keydown.escape)="$event.preventDefault(); cancelEdit()" />
                 } @else {
                   <span>{{ item.title }}</span>
                 }

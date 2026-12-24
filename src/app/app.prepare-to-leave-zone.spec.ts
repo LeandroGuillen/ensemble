@@ -1,5 +1,9 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NgZone } from '@angular/core';
+import { RecordSelectionService } from './core/services/record-selection.service';
+import { RecordPanelComponent } from './shared/record-panel/record-panel.component';
+import { ScopeFilterComponent } from './shared/scope-filter/scope-filter.component';
+import { WorldMapComponent } from './features/world-map/world-map.component';
 import { Title } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
 import { of } from 'rxjs';
@@ -66,6 +70,7 @@ describe('AppComponent prepare-to-leave zone', () => {
         {
           provide: Router,
           useValue: {
+            url: '/characters',
             events: of(new NavigationEnd(1, '/', '/')),
             navigate: jasmine.createSpy(),
           },
@@ -206,4 +211,136 @@ describe('AppComponent prepare-to-leave zone', () => {
     component.onConfirmationCancel();
     tick();
   }));
+
+  describe('shelf Escape priority', () => {
+    let root: HTMLElement;
+    let keyTarget: HTMLButtonElement;
+    let selection: RecordSelectionService;
+    let panelEscape: (event: KeyboardEvent) => void;
+
+    const escape = (target: HTMLElement = keyTarget, options: KeyboardEventInit = {}) =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...options }));
+
+    beforeEach(() => {
+      component.hasProject = true;
+      component.isWelcomeScreen = false;
+      (TestBed.inject(Router) as unknown as { url: string }).url = '/characters';
+      component.navigationLayout.setLayout('shelf');
+      root = document.createElement('div');
+      document.body.append(root);
+      keyTarget = root.appendChild(document.createElement('button'));
+      keyTarget.focus();
+      selection = TestBed.inject(RecordSelectionService);
+      const panel = Object.assign(Object.create(RecordPanelComponent.prototype), { selection, sagaZoom: component.sagaZoom });
+      panelEscape = event => { if (event.key === 'Escape') panel.onEscape(event); };
+      window.addEventListener('keydown', panelEscape);
+    });
+
+    afterEach(() => {
+      window.removeEventListener('keydown', panelEscape);
+      root.remove();
+    });
+
+    it('closes the panel first, then zooms out and returns on the next Escape', () => {
+      selection.select({ kind: 'character', id: 'Arden' });
+      escape();
+      expect(selection.selected).toBeNull();
+      expect(component.sagaZoom.zoomed()).toBeFalse();
+      escape();
+      expect(component.sagaZoom.zoomed()).toBeTrue();
+      escape();
+      expect(component.sagaZoom.zoomed()).toBeFalse();
+    });
+
+    it('leaves the filter popover in charge, then closes the panel and zooms in', () => {
+      escape();
+      selection.select({ kind: 'house', id: 'Bay' });
+      const filter = root.appendChild(document.createElement('section'));
+      filter.className = 'filter-popover';
+      filter.setAttribute('role', 'dialog');
+      filter.setAttribute('aria-modal', 'true');
+      const field = filter.appendChild(document.createElement('input'));
+      const filterState = { open: { set: () => filter.remove() }, trigger: () => ({ nativeElement: keyTarget }) };
+      field.addEventListener('keydown', event => ScopeFilterComponent.prototype.dismiss.call(filterState as unknown as ScopeFilterComponent, event));
+      field.focus();
+      escape(field);
+      expect(filter.isConnected).toBeFalse();
+      expect(selection.selected?.id).toBe('Bay');
+      expect(component.sagaZoom.zoomed()).toBeTrue();
+      escape();
+      expect(selection.selected).toBeNull();
+      expect(component.sagaZoom.zoomed()).toBeTrue();
+      escape();
+      expect(component.sagaZoom.zoomed()).toBeFalse();
+    });
+
+    it('remembers menus, popovers and dialogs that close during the same keypress', () => {
+      selection.select({ kind: 'character', id: 'Arden' });
+      for (const role of ['menu', 'dialog', 'popover']) {
+        const overlay = root.appendChild(document.createElement('div'));
+        if (role === 'popover') {
+          overlay.setAttribute('popover', 'manual');
+          overlay.showPopover();
+        } else {
+          overlay.setAttribute('role', role);
+        }
+        overlay.textContent = 'Open control';
+        overlay.addEventListener('keydown', () => overlay.remove());
+        escape(overlay);
+        expect(overlay.isConnected).withContext(role).toBeFalse();
+        expect(selection.selected?.id).withContext(role).toBe('Arden');
+        expect(component.sagaZoom.zoomed()).withContext(role).toBeFalse();
+      }
+    });
+
+    it('leaves Escape alone in editable controls and during repeats, modifiers or composition', () => {
+      for (const type of ['input', 'select', 'contenteditable', 'cm-editor']) {
+        const field = root.appendChild(document.createElement(type === 'input' || type === 'select' ? type : 'div'));
+        if (type === 'contenteditable') field.contentEditable = 'plaintext-only';
+        if (type === 'cm-editor') field.classList.add('cm-editor');
+        expect(escape(field)).withContext(type).toBeTrue();
+        expect(component.sagaZoom.zoomed()).withContext(type).toBeFalse();
+        field.remove();
+      }
+      for (const options of [{ repeat: true }, { shiftKey: true }, { ctrlKey: true }, { isComposing: true }]) {
+        expect(escape(keyTarget, options)).toBeTrue();
+        expect(component.sagaZoom.zoomed()).toBeFalse();
+      }
+    });
+
+    it('cancels road drawing first and ignores hidden map shortcuts', () => {
+      const map = Object.assign(Object.create(WorldMapComponent.prototype), {
+        sagaZoom: component.sagaZoom, roadMode: true,
+        dismissRoadPanel: jasmine.createSpy().and.callFake(() => { map.roadMode = false; }),
+        openQuickAdd: jasmine.createSpy(),
+      });
+      const onKeydown = (event: KeyboardEvent) => map.onKeydown(event);
+      document.addEventListener('keydown', onKeydown);
+      try {
+        escape();
+        expect(map.dismissRoadPanel).toHaveBeenCalledTimes(1);
+        expect(component.sagaZoom.zoomed()).toBeFalse();
+        escape();
+        expect(component.sagaZoom.zoomed()).toBeTrue();
+        keyTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }));
+        expect(map.openQuickAdd).not.toHaveBeenCalled();
+      } finally {
+        document.removeEventListener('keydown', onKeydown);
+      }
+    });
+
+    it('reserves Escape in full-page editors and leaves classic navigation alone', () => {
+      for (const url of ['/character/arden', '/location/bay', '/house/crest', '/knowledge/note?path=vale']) {
+        (TestBed.inject(Router) as unknown as { url: string }).url = url;
+        expect(escape()).withContext(url).toBeTrue();
+        expect(component.sagaZoom.zoomed()).withContext(url).toBeFalse();
+      }
+      (TestBed.inject(Router) as unknown as { url: string }).url = '/characters';
+      component.navigationLayout.setLayout('classic');
+      expect(escape()).toBeTrue();
+      expect(component.sagaZoom.zoomed()).toBeFalse();
+      component.navigationLayout.setLayout('shelf');
+    });
+  });
+
 });

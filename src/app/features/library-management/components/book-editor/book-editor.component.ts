@@ -1,5 +1,6 @@
+import { SagaZoomService } from '../../../../core/services/saga-zoom.service';
 import { ProjectReadOnlyDirective } from '../../../../shared/project-read-only.directive';
-import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChanges, HostListener } from '@angular/core';
+import { inject, Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChanges, HostListener } from '@angular/core';
 
 import { AbstractControl, FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { Book, Saga, Series } from '../../../../core/interfaces/project.interface';
@@ -32,6 +33,7 @@ function codeOrTitleRequired(): ValidatorFn {
     styleUrls: ['./book-editor.component.scss']
 })
 export class BookEditorComponent implements OnInit, OnChanges {
+  private readonly sagaZoom = inject(SagaZoomService);
   @Input() book: Book | null = null;
   @Input() seriesList: Series[] = [];
   @Input() sagasList: Saga[] = [];
@@ -120,6 +122,7 @@ export class BookEditorComponent implements OnInit, OnChanges {
 
   @HostListener('document:keydown.escape', ['$event'])
   onEscapeKey(event: Event): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if (this.isVisible && !this.pickingPov) {
       event.preventDefault();
       this.onCancel();

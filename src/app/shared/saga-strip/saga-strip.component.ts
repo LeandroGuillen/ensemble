@@ -1,4 +1,5 @@
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, inject } from '@angular/core';
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, inject, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { combineLatest, map } from 'rxjs';
@@ -37,6 +38,9 @@ export class SagaStripComponent {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly cdr = inject(ChangeDetectorRef);
 
+  readonly zoomed = inject(SagaZoomService).zoomed;
+  readonly zoomToggle = output<void>();
+
   groups: SagaStripGroup[] = [];
   flatChapters: SagaStripChapter[] = [];
   selectedRecord: (SagaStripSelection & { name: string }) | null = null;
@@ -71,7 +75,9 @@ export class SagaStripComponent {
       this.filterMatches.people$,
       this.navigation.scope$,
       this.selection.openChapter$,
-    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([project, mentions, selected, matching, scope, openChapter]) => {
+      inject(SagaZoomService).zoomed$,
+    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([project, mentions, selected, matching, scope, openChapter, zoomed]) => {
+      if (zoomed) return;
       this.groups = buildSagaStrip(
         project?.metadata.books ?? [],
         project?.metadata.series ?? [],

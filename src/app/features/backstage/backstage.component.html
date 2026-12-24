@@ -139,7 +139,7 @@
                         [value]="concept.title || ''"
                         (blur)="onConceptTitleBlur(concepts.indexOf(concept), $any($event.target).value)"
                         (keyup.enter)="$any($event.target).blur()"
-                        (keyup.escape)="cancelEditConceptTitle()"
+                        (keydown.escape)="$event.preventDefault()" (keyup.escape)="$event.preventDefault(); cancelEditConceptTitle()"
                         #conceptTitleInput
                         />
                     }
@@ -294,7 +294,7 @@
                           [value]="nameList.title"
                           (blur)="onNameListTitleBlur(nameLists.indexOf(nameList), $any($event.target).value)"
                           (keyup.enter)="$any($event.target).blur()"
-                          (keyup.escape)="cancelEditNameList()"
+                          (keydown.escape)="$event.preventDefault()" (keyup.escape)="$event.preventDefault(); cancelEditNameList()"
                           #nameListTitleInput
                           />
                       }

@@ -310,7 +310,7 @@
       </svg>
 
       @if (canvasMenu; as menu) {
-        <div class="pin-context-menu canvas-menu" role="menu" aria-label="Map actions" [style.left.px]="menu.left" [style.top.px]="menu.top" (keydown.escape)="canvasMenu = null">
+        <div class="pin-context-menu canvas-menu" role="menu" aria-label="Map actions" [style.left.px]="menu.left" [style.top.px]="menu.top" (keydown.escape)="$event.preventDefault(); canvasMenu = null">
           <button #autoFocus role="menuitem" class="canvas-menu-item" (click)="canvasMenuAction('create')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>New location here…</button>
           <button role="menuitem" class="canvas-menu-item" (click)="canvasMenuAction('add')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map-pin" /></svg>Add existing location here…</button>
         </div>

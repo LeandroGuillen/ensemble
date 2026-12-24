@@ -11,8 +11,14 @@
       </div>
     }
     @if (showScopeTabs) { <app-scope-tabs></app-scope-tabs> }
-    <router-outlet></router-outlet>
-    @if (showScopeTabs) { <app-saga-strip></app-saga-strip> }
+    <div class="page-stack">
+      <div class="routed-page" [class.saga-covered]="sagaZoom.zoomed()" [inert]="sagaZoom.zoomed()"
+        [attr.aria-hidden]="sagaZoom.zoomed() ? 'true' : null">
+        <router-outlet></router-outlet>
+      </div>
+      @if (sagaZoom.zoomed() && showScopeTabs) { <app-saga-map></app-saga-map> }
+    </div>
+    @if (showScopeTabs) { <app-saga-strip (zoomToggle)="toggleSagaZoom()"></app-saga-strip> }
   </main>
   @if (showScopeTabs) { <app-record-panel></app-record-panel> }
 

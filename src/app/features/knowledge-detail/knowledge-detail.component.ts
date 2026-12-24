@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -43,6 +44,7 @@ import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directi
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class KnowledgeDetailComponent implements OnInit, OnDestroy {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly knowledge = inject(KnowledgeService);
   private readonly projects = inject(ProjectService);
   private readonly wikiLinkTargets = inject(WikiLinkTargetsService);
@@ -324,6 +326,7 @@ export class KnowledgeDetailComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       if (document.querySelector('.modal-overlay, .command-palette-backdrop, .shortcuts-backdrop')) {
         return;

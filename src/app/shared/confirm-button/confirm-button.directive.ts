@@ -74,9 +74,10 @@ export class ConfirmButtonDirective implements OnDestroy {
     this.disarm(true);
   }
 
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    if (this.armed) {
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event?: Event): void {
+    if (this.armed && !event?.defaultPrevented && !this.el.nativeElement.closest('[inert]')) {
+      event?.preventDefault();
       this.disarm(true);
     }
   }

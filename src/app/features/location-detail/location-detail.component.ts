@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { RenameCancelledError, WikiLinkRenameService } from '../../core/services/wiki-link-rename.service';
 import {
@@ -65,6 +66,7 @@ import { buildDeleteReferencesMessage } from '../../shared/utils/reference-messa
   styleUrls: ['./location-detail.component.scss'],
 })
 export class LocationDetailComponent implements OnInit, AfterViewInit, OnDestroy {
+  private readonly sagaZoom = inject(SagaZoomService);
   @Input() embedded = false;
   @Input() onMap = false;
   @Input() mapReadOnly = false;
@@ -200,6 +202,7 @@ export class LocationDetailComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private keydownListener = (event: KeyboardEvent) => {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     // The description editor uses Escape itself (closing completion/search).
     if (event.key === 'Escape' && !event.defaultPrevented) {
       if (document.querySelector('.location-help:popover-open')) return;

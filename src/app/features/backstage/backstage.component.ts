@@ -912,6 +912,8 @@ export class BackstageComponent implements OnInit {
         }
         break;
       case "Escape":
+        if (this.selectedItemIndex === null &&
+            (this.mode === "concepts" ? this.selectedConceptIndex : this.selectedNameListIndex) === null) break;
         event.preventDefault();
         this.selectedItemIndex = null;
         if (this.mode === "concepts") {

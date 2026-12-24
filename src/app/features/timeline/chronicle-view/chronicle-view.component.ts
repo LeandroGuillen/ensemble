@@ -572,7 +572,8 @@ export class ChronicleViewComponent implements OnInit {
   }
 
   onQuickKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && this.composerOpen) {
+      event.preventDefault();
       this.composerOpen = false;
     } else if (event.key === 'Enter') {
       event.preventDefault();

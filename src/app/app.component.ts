@@ -1,10 +1,13 @@
+import { SagaMapComponent } from './shared/saga-map/saga-map.component';
+import { SagaZoomService } from './core/services/saga-zoom.service';
+import { RecordSelectionService } from './core/services/record-selection.service';
 import { RecordPanelComponent } from './shared/record-panel/record-panel.component';
 import { SagaStripComponent } from './shared/saga-strip/saga-strip.component';
 import { ScopeTabsComponent } from './shared/scope-tabs/scope-tabs.component';
 import { NavigationLayoutService } from './core/services/navigation-layout.service';
-import { DestroyRef, ElementRef, Injector, NgZone, inject, Component, OnInit, HostListener, ViewChild } from "@angular/core";
+import { DestroyRef, ElementRef, Injector, NgZone, inject, Component, OnInit, HostListener, ViewChild, afterNextRender } from "@angular/core";
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterOutlet, NavigationEnd } from "@angular/router";
+import { Router, RouterOutlet, NavigationEnd, NavigationStart, NavigationSkipped } from "@angular/router";
 
 import { Title } from "@angular/platform-browser";
 import { HouseCommandService } from "./core/services/house-command.service";
@@ -15,7 +18,7 @@ import { KnowledgeCommandService } from "./core/services/knowledge-command.servi
 import { KnowledgeService } from "./core/services/knowledge.service";
 import { PromptService } from "./core/services/prompt.service";
 import { ProjectService, ElectronService, ThemeService, SkinService, LoggingService, ZoomService, AddNameCommandService, AddConceptCommandService, CharacterCommandService, CharacterService, LocationCommandService, LocationService, FileWatcherService } from "./core/services";
-import { filter } from "rxjs/operators";
+import { distinctUntilChanged, filter, map, skip } from "rxjs/operators";
 import { remapCharacterRoute } from "./core/utils/character-id.utils";
 import { CommandPaletteComponent } from "./shared/command-palette/command-palette.component";
 import { CommandPaletteService } from "./shared/command-palette/command-palette.service";
@@ -38,18 +41,28 @@ import { PendingEditsService } from "./core/services/pending-edits.service";
 
 @Component({
     selector: "app-root",
-    imports: [RecordPanelComponent, SagaStripComponent, ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
+    imports: [SagaMapComponent, RecordPanelComponent, SagaStripComponent, ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
     templateUrl: "./app.component.html",
     styleUrls: ["./app.component.scss"]
 })
 export class AppComponent implements OnInit {
+  readonly sagaZoom = inject(SagaZoomService);
+  private readonly selection = inject(RecordSelectionService);
+  private sagaReturnFocus: HTMLElement | null = null;
+  private sagaCommandAvailable = false;
+  private readonly captureSagaEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && this.showScopeTabs) this.sagaZoom.captureEscape(event, document);
+  };
+
   readonly navigationLayout = inject(NavigationLayoutService);
   get showScopeTabs(): boolean {
+    if (!this.hasProject || this.isWelcomeScreen) return false;
     const path = this.router.url.split(/[?#]/)[0];
-    return this.hasProject && !this.isWelcomeScreen && path !== '/' && path !== '/project-selector' && path !== '/settings' && !path.startsWith('/settings/') && this.navigationLayout.layout === 'shelf';
+    return path !== '/' && path !== '/project-selector' && path !== '/settings' && !path.startsWith('/settings/') && this.navigationLayout.layout === 'shelf';
   }
   title = "Ensemble";
   @ViewChild(RouterOutlet) private outlet?: RouterOutlet;
+  @ViewChild(CommandPaletteComponent) private palette?: CommandPaletteComponent;
   @ViewChild('mainContent') private mainContent?: ElementRef<HTMLElement>;
   hasProject = false;
   readOnlyProject = false;
@@ -101,6 +114,10 @@ export class AppComponent implements OnInit {
   skipToContent(): void {
     const main = this.mainContent?.nativeElement;
     if (!main) return;
+    if (this.sagaZoom.zoomed()) {
+      main.querySelector<HTMLElement>('#saga-chapter-map')?.focus();
+      return;
+    }
     const heading = main.querySelector<HTMLElement>('h1');
     if (heading) {
       heading.setAttribute('tabindex', '-1');
@@ -111,6 +128,8 @@ export class AppComponent implements OnInit {
   }
 
   async ngOnInit() {
+    this.bindSagaZoom();
+
     // Main process close/quit/reload runs the renderer leave guards through IPC.
     this.electronService.onPrepareToLeaveRequest(this.prepareToLeaveHandler);
     this.destroyRef.onDestroy(() => {
@@ -158,6 +177,7 @@ export class AppComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((project: any) => {
         this.hasProject = !!project;
+        this.updateSagaCommand();
         this.readOnlyProject = !!project?.readOnly;
         const folders = project ? [
           // Search includes plot boards and configured names files anywhere in the project.
@@ -246,6 +266,7 @@ export class AppComponent implements OnInit {
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe((event: NavigationEnd) => {
         this.isWelcomeScreen = event.url === '/project-selector' || event.url === '/';
+        this.updateSagaCommand();
 
         // Save the current route to project settings (but not the project selector)
         if (this.hasProject && !this.isWelcomeScreen) {
@@ -270,6 +291,69 @@ export class AppComponent implements OnInit {
           this.confirmationVisible = true;
         });
       });
+  }
+
+  private bindSagaZoom(): void {
+    this.ngZone.runOutsideAngular(() => document.addEventListener('keydown', this.captureSagaEscape, true));
+    this.destroyRef.onDestroy(() => document.removeEventListener('keydown', this.captureSagaEscape, true));
+    this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      if (event instanceof NavigationStart || event instanceof NavigationSkipped) this.closeSagaForNavigation();
+    });
+    this.projectService.currentProject$.pipe(
+      map(project => project?.path), distinctUntilChanged(), skip(1), takeUntilDestroyed(this.destroyRef),
+    ).subscribe(() => this.closeSagaForNavigation());
+    this.navigationLayout.layout$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(layout => {
+      if (layout !== 'shelf') this.closeSagaForNavigation();
+      this.updateSagaCommand();
+    });
+  }
+
+  toggleSagaZoom(returnFocus?: HTMLElement | null): void {
+    if (!this.showScopeTabs) return;
+    if (this.sagaZoom.zoomed()) {
+      const previous = this.sagaReturnFocus;
+      this.closeSagaForNavigation();
+      afterNextRender(() => {
+        const main = this.mainContent?.nativeElement;
+        const fallback = main?.querySelector<HTMLElement>('.saga-zoom-toggle');
+        if (!this.sagaZoom.zoomed()) (previous?.isConnected ? previous : fallback)?.focus({ preventScroll: true });
+      }, { injector: this.injector });
+    } else if (!this.sagaZoom.openOverlays(document).some(overlay => !overlay.closest('app-command-palette'))) {
+      const active = returnFocus === undefined ? document.activeElement : returnFocus;
+      this.sagaReturnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
+      this.sagaZoom.toggle();
+    }
+  }
+
+  private closeSagaForNavigation(): void {
+    this.sagaReturnFocus = null;
+    this.sagaZoom.close();
+  }
+
+  private updateSagaCommand(): void {
+    const available = this.showScopeTabs;
+    if (this.sagaCommandAvailable === available) return;
+    this.sagaCommandAvailable = available;
+    this.commandPaletteService.replaceGroup('Whole saga', available ? [{
+      id: 'zoom-out-saga',
+      group: 'Whole saga',
+      label: 'Zoom out to the whole saga',
+      keywords: ['chapters', 'books', 'appearance map'],
+      action: () => {
+        if (!this.sagaZoom.zoomed()) this.toggleSagaZoom(this.palette?.focusBeforeOpen ?? null);
+      },
+    }] : []);
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onSagaEscape(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || !this.showScopeTabs || !this.sagaZoom.canUseEscape(event)) return;
+    // In either listener order the panel gets the key before zoom.
+    if (this.selection.selected && this.selection.selected.kind !== 'knowledge') return;
+    const path = this.router.url.split(/[?#]/)[0];
+    if (!this.sagaZoom.zoomed() && /^\/(character(?:-draft)?|location|house|knowledge\/note)(?:\/|$)/.test(path)) return;
+    event.preventDefault();
+    this.toggleSagaZoom();
   }
 
   @HostListener('document:keydown', ['$event'])

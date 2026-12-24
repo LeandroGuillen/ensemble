@@ -1,3 +1,4 @@
+import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { ProjectWriteProtectionService } from '../../core/services/project-write-protection.service';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { RenameCancelledError, WikiLinkRenameService } from '../../core/services/wiki-link-rename.service';
@@ -25,6 +26,7 @@ import { ResolvedWikiLink, WikiLinkSuggestion } from '../../core/utils/wiki-link
 
 @Component({ selector: 'app-house-detail', imports: [ProjectReadOnlyDirective, FormsModule, RouterLink, DragDropModule, PageHeaderComponent, ImagePickerDialogComponent, ConfirmButtonDirective, MarkdownEditorComponent, MentionedInComponent], templateUrl: './house-detail.component.html', styleUrls: ['./house-detail.component.scss'] })
 export class HouseDetailComponent implements OnInit, OnDestroy {
+  private readonly sagaZoom = inject(SagaZoomService);
   private readonly linkRename = inject(WikiLinkRenameService);
   private readonly toasts = inject(NotificationService);
   readonly houses = inject(HouseService);
@@ -288,6 +290,7 @@ export class HouseDetailComponent implements OnInit, OnDestroy {
     return this.leavePrompt;
   }
   @HostListener('document:keydown', ['$event']) onKey(event: KeyboardEvent): void {
+    if (this.sagaZoom?.blocksPageShortcut(event)) return;
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !this.showPicker && !this.pickingMember) { event.preventDefault(); void this.save(); return; }
     // Same as the character and location editors: Escape leaves (the description
     // editor and dialogs handle their own Escape first and mark it handled).
