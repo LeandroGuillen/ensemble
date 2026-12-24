@@ -82,18 +82,20 @@ export class AppComponent implements OnInit {
   private fadeScopePage(url: string): void {
     const previous = this.pageTab;
     const tab = activeScopeTab(url);
+    // Pages may adjust their own URL right after opening. Let the fade finish.
+    if (tab === previous) return;
     this.pageTab = tab;
     this.pendingPageFade?.destroy();
     this.pendingPageFade = undefined;
     this.pageFade?.cancel();
     this.pageFade = undefined;
-    if (!previous || !tab || tab === previous || !this.showScopeTabs) return;
+    if (!previous || !tab || !this.showScopeTabs) return;
     this.pendingPageFade = afterNextRender({
       write: () => {
         this.pendingPageFade = undefined;
         if (this.showScopeTabs && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          this.pageFade = this.routedPage?.nativeElement.animate([{ opacity: .7 }, { opacity: 1 }], {
-            duration: 120, easing: 'ease-out',
+          this.pageFade = this.routedPage?.nativeElement.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 240, easing: 'ease-out',
           });
         }
       },
