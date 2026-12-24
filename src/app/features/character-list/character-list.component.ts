@@ -10,7 +10,7 @@ import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directi
 
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, inject, Injector, OnInit, ViewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, inject, Injector, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CharacterFilters } from '../../core/interfaces/project.interface';
 import {
@@ -93,6 +93,7 @@ export class CharacterListComponent implements OnInit {
   private readonly scrollState = inject(CharacterListScrollService);
   private restoringScroll: number | null = null;
   private pendingNavScroll = -1;
+  private collectionFade?: Animation;
 
   private scrollStateKey(): string {
     return JSON.stringify([this.currentProject?.path, this.collection, this.viewMode,
@@ -358,6 +359,7 @@ export class CharacterListComponent implements OnInit {
       const metadataChanged = this.categories !== context.categories || this.tags !== context.tags || this.books !== context.books;
       this.displayedSavedFilters = filters;
       this.displayedProjectPath = this.currentProject?.path;
+      if (collectionChanged && this.collectionInitialized) this.fadeCollection();
       this.collection = collection;
       this.collectionInitialized = true;
       this.bookParamPresent = params.has(NAVIGATION_SCOPE_PARAM);
@@ -395,6 +397,23 @@ export class CharacterListComponent implements OnInit {
     this.updateCategoryDropListIds();
     this.syncCacheFromService();
     void this.loadThumbnailDataUrls(this.allCharacters);
+  }
+
+  /** Characters, Lore and the Drawer share no cards, so the new list fades in from its top. */
+  private fadeCollection(): void {
+    const list = this.scrollableContentRef?.nativeElement;
+    if (!list) return;
+    this.restoringScroll = null;
+    list.scrollTop = 0;
+    this.collectionFade?.cancel();
+    this.collectionFade = undefined;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    afterNextRender({
+      write: () => {
+        this.collectionFade?.cancel();
+        this.collectionFade = list.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+      },
+    }, { injector: this.injector });
   }
 
   setCollection(collection: CharacterCollection): void {

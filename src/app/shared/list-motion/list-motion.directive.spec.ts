@@ -157,6 +157,27 @@ describe(ListMotionDirective.name, () => {
     expect(document.querySelectorAll('style').length).toBe(styles - 1);
   });
 
+  it('keeps styles that are removed after the copies were made', async () => {
+    fixture.componentRef.setInput('pictures', true);
+    await update('a', 'b', 'c');
+    const style = Array.from(document.head.querySelectorAll('style')).find(node => node.textContent?.includes('width: 12px'))!;
+    await update('a', 'b');
+    const layer = host.querySelector('.list-motion-leaving')!;
+    expect(layer.querySelector('style')).toBeNull();
+    style.remove();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(getComputedStyle(copy()!.querySelector('i')!).width).toBe('12px');
+    document.head.append(style);
+  });
+
+  it('moves nothing when the list is replaced together with its mode', async () => {
+    fixture.componentRef.setInput('mode', 'other');
+    await update('c', 'x');
+    expect(animate).not.toHaveBeenCalled();
+    await update('x');
+    expect(animate).toHaveBeenCalled();
+  });
+
   it('cleans up motion when destroyed', async () => {
     await update('c', 'a', 'd');
     expect(copy()).not.toBeNull();

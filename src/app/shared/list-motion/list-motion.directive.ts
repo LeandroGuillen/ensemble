@@ -161,6 +161,9 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
   private isolation = '';
   private hadStyle = false;
   private observer?: ResizeObserver;
+  private styleObserver?: MutationObserver;
+  /** The list shows something else altogether: place its cards without moving them. */
+  private replaced = false;
   private readonly stopMotion = () => this.stop();
   private readonly stopOnScroll = ({ target }: Event) => {
     if (target instanceof Node && target.contains(this.host)) this.stop();
@@ -186,6 +189,10 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
     return this.appListMotionDisabled || this.parent?.disabled === true;
   }
 
+  private get scopeReplaced(): boolean {
+    return this.replaced || this.parent?.scopeReplaced === true;
+  }
+
   get needsVisibleCards(): boolean {
     return this.preparing && !this.disabled;
   }
@@ -196,15 +203,20 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
     this.keys = keys;
     this.preparing = false;
 
-    if (this.disabled || changes['appListMotionMode'] && !changes['appListMotionMode'].firstChange) {
+    const replaced = !!changes['appListMotionMode'] && !changes['appListMotionMode'].firstChange;
+    if (this.disabled || replaced) {
       this.stop();
+      if (replaced) {
+        this.replaced = true;
+        this.render.queue(this);
+      }
       return;
     }
     const changed = previous && (previous.length !== keys.length || previous.some((key, index) => key !== keys[index]));
     if (!changed && !(previous === undefined && this.parent?.needsVisibleCards)) return;
 
     this.preparing = true;
-    if (changed && !this.reduced.matches && this.host.isConnected) {
+    if (changed && !this.scopeReplaced && !this.reduced.matches && this.host.isConnected) {
       const next = new Set(keys);
       this.before = this.measure(next);
       // The old visual positions include any in-flight effects. Clear them before measuring layout.
@@ -224,6 +236,7 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
   plan(): { effects: Effect[]; origin?: Bounds; width?: number; visible: number; styles?: HTMLStyleElement[] } {
     const old = this.before;
     this.before = undefined;
+    this.replaced = false;
     if (this.destroyed || this.disabled || this.reduced.matches || !this.host.isConnected) {
       return { effects: [], visible: 0 };
     }
@@ -293,10 +306,7 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
       this.running.set(node, animation);
       animation.onfinish = () => this.cancel(node);
     }
-    // Angular drops a component's stylesheet with its last instance. The copies still need it.
-    for (const style of styles ?? []) {
-      if (!style.isConnected) this.layer?.element.append(style.cloneNode(true));
-    }
+    if (this.layer && styles) this.keepStyles(this.layer.element, styles);
     if (effects.length && width !== undefined) this.watch(width);
   }
 
@@ -353,6 +363,22 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
     return this.layer = { element: layer, bounds };
   }
 
+  /** Angular drops a component's stylesheet with its last instance, sometimes only later. The copies still need it. */
+  private keepStyles(layer: HTMLElement, styles: HTMLStyleElement[]): void {
+    const pending = new Set(styles);
+    const keep = () => {
+      for (const style of pending) {
+        if (style.isConnected) continue;
+        pending.delete(style);
+        layer.append(style.cloneNode(true));
+      }
+    };
+    keep();
+    this.styleObserver?.disconnect();
+    this.styleObserver = new MutationObserver(keep);
+    this.styleObserver.observe(this.host.ownerDocument.head, { childList: true });
+  }
+
   private watch(width: number): void {
     if (this.observer) return;
     this.observer = new ResizeObserver(([entry]) => {
@@ -376,6 +402,8 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
         if (copy === node) this.leaving.delete(key);
       }
       if (!this.leaving.size) {
+        this.styleObserver?.disconnect();
+        this.styleObserver = undefined;
         this.layer?.element.remove();
         this.layer = undefined;
         this.host.style.isolation = this.isolation;
