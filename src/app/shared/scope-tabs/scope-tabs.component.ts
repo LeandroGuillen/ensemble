@@ -5,10 +5,9 @@ import { BehaviorSubject, combineLatest, filter } from 'rxjs';
 import { Book, Project } from '../../core/interfaces/project.interface';
 import { getBookDisplayName, getBookLabel } from '../../core/utils/book-display.utils';
 import { NavigationScopeService } from '../../core/services/navigation-scope.service';
-import { CharacterFilterService } from '../../core/services/character-filter.service';
 import { ProjectService } from '../../core/services/project.service';
 import { NavigationScope, WORLD_SCOPE } from '../../core/utils/navigation-scope.utils';
-import { countScopeFilters } from '../scope-filter/scope-filter-matches.service';
+import { CommandPaletteService } from '../command-palette/command-palette.service';
 import { ScopeFilterComponent } from '../scope-filter/scope-filter.component';
 import { groupShelfBooks, ShelfGroup } from '../../core/utils/shelf-nav.utils';
 import {
@@ -18,7 +17,7 @@ import {
 
 type ScopeMenu = 'what' | 'where';
 
-/** Wording for the sentence at the left of the tabs; a new tab can add its words here. */
+/** Wording for the sentence beside the tabs; a new tab can add its words here. */
 const PAGE_WORDS: Record<string, { word: string; join: string }> = {
   people: { word: 'Everyone', join: 'in' },
   places: { word: 'Places', join: 'in' },
@@ -27,7 +26,6 @@ const PAGE_WORDS: Record<string, { word: string; join: string }> = {
   hierarchies: { word: 'Hierarchies', join: 'in' },
   plan: { word: 'The plan', join: 'of' },
   timeline: { word: 'The timeline', join: 'of' },
-  history: { word: 'The history', join: 'of' },
 };
 
 function pathOf(url: string): string {
@@ -44,7 +42,7 @@ export class ScopeTabsComponent {
   private readonly router = inject(Router);
   readonly navigation = inject(NavigationScopeService);
   private readonly projects = inject(ProjectService);
-  private readonly characterFilters = inject(CharacterFilterService);
+  readonly palette = inject(CommandPaletteService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -62,9 +60,7 @@ export class ScopeTabsComponent {
   active: ScopeTabId | null = null;
   activeWord = '';
   joinWord = 'in';
-  showFiltered = false;
   whereWord = 'the world';
-  sentenceText = 'the world';
   books: Book[] = [];
   groups: ShelfGroup[] = [];
   filteredGroups: ShelfGroup[] = [];
@@ -87,17 +83,17 @@ export class ScopeTabsComponent {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(event => this.url = event.urlAfterRedirects);
 
-    combineLatest([this.urlSubject, this.navigation.scope$, this.projects.currentProject$, this.characterFilters.filters$('characters')])
+    combineLatest([this.urlSubject, this.navigation.scope$, this.projects.currentProject$])
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([url, scope, project, filters]) => {
-        // Inside a book, the book itself is not a filter.
-        const filtered = countScopeFilters(filters, scope.kind === 'book' ? scope.bookId : null) > 0;
-        this.updateState(url, scope, project, filtered);
-      });
+      .subscribe(([url, scope, project]) => this.updateState(url, scope, project));
   }
 
   get color(): string { return this.navigation.book?.color || 'var(--color-accent-primary)'; }
-  get isHierarchy(): boolean { return pathOf(this.url) === '/hierarchies'; }
+
+  clearFilter(filter: ScopeFilterComponent): void {
+    this.whereButton?.nativeElement.focus();
+    filter.clear();
+  }
 
   readonly bookTitle = getBookLabel;
   setBookQuery(value: string): void {
@@ -228,7 +224,7 @@ export class ScopeTabsComponent {
     this.closeMenu(false);
   }
 
-  private updateState(url: string, scope: NavigationScope, project: Project | null, filtered: boolean): void {
+  private updateState(url: string, scope: NavigationScope, project: Project | null): void {
     this.scope = scope;
     this.active = activeScopeTab(url);
     this.tabs = scopeTabs(scope);
@@ -248,10 +244,6 @@ export class ScopeTabsComponent {
         ?? (this.navigation.book?.id === scope.bookId ? this.navigation.book : null))
       : null;
     this.whereWord = scopeBook ? getBookLabel(scopeBook) : 'the world';
-    this.showFiltered = this.active === 'people' && filtered;
-    this.sentenceText = this.activeWord
-      ? `${this.activeWord}${this.showFiltered ? ', filtered' : ''} ${this.joinWord} ${this.whereWord}`
-      : this.whereWord;
     if (scope.kind === 'world' && this.active && isWorldTab(this.active)) this.lastWorldTab = this.active;
     this.cdr.markForCheck();
   }

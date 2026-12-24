@@ -4,7 +4,6 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, switchMap } from 'rxjs';
 import type { CharacterFilterPreset, CharacterFilters } from '../../core/interfaces/project.interface';
 import { CharacterCollection, CharacterFilterService } from '../../core/services/character-filter.service';
-import { ModalService } from '../../core/services/modal.service';
 import { ProjectWriteProtectionService } from '../../core/services/project-write-protection.service';
 import {
   CharacterFilterOptions, EMPTY_CHARACTER_FILTERS, activeFilterCount, resolveCharacterFilterPreset,
@@ -24,7 +23,6 @@ export class SavedFiltersComponent {
   readonly options = input<CharacterFilterOptions | null>(null);
 
   private readonly service = inject(CharacterFilterService);
-  private readonly modal = inject(ModalService);
   private readonly protection = inject(ProjectWriteProtectionService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -39,6 +37,8 @@ export class SavedFiltersComponent {
   readonly editingId = signal<string | null>(null);
   readonly editName = signal('');
   readonly busy = signal(false);
+  /** Just deleted: a dialog would open behind the filter popover, so deleting offers Undo instead. */
+  readonly deleted = signal<CharacterFilterPreset | null>(null);
 
   private readonly scopeBook = computed(() => this.bookId() || null);
   readonly hasActiveFilter = computed(() => activeFilterCount(
@@ -50,13 +50,14 @@ export class SavedFiltersComponent {
     .map(preset => preset.id)));
   readonly showSave = computed(() => this.hasActiveFilter() && this.presets()
     .every(preset => !sameCharacterFilters(preset.filters, this.filters(), this.scopeBook())));
-  readonly visible = computed(() => this.presets().length > 0 || this.hasActiveFilter());
+  readonly visible = computed(() => this.presets().length > 0 || this.hasActiveFilter() || !!this.deleted());
 
   get readOnly(): boolean {
     return !!this.protection.readOnlyPath;
   }
 
   apply(preset: CharacterFilterPreset): void {
+    this.deleted.set(null);
     this.notice.set('');
     if (sameCharacterFilters(preset.filters, this.filters(), this.scopeBook())) {
       this.service.clear(this.collection());
@@ -74,6 +75,7 @@ export class SavedFiltersComponent {
   async save(): Promise<void> {
     const options = this.options();
     if (this.readOnly || this.busy() || !options || !this.hasActiveFilter()) return;
+    this.deleted.set(null);
     const filters = this.filtersForSave();
     const name = uniqueFilterName(
       autoFilterName(filters, options, this.scopeBook()),
@@ -149,17 +151,30 @@ export class SavedFiltersComponent {
 
   async remove(preset: CharacterFilterPreset): Promise<void> {
     if (this.readOnly || this.busy()) return;
-    const confirmed = await this.modal.confirm(`Delete "${preset.name}"?`, 'Delete saved filter', {
-      confirmText: 'Delete', danger: true,
-    });
-    if (!confirmed) return;
     this.notice.set('');
     this.busy.set(true);
     try {
-      const { notice } = await this.service.deletePreset(preset.id);
+      const { selection, notice } = await this.service.deletePreset(preset.id);
       if (notice) this.notice.set(notice);
+      if (selection !== undefined) this.deleted.set(preset);
     } catch (error) {
       this.notice.set(`Could not delete filter: ${error instanceof Error ? error.message : error}`);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async undoDelete(): Promise<void> {
+    const preset = this.deleted();
+    const options = this.options();
+    if (!preset || !options || this.readOnly || this.busy()) return;
+    this.busy.set(true);
+    try {
+      const { selection, notice } = await this.service.savePreset(preset.name, preset.filters, options);
+      this.notice.set(notice ?? '');
+      if (selection) this.deleted.set(null);
+    } catch (error) {
+      this.notice.set(`Could not restore filter: ${error instanceof Error ? error.message : error}`);
     } finally {
       this.busy.set(false);
     }

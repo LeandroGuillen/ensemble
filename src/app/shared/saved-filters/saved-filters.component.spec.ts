@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
 import { CharacterFilterService } from '../../core/services/character-filter.service';
 import { characterFilterTestProviders } from '../../core/services/character-filter.testing';
-import { ModalService } from '../../core/services/modal.service';
 import { ProjectWriteProtectionService } from '../../core/services/project-write-protection.service';
 import { CharacterFilterOptions, EMPTY_CHARACTER_FILTERS } from '../../core/utils/character-filter.utils';
 import type { Project } from '../../core/interfaces/project.interface';
@@ -36,7 +35,6 @@ describe('SavedFiltersComponent', () => {
     projects = new BehaviorSubject<Project | null>(project);
     TestBed.configureTestingModule({ imports: [SavedFiltersComponent], providers: [
       ...characterFilterTestProviders(projects),
-      { provide: ModalService, useValue: { confirm: jasmine.createSpy('confirm').and.resolveTo(true) } },
     ] });
     service = TestBed.inject(CharacterFilterService);
     fixture = TestBed.createComponent(SavedFiltersComponent);
@@ -193,10 +191,15 @@ describe('SavedFiltersComponent', () => {
     await render();
     menuItem('Delete').click();
     await render();
-    expect(ServiceConfirm()).toHaveBeenCalled();
     expect(project.metadata.characterFilterPresets).toEqual([]);
     expect(savedButtons()).toEqual([]);
     expect(saveButton()?.textContent).toContain('Save this filter');
+
+    // Deleting never opens a dialog (it would sit behind the popover); it can be undone.
+    host.querySelector<HTMLButtonElement>('.saved-undo')!.click();
+    await render();
+    expect(project.metadata.characterFilterPresets?.map(preset => preset.name)).toEqual(['Smugglers']);
+    expect(host.querySelector('.saved-undo')).toBeNull();
   });
 
   it('keeps showing a notice when applying a saved filter with missing criteria', async () => {
@@ -225,8 +228,4 @@ describe('SavedFiltersComponent', () => {
     expect(service.get('characters').selectedTags).toEqual(['council']);
     expect(savedButtons()[0].getAttribute('aria-pressed')).toBe('true');
   });
-
-  function ServiceConfirm() {
-    return TestBed.inject(ModalService).confirm as jasmine.Spy;
-  }
 });

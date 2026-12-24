@@ -68,6 +68,8 @@
 :host ::ng-deep .app-main.with-scope-tabs .routed-page > router-outlet + * > .character-detail,
 :host ::ng-deep .app-main.with-scope-tabs .routed-page > router-outlet + * > .houses-page,
 :host ::ng-deep .app-main.with-scope-tabs .routed-page > router-outlet + * > .house-page,
+:host ::ng-deep .app-main.with-scope-tabs .routed-page > router-outlet + * > .knowledge-page,
+:host ::ng-deep .app-main.with-scope-tabs .routed-page > router-outlet + * > .knowledge-detail-page,
 :host ::ng-deep .app-main.with-scope-tabs .routed-page > router-outlet + * > .cast-list,
 :host ::ng-deep .app-main.with-scope-tabs .routed-page > router-outlet + * > .cast-detail,
 :host ::ng-deep .app-main.with-scope-tabs .routed-page > router-outlet + * > .backstage-container,
@@ -77,12 +79,30 @@
   height: 100%;
 }
 
-.page-stack, .routed-page { display: contents; }
+.app-page, .page-stack, .routed-page { display: contents; }
+
+.with-scope-tabs {
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+
+  .read-only-banner { grid-row: 1; }
+  app-scope-tabs { grid-row: 2; }
+  app-saga-strip { grid-row: 4; }
+}
+
+.with-scope-tabs .app-page {
+  grid-row: 3;
+  display: flex;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
 
 .with-scope-tabs .page-stack {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   flex: 1 1 0;
+  min-width: 0;
   min-height: 0;
 }
 

@@ -99,7 +99,6 @@
 }
 
 .saved-notice {
-  width: 100%;
   margin: 0;
   color: var(--color-text-secondary);
   font-size: 0.75rem;
@@ -107,6 +106,17 @@
 }
 
 .saved-notice:empty { display: none; }
+
+.saved-undo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-primary);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
 
 .saved-menu {
   display: flex;

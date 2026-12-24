@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, HostListener, Input, Output, inject } from '@angular/core';
+import { AfterRenderRef, ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, HostListener, Injector, Input, Output, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
@@ -11,8 +11,14 @@ import { PinnedBookProgress, PinnedBooksService } from '../../core/services/pinn
 import { ProjectService } from '../../core/services/project.service';
 import { getBookDisplayName, getBookLabel, getBookSpineLabel } from '../../core/utils/book-display.utils';
 import { pathJoin } from '../../core/utils/path.utils';
-import { groupShelfBooks, ShelfGroup, visibleShelfBooks } from '../../core/utils/shelf-nav.utils';
-import { activeScopeTab, isWorldTab, ScopeTabId, targetBookTab, targetWorldTab } from '../../core/utils/scope-tabs.utils';
+import { groupShelfBooks, ShelfBook, ShelfGroup, visibleShelfBooks } from '../../core/utils/shelf-nav.utils';
+import { activeScopeTab, isWorldTab, ScopeLink, ScopeTabId, targetBookTab, targetWorldTab } from '../../core/utils/scope-tabs.utils';
+
+interface BookDetails {
+  key: string;
+  coverUrl: string | null;
+  progress: PinnedBookProgress | null;
+}
 
 const MORE_ITEMS = [
   { label: 'All books', path: '/library' }, { label: 'Casts', path: '/casts' },
@@ -29,9 +35,13 @@ const MORE_ITEMS = [
 })
 export class ShelfNavComponent {
   @Input() collapsed = false;
+  @Input() projectIconUrl: string | null = null;
+  @Input() projectName = '';
+  scrollingShelf = false;
   @Output() expandRequested = new EventEmitter<void>();
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly router = inject(Router);
   private readonly projects = inject(ProjectService);
@@ -44,42 +54,64 @@ export class ShelfNavComponent {
   books: Book[] = [];
   pinned = new Set<string>();
   activeBook: Book | null = null;
-  coverUrl: string | null = null;
-  progress: PinnedBookProgress | null = null;
+  readonly bookDetails = new Map<string, BookDetails>();
+  bookLinks = new Map<string, ScopeLink>();
+  visibleGroups: (ShelfGroup & { visible: ShelfBook[] })[] = [];
   url = this.router.url;
   moreOpen = this.isMoreActive();
   readonly moreItems = MORE_ITEMS;
   private lastWorldTab: ScopeTabId = 'people';
   private readonly foldOverrides = new Map<string, boolean>();
+  private readonly visitedSeries = new Set<string>();
   private projectPath = '';
   private coverToken = 0;
   private progressToken = 0;
   private shownCover = '';
+  private detailsCleanup?: ReturnType<typeof setTimeout>;
+  private scrollRequest?: AfterRenderRef;
   private refreshTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     combineLatest([this.projects.currentProject$, this.scopeService.scope$, this.pinnedBooks.pinned$])
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([project, scope, pinned]) => {
-        if ((project?.path ?? '') !== this.projectPath) {
+        const previousBookId = this.activeBook?.id;
+        const changedProject = (project?.path ?? '') !== this.projectPath;
+        if (changedProject) {
           this.projectPath = project?.path ?? '';
           this.foldOverrides.clear();
+          this.visitedSeries.clear();
+          this.bookDetails.clear();
         }
         this.project = project;
         this.books = project?.metadata.books ?? [];
         this.groups = groupShelfBooks(this.books, project?.metadata.series ?? [], project?.metadata.sagas ?? []);
         this.pinned = new Set(pinned.map(book => book.id));
         this.activeBook = scope.kind === 'book' ? this.books.find(book => book.id === scope.bookId) ?? null : null;
+        if (this.activeBook?.seriesId) this.visitedSeries.add(this.activeBook.seriesId);
+        this.updateVisibleGroups();
+        this.updateBookLinks();
         this.cdr.markForCheck();
+        if (changedProject || this.activeBook?.id !== previousBookId) {
+          this.scrollRequest?.destroy();
+          this.scrollRequest = afterNextRender(() => this.scrollActiveIntoView(), { injector: this.injector });
+        }
         const key = this.coverKey();
         if (key !== this.shownCover) {
           this.shownCover = key;
           this.openCover();
-          setTimeout(() => this.scrollActiveIntoView());
+          clearTimeout(this.detailsCleanup);
+          this.detailsCleanup = setTimeout(() => {
+            for (const bookId of this.bookDetails.keys()) {
+              if (bookId !== this.activeBook?.id) this.bookDetails.delete(bookId);
+            }
+            this.cdr.markForCheck();
+          }, 200);
         }
       });
     this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))
       .subscribe(event => {
         this.url = event.urlAfterRedirects;
+        this.updateBookLinks();
         const tab = activeScopeTab(this.url);
         if (this.scopeService.scope.kind === 'world' && tab && isWorldTab(tab)) this.lastWorldTab = tab;
         if (this.isMoreActive()) this.moreOpen = true;
@@ -92,7 +124,10 @@ export class ShelfNavComponent {
       clearTimeout(this.refreshTimer);
       this.refreshTimer = setTimeout(() => void this.loadProgress(), 400);
     });
-    this.destroyRef.onDestroy(() => clearTimeout(this.refreshTimer));
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.refreshTimer);
+      clearTimeout(this.detailsCleanup);
+    });
   }
 
   @HostListener('window:focus') refresh(): void { void this.loadProgress(); }
@@ -105,19 +140,39 @@ export class ShelfNavComponent {
     const statuses: Record<string, string> = { draft: 'Draft', 'in-progress': 'In progress', published: 'Published', archived: 'Archived' };
     return [book.code?.trim(), book.status ? statuses[book.status] : ''].filter(Boolean).join(' · ');
   }
-  get progressLabel(): string | null {
-    if (!this.progress?.total) return null;
-    return this.progress.drafted === null ? `${this.progress.total} ${this.progress.total === 1 ? 'chapter' : 'chapters'}` : `${this.progress.drafted} of ${this.progress.total} drafted`;
+  progressLabel(progress: PinnedBookProgress | null | undefined): string {
+    if (!progress?.total) return '';
+    return progress.drafted === null
+      ? `${progress.total} ${progress.total === 1 ? 'chapter' : 'chapters'}`
+      : `${progress.drafted} of ${progress.total} drafted`;
   }
-  get progressPercent(): number | null {
-    return this.progress && this.progress.drafted !== null && this.progress.total ? Math.round(100 * this.progress.drafted / this.progress.total) : null;
+  progressPercent(progress: PinnedBookProgress | null | undefined): number | null {
+    return progress && progress.drafted !== null && progress.total ? Math.round(100 * progress.drafted / progress.total) : null;
   }
   get foldable(): boolean { return (this.project?.metadata.series?.length ?? 0) > 3; }
   isOpen(group: ShelfGroup): boolean {
-    return !this.foldable || !group.series || (this.foldOverrides.get(group.id) ?? group.id === this.activeBook?.seriesId);
+    return !this.foldable || !group.series || (this.foldOverrides.get(group.id) ?? this.visitedSeries.has(group.id));
   }
-  toggleGroup(group: ShelfGroup): void { this.foldOverrides.set(group.id, !this.isOpen(group)); }
-  visibleBooks(group: ShelfGroup) { return visibleShelfBooks(group, this.isOpen(group), this.activeBook?.id ?? null, this.pinned); }
+  toggleGroup(group: ShelfGroup): void {
+    this.foldOverrides.set(group.id, !this.isOpen(group));
+    this.updateVisibleGroups();
+  }
+
+  revealCover(event: Event): void {
+    (event.target as HTMLImageElement).classList.add('loaded');
+  }
+
+  private updateVisibleGroups(): void {
+    this.visibleGroups = this.groups.map(group => ({
+      ...group,
+      visible: visibleShelfBooks(group, this.isOpen(group), this.activeBook?.id ?? null, this.pinned),
+    }));
+  }
+
+  private updateBookLinks(): void {
+    this.bookLinks = new Map(this.books.map(book => [book.id, this.bookLink(book)]));
+  }
+
   isMoreActive(): boolean { return MORE_ITEMS.some(item => this.isActive(item.path)); }
   isActive(path: string): boolean {
     const current = this.url.split(/[?#]/)[0];
@@ -125,24 +180,42 @@ export class ShelfNavComponent {
     return current === path || current.startsWith(path + '/');
   }
   private scrollActiveIntoView(): void {
-    this.element.nativeElement.querySelector<HTMLElement>('[data-shelf-active="true"]')?.scrollIntoView?.({ block: 'nearest' });
+    const shelf = this.element.nativeElement.querySelector<HTMLElement>('.shelf-books');
+    if (!shelf) return;
+    if (this.scrollingShelf) {
+      shelf.scrollTo({ top: shelf.scrollTop, behavior: 'instant' });
+      this.scrollingShelf = false;
+    }
+    const active = shelf.querySelector<HTMLElement>('[data-shelf-active="true"]');
+    if (!active) return;
+    const viewport = shelf.getBoundingClientRect();
+    const { top, bottom } = (active.querySelector('.spine-heading') ?? active).getBoundingClientRect();
+    if (top >= viewport.top && bottom <= viewport.bottom) return;
+    const delta = top < viewport.top ? top - viewport.top : bottom - viewport.bottom;
+    this.scrollingShelf = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    shelf.scrollTo({ top: shelf.scrollTop + delta, behavior: this.scrollingShelf ? 'smooth' : 'instant' });
   }
+
   /** What the open cover shows; anything else in the project can change without reading it again. */
   private coverKey(): string {
     const book = this.activeBook;
     return book ? [this.projectPath, book.id, book.coverImage ?? '', book.plan?.path ?? '', book.plan?.manuscriptDir ?? ''].join('|') : '';
   }
 
-  /** Opening another cover starts blank; a refresh keeps what is shown until the new values arrive. */
+  /** The closing row keeps its artwork while the new book loads independently. */
   private openCover(): void {
-    this.coverUrl = null;
-    this.progress = null;
     const token = ++this.coverToken;
-    const cover = this.activeBook?.coverImage?.trim();
-    if (cover && this.project) {
-      void this.electron.getImageAsDataUrl(pathJoin(this.project.path, cover)).then(url => {
+    const { activeBook: book, project } = this;
+    if (!book || !project) return;
+    const previous = this.bookDetails.get(book.id);
+    const details: BookDetails = previous?.key === this.shownCover
+      ? previous : { key: this.shownCover, coverUrl: null, progress: null };
+    this.bookDetails.set(book.id, details);
+    const cover = book.coverImage?.trim();
+    if (cover && !details.coverUrl) {
+      void this.electron.getImageAsDataUrl(pathJoin(project.path, cover)).then(url => {
         if (this.destroyRef.destroyed || token !== this.coverToken) return;
-        this.coverUrl = url;
+        details.coverUrl = url;
         this.cdr.markForCheck();
       }).catch(() => undefined);
     }
@@ -152,10 +225,12 @@ export class ShelfNavComponent {
   private async loadProgress(): Promise<void> {
     const token = ++this.progressToken;
     const { activeBook: book, project } = this;
-    if (!book || !project) return;
+    if (!book?.plan?.path?.trim() || !project) return;
+    const details = this.bookDetails.get(book.id);
+    if (!details) return;
     const progress = await this.pinnedBooks.readProgress(project, book);
-    if (this.destroyRef.destroyed || token !== this.progressToken) return;
-    this.progress = progress;
+    if (this.destroyRef.destroyed || token !== this.progressToken || book.id !== this.activeBook?.id) return;
+    details.progress = progress;
     this.cdr.markForCheck();
   }
 }

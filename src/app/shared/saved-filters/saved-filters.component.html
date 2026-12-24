@@ -21,7 +21,8 @@
     @if (showSave()) {
       <button type="button" class="saved-save" [disabled]="readOnly || busy()" appProjectReadOnly (click)="save()">Save this filter</button>
     }
-    <p class="saved-notice" role="status">{{ notice() }}</p>
+    <p class="saved-notice" role="status">{{ notice() }}@if (deleted(); as gone) {<span>Deleted “{{ gone.name }}”. </span>}</p>
+    @if (deleted()) { <button type="button" class="saved-undo" [disabled]="busy()" (click)="undoDelete()">Undo</button> }
   </div>
 }
 

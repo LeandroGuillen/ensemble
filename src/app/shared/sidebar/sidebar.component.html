@@ -3,7 +3,8 @@
   <div class="sidebar-rail-spacer" aria-hidden="true"></div>
   <div class="sidebar-scrim" aria-hidden="true" (click)="closeOverlay()"></div>
 }
-<aside class="sidebar" [class.collapsed]="isCollapsed" [class.overlay]="isOverlay" aria-label="Main navigation">
+<aside class="sidebar" [class.shelf-layout]="navigationLayout.layout === 'shelf'" [class.collapsed]="isCollapsed" [class.overlay]="isOverlay" aria-label="Main navigation">
+  @if (navigationLayout.layout === 'classic') {
   <!-- Brand / Project Selector -->
   <div class="sidebar-top">
     <button type="button" class="collapse-toggle" (click)="toggleCollapse()" [title]="toggleLabel" [attr.aria-label]="toggleLabel" [attr.aria-expanded]="!isCollapsed">
@@ -69,9 +70,11 @@
     </button>
   </div>
 
+  }
+
   <!-- Navigation Sections -->
   @if (navigationLayout.layout === 'shelf') {
-    <app-shelf-nav [collapsed]="isCollapsed" (expandRequested)="toggleCollapse()"
+    <app-shelf-nav [collapsed]="isCollapsed" [projectIconUrl]="projectIconUrl" [projectName]="currentProjectName" (expandRequested)="toggleCollapse()"
       [class.drop-target]="bookDragActive" [class.drop-hover]="bookDropHover"
       (dragover)="onBookDragOver($event)" (dragleave)="onBookDragLeave($event)" (drop)="onBookDrop($event)"></app-shelf-nav>
   } @else {
@@ -232,6 +235,12 @@
           <span>Back</span>
         }
       </button>
+    } @else if (navigationLayout.layout === 'shelf') {
+      <button type="button" class="footer-btn settings-control" #settingsTrigger
+        (click)="toggleSettingsMenu($event)" title="Settings" aria-label="Settings"
+        aria-haspopup="menu" aria-controls="sidebar-settings-menu" [attr.aria-expanded]="settingsMenuOpen || themeMenuOpen">
+        <svg aria-hidden="true"><use href="#icon-settings"></use></svg>
+      </button>
     } @else {
       <button class="footer-btn settings-control" (click)="navigateTo('/settings')" title="Settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -256,6 +265,8 @@
           <use href="#icon-palette"></use>
         </svg>
       </button>
+    }
+    @if (!isInSettings || navigationLayout.layout === 'shelf') {
       <button
         class="footer-btn update-control"
         [class.update-available]="updateStatus.status === 'available'"
@@ -279,7 +290,24 @@
         }
       </button>
     }
+    @if (navigationLayout.layout === 'shelf') {
+      <button type="button" class="footer-btn footer-collapse" (click)="toggleCollapse()" [title]="toggleLabel"
+        [attr.aria-label]="toggleLabel" [attr.aria-expanded]="!isCollapsed">
+        <svg class="toggle-icon" [class.rotated]="!isCollapsed" aria-hidden="true"><use href="#icon-chevrons-right"></use></svg>
+      </button>
+    }
   </div>
+
+  @if (navigationLayout.layout === 'shelf') {
+    <div #settingsMenu id="sidebar-settings-menu" popover="manual" class="theme-menu" role="menu" aria-label="Settings"
+      [style.left.px]="settingsMenuPosition.left" [style.bottom.px]="settingsMenuPosition.bottom"
+      (click)="$event.stopPropagation()" (keydown)="onPopoverKeydown($event, settingsMenu)">
+      <button type="button" class="theme-menu-item" role="menuitem" tabindex="-1" (click)="closeSettingsMenu(); navigateTo('/settings')">Settings</button>
+      <button type="button" class="theme-menu-item" role="menuitem" tabindex="-1" (click)="openThemeFromSettings()">Theme and skin</button>
+      <button type="button" class="theme-menu-item" role="menuitem" tabindex="-1" (click)="closeSettingsMenu(true); openShortcuts()">Keyboard shortcuts</button>
+      <button type="button" class="theme-menu-item" role="menuitem" tabindex="-1" (click)="closeSettingsMenu(); selectProject()">Switch project</button>
+    </div>
+  }
 
   <!-- Top-layer popover so the menu escapes the sidebar's stacking context and overflow clipping -->
   <div
@@ -291,6 +319,7 @@
     [style.left.px]="themeMenuPosition.left"
     [style.bottom.px]="themeMenuPosition.bottom"
     (click)="$event.stopPropagation()"
+    (keydown)="navigationLayout.layout === 'shelf' && onPopoverKeydown($event, themeMenu)"
   >
     @for (theme of themes; track theme.id) {
       <button appProjectReadOnly

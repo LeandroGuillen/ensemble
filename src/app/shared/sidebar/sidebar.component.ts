@@ -80,6 +80,10 @@ export class SidebarComponent implements OnInit {
   currentThemeId = '';
   skins: Skin[] = [];
   currentSkinId = '';
+  settingsMenuOpen = false;
+  @ViewChild('settingsMenu') private settingsMenu?: ElementRef<HTMLElement>;
+  @ViewChild('settingsTrigger') private settingsTrigger?: ElementRef<HTMLButtonElement>;
+  settingsMenuPosition = { left: 0, bottom: 0 };
   themeMenuOpen = false;
   @ViewChild('themeMenu') private themeMenu?: ElementRef<HTMLElement>;
   themeMenuPosition = { left: 0, bottom: 0 };
@@ -180,6 +184,10 @@ export class SidebarComponent implements OnInit {
           this.routeBeforeSettings = this.currentRoute || '/characters';
         }
         this.currentRoute = event.urlAfterRedirects;
+        if (this.navigationLayout.layout === 'shelf') {
+          this.closeSettingsMenu();
+          this.closeThemeMenu();
+        }
         // A temporary overlay closes once the user has picked a destination.
         this.overlayOpen = false;
         this.applyLayout();
@@ -347,6 +355,18 @@ export class SidebarComponent implements OnInit {
 
   @HostListener('document:click')
   onDocumentClick(): void {
+    this.closeSettingsMenu();
+    this.closeThemeMenu();
+  }
+
+  @HostListener('document:pointerdown', ['$event'])
+  onOutsidePointerDown(event: PointerEvent): void {
+    if (this.navigationLayout.layout !== 'shelf' || !(event.target instanceof Node)) return;
+    const target = event.target;
+    if (this.settingsTrigger?.nativeElement.contains(target) ||
+        this.settingsMenu?.nativeElement.contains(target) ||
+        this.themeMenu?.nativeElement.contains(target)) return;
+    this.closeSettingsMenu();
     this.closeThemeMenu();
   }
 
@@ -358,6 +378,7 @@ export class SidebarComponent implements OnInit {
 
   @HostListener('window:resize')
   onWindowResize(): void {
+    this.closeSettingsMenu();
     this.closeThemeMenu();
     this.applyLayout();
   }
@@ -407,9 +428,14 @@ export class SidebarComponent implements OnInit {
 
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.settingsMenuOpen && !event.defaultPrevented) {
+      event.preventDefault();
+      this.closeSettingsMenu(true);
+      return;
+    }
     if (event.key === 'Escape' && this.themeMenuOpen && !event.defaultPrevented) {
       event.preventDefault();
-      this.closeThemeMenu();
+      this.closeThemeMenu(true);
       return;
     }
     if (event.key === 'Escape' && this.isOverlay && !event.defaultPrevented) {
@@ -457,6 +483,56 @@ export class SidebarComponent implements OnInit {
     this.applyLayout();
   }
 
+  toggleSettingsMenu(event: MouseEvent): void {
+    event.stopPropagation();
+    if (this.settingsMenuOpen || this.themeMenuOpen) {
+      this.closeSettingsMenu(true);
+      this.closeThemeMenu(true);
+      return;
+    }
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    this.settingsMenuPosition = { left: rect.left, bottom: window.innerHeight - rect.top + 6 };
+    this.settingsMenuOpen = true;
+    this.showPopover(this.settingsMenu);
+  }
+
+  protected closeSettingsMenu(returnFocus = false): void {
+    if (!this.settingsMenuOpen) return;
+    this.settingsMenuOpen = false;
+    this.settingsMenu?.nativeElement.hidePopover();
+    if (returnFocus) this.settingsTrigger?.nativeElement.focus();
+  }
+
+  openThemeFromSettings(): void {
+    this.closeSettingsMenu();
+    this.themeMenuPosition = this.settingsMenuPosition;
+    this.themeMenuOpen = true;
+    this.showPopover(this.themeMenu);
+  }
+
+  private showPopover(menu?: ElementRef<HTMLElement>): void {
+    menu?.nativeElement.showPopover();
+    menu?.nativeElement.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }
+
+  onPopoverKeydown(event: KeyboardEvent, menu: HTMLElement): void {
+    if (event.key === 'Tab') {
+      this.closeSettingsMenu(true);
+      this.closeThemeMenu(true);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const offset = event.key === 'ArrowDown' ? 1 : -1;
+    let next = current < 0 ? 0 : (current + offset + items.length) % items.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = items.length - 1;
+    event.preventDefault();
+    items[next].focus();
+  }
+
   toggleThemeMenu(event: MouseEvent): void {
     event.stopPropagation();
     if (this.themeMenuOpen) {
@@ -472,16 +548,17 @@ export class SidebarComponent implements OnInit {
     this.themeMenu?.nativeElement.showPopover();
   }
 
-  private closeThemeMenu(): void {
+  private closeThemeMenu(returnFocus = false): void {
     if (!this.themeMenuOpen) {
       return;
     }
     this.themeMenuOpen = false;
     this.themeMenu?.nativeElement.hidePopover();
+    if (returnFocus) this.settingsTrigger?.nativeElement.focus();
   }
 
   async selectTheme(themeId: string): Promise<void> {
-    this.closeThemeMenu();
+    this.closeThemeMenu(true);
     if (themeId === this.currentThemeId) {
       return;
     }
@@ -493,7 +570,7 @@ export class SidebarComponent implements OnInit {
   }
 
   async selectSkin(skinId: string): Promise<void> {
-    this.closeThemeMenu();
+    this.closeThemeMenu(true);
     if (skinId === this.currentSkinId) {
       return;
     }

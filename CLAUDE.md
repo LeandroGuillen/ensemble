@@ -283,7 +283,7 @@ Location ID is stable in frontmatter. Locations use project books and a single `
 
 All routes defined in `src/app/app.routes.ts`:
 
-The default sidebar shelf and the scope tabs use `NavigationScopeService` (URL-derived): `/book/:id` selects a book and `?book=<id>` narrows People, Places and Houses. The classic sidebar remains available in Settings → Appearance. Other pages retain the previous scope.
+The default sidebar shelf and the scope tabs use `NavigationScopeService` (URL-derived): `/book/:id` selects a book and `?book=<id>` narrows People, Places and Houses. The classic sidebar remains available in Settings → Appearance. In the shelf, controls in the sidebar, top bar and page toolbars must not move when the user clicks something: fixed controls come first, changing text (the sentence) last, and pages show no title because the tab names them. Other pages retain the previous scope.
 
 - `/project-selector` - Work folder selection (default route)
 - `/characters` - Character list with search/filter

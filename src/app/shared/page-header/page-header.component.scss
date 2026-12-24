@@ -204,3 +204,10 @@
     border: 0;
   }
 }
+
+// A result count reads like the sub-page counts: plain text, no pill.
+:host ::ng-deep .page-header.shelf-header .result-count {
+  padding: 0;
+  border: 0;
+  background: none;
+}

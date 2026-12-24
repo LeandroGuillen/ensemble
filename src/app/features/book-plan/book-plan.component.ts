@@ -140,6 +140,10 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   book: Book | null = null;
   state: BookPlanState | null = null;
   loading = true;
+  get switchingBook(): boolean {
+    return this.navigationLayout.layout === 'shelf' && this.loading && !!this.state && this.state.bookId !== this.bookId;
+  }
+  private loadRequest = 0;
 
   /** Text bound to the editor; replaced only when the plan reloads from disk. */
   editorText = '';
@@ -279,6 +283,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
     this.bookPlan.state$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((state) => {
       const own = state?.bookId === this.bookId ? state : null;
+      if (!own && this.switchingBook) return;
       this.onState(own);
       this.syncPlanErrorToast(own?.error ?? null);
     });
@@ -353,6 +358,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   }
 
   private async load(): Promise<void> {
+    const request = ++this.loadRequest;
     const bookId = this.bookId;
     const view = this.bookPlan.getViewState(bookId);
     this.focusMode = view?.focusMode ?? true;
@@ -363,19 +369,22 @@ export class BookPlanComponent implements OnInit, OnDestroy {
     this.linkPreview = null;
     this.linkReport = null;
     this.loading = true;
+    if (this.switchingBook) this.searchOpen = false;
     this.book = this.projectService.getBooks().find((b) => b.id === this.bookId) ?? null;
     this.back = [];
     this.forward = [];
     this.editorRevision = -1;
     try {
       const state = await this.bookPlan.open(bookId);
-      if (this.destroyRef.destroyed || bookId !== this.bookId) return;
+      if (this.destroyRef.destroyed || request !== this.loadRequest) return;
       this.onState(state);
+      this.syncPlanErrorToast(state?.error ?? null);
       await this.bookPlan.refreshDrafts();
     } catch (error) {
       this.logger.error('Failed to open book plan', error);
     } finally {
-      if (!this.destroyRef.destroyed && bookId === this.bookId) {
+      if (!this.destroyRef.destroyed && request === this.loadRequest) {
+        if (this.switchingBook) this.onState(null);
         this.loading = false;
         this.applyPendingLine();
       }
@@ -443,6 +452,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   }
 
   onTextChange(text: string): void {
+    if (this.switchingBook) return;
     this.chapterPeopleLocked = this.navigationLayout?.layout === 'shelf';
     this.linkReport = null;
     this.bookPlan.update(text);
@@ -450,12 +460,13 @@ export class BookPlanComponent implements OnInit, OnDestroy {
 
   onEditorBlur(): void {
     this.chapterPeopleLocked = false;
-    this.updateChapterPeopleLine();
+    if (!this.switchingBook) this.updateChapterPeopleLine();
     void this.bookPlan.flush();
   }
 
   /** Follow the cursor: the focused part is always the one containing it. */
   onCursorLine(line: number): void {
+    if (this.switchingBook) return;
     this.updateCursor(line);
     this.rememberChapter(this.current);
   }
@@ -794,7 +805,7 @@ export class BookPlanComponent implements OnInit, OnDestroy {
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
     if (this.sagaZoom?.blocksPageShortcut(event)) return;
-    if (this.searchOpen || this.showEditor || !this.state || this.view !== 'plan') return;
+    if (this.switchingBook || this.searchOpen || this.showEditor || !this.state || this.view !== 'plan') return;
     const mod = event.ctrlKey || event.metaKey;
 
     let handled = true;

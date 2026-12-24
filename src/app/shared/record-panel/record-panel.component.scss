@@ -15,19 +15,16 @@
 }
 
 @media (width < 1000px) {
-  .record-panel {
-    position: fixed;
+  :host {
+    position: absolute;
     inset: 0 0 0 auto;
-    z-index: 120; // over the sticky page header
-    box-shadow: var(--shadow-lg);
+    max-width: 100%;
+    z-index: 120;
   }
-}
 
-@media (800px <= width < 1000px) {
-  .record-panel.in-saga {
-    position: static;
-    width: clamp(220px, 32vw, 300px);
-    box-shadow: none;
+  .record-panel {
+    max-width: 100%;
+    box-shadow: var(--shadow-lg);
   }
 }
 

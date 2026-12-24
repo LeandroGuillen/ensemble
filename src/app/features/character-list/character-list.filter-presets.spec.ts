@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
 import { CharacterFilterService } from '../../core/services/character-filter.service';
 import { characterFilterTestProviders } from '../../core/services/character-filter.testing';
-import { ModalService } from '../../core/services/modal.service';
 import { CharacterFilterOptions, EMPTY_CHARACTER_FILTERS } from '../../core/utils/character-filter.utils';
 import { Project } from '../../core/interfaces/project.interface';
 import { SavedFiltersComponent } from '../../shared/saved-filters/saved-filters.component';
@@ -13,7 +12,6 @@ describe('Characters saved filters', () => {
   let filters: CharacterFilterService;
   let project: Project;
   let options: CharacterFilterOptions;
-  let confirm: jasmine.Spy;
   let previousStorage: Record<string, string>;
 
   beforeEach(() => {
@@ -29,12 +27,10 @@ describe('Characters saved filters', () => {
       books: [{ id: 'book-2', name: 'Second book', color: '#222' }],
       casts: [], houses: [],
     };
-    confirm = jasmine.createSpy('confirm').and.resolveTo(true);
     TestBed.configureTestingModule({
       imports: [SavedFiltersComponent],
       providers: [
         ...characterFilterTestProviders(new BehaviorSubject<Project | null>(project)),
-        { provide: ModalService, useValue: { confirm } },
       ],
     });
     filters = TestBed.inject(CharacterFilterService);
@@ -100,7 +96,6 @@ describe('Characters saved filters', () => {
     expect(presets()[1].filters.selectedPromptFilter).toBe('with');
 
     await component.remove(presets()[1]);
-    expect(confirm).toHaveBeenCalled();
     expect(presets().map(preset => preset.name)).toEqual(['Book 2 magic']);
   });
 

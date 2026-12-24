@@ -1,14 +1,13 @@
 import { activeScopeTab, scopeTabs, targetBookTab, targetWorldTab } from './scope-tabs.utils';
 
 describe('scope tabs', () => {
-  it('builds the world and book tabs with a divider and scoped links', () => {
-    expect(scopeTabs({ kind: 'world' }).map(tab => tab.id)).toEqual(['people', 'places', 'houses', 'knowledge', 'history']);
+  it('builds the world and book tabs in the same order with scoped links', () => {
+    expect(scopeTabs({ kind: 'world' }).map(tab => tab.id)).toEqual(['people', 'places', 'houses', 'knowledge', 'timeline']);
     const tabs = scopeTabs({ kind: 'book', bookId: 'b1' });
-    expect(tabs.map(tab => tab.id)).toEqual(['plan', 'timeline', 'people', 'places', 'houses', 'knowledge']);
-    expect(tabs[1].queryParams).toEqual({ view: 'timeline' });
-    expect(tabs[2].queryParams).toEqual({ book: 'b1' });
-    expect(tabs[2].dividerBefore).toBeTrue();
-    expect(tabs[5].queryParams).toEqual({ book: 'b1' });
+    expect(tabs.map(tab => tab.id)).toEqual(['people', 'places', 'houses', 'knowledge', 'timeline', 'plan']);
+    expect(tabs[4].queryParams).toEqual({ view: 'timeline' });
+    expect(tabs[0].queryParams).toEqual({ book: 'b1' });
+    expect(tabs[3].queryParams).toEqual({ book: 'b1' });
   });
 
   it('marks records and their collection while leaving More pages unmarked', () => {
@@ -18,7 +17,7 @@ describe('scope tabs', () => {
     for (const url of ['/knowledge', '/knowledge?book=b1', '/knowledge/note?path=magic/wick.md']) expect(activeScopeTab(url)).toBe('knowledge');
     expect(activeScopeTab('/book/b1')).toBe('plan');
     expect(activeScopeTab('/book/b1?view=timeline')).toBe('timeline');
-    expect(activeScopeTab('/timeline')).toBe('history');
+    expect(activeScopeTab('/timeline')).toBe('timeline');
     expect(activeScopeTab('/plot-board/example')).toBeNull();
   });
 

@@ -22,16 +22,18 @@ checkout stays unchanged.
 
 ## Navigation
 
-The sidebar shelf starts with **The World**, followed by your books grouped by
-series. Select a book or the world, then use the tabs above the page to open
-People, Places and Houses. Books also have Plan and Timeline tabs; the world has
-History, and its Houses tab offers Hierarchies. Your current tab stays selected
-when you move between books or to The World, where possible. **More** holds the remaining pages.
+The sidebar shelf starts with your project (**The World**), followed by your books
+grouped by series. Select a book or the world, then use the tabs above the page:
+People, Places, Houses, Knowledge and Timeline, plus Plan in a book. The tabs,
+**Search** and **Filter** keep their place wherever you are. Your current tab stays
+selected when you move between books or to The World, where possible. **More** holds the remaining pages.
 With many series, fold them by their names; pinned books stay visible.
-The sentence at the left of the tabs names what you are looking at and where,
+The gear at the bottom of the sidebar opens Settings, Theme and skin, Keyboard
+shortcuts and Switch project.
+The sentence after the tabs names what you are looking at and where,
 such as **Everyone in Tidebreak** or **The plan of Tidebreak**. Both underlined
 words open menus: the first changes the page, the second changes the book or
-The World.
+The World. When a filter is on, **×** clears it.
 The strip along the bottom of the window shows every chapter of every book as a bar;
 its height is how many people the chapter names. Select a character, place or
 house to highlight the chapters that mention it and step through them with
@@ -49,9 +51,11 @@ shelf and the classic sidebar. This choice is saved on this computer.
 
 ### Filter and side panel
 
-In the shelf layout, use **Filter** in the scope tabs to narrow the view by
+In the shelf layout, use **Filter** at the top right to narrow the view by
 people. The button counts active filters and shares them with the People page.
 In a book, the current book sets the scope. **Clear** restores the full view.
+**Save this filter** keeps the current filter as a chip: click it to apply it and
+again to clear it. Its **⋯** menu renames, updates or deletes it.
 Houses show matches only. Plan chapters, timeline entries and map pins that
 fall outside the filter are dimmed and can still be opened.
 
@@ -201,7 +205,7 @@ so they travel with your files and diff cleanly in Git.
 
 ## Timeline
 
-The **Timeline** page (The World → History) shows your world's history in two views,
+The **Timeline** page (The World → Timeline) shows your world's history in two views,
 both using the project's own calendar (Settings → Timeline: month names and lengths,
 a name and a year suffix such as *CR*). Dates are written `322`, `322-03` (a month),
 `322-03-09` (a day) or `c. 322` (approximate); ranges use `→`.

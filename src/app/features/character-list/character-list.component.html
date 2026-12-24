@@ -23,12 +23,17 @@
 
     @if (currentProject && navigationLayout.layout === 'shelf') {
       <ng-container pageHeaderSuffix>
+        <button type="button" class="view-options-btn" popovertarget="people-view-options" title="Sort, group and layout">
+          View
+          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-down" /></svg>
+        </button>
         <ng-container *ngTemplateOutlet="compactControls" />
       </ng-container>
     }
 
     <ng-template #compactControls>
-      <div class="header-display-controls header-display-controls--compact" aria-label="Compact character display controls">
+      <div class="header-display-controls header-display-controls--compact" id="people-view-options"
+        [attr.popover]="navigationLayout.layout === 'shelf' ? 'auto' : null" aria-label="Compact character display controls">
         @if (navigationLayout.layout === 'classic') {
           <button
             type="button"
@@ -92,7 +97,7 @@
             (ngModelChange)="setGroupBy($event)"
             aria-label="Group characters"
           >
-            <option value="none">Flat</option>
+            <option value="none">No groups</option>
             <option value="category">Category</option>
             <option value="tag">Tag</option>
             <option value="cast">Cast</option>
@@ -117,6 +122,7 @@
         </div>
 
         @if (characterStyles.length > 1) {
+          <span class="toolbar-label style-label">Style</span>
           <select
             class="filter-select compact-style-select"
             [ngModel]="selectedCharacterStyle"
@@ -301,9 +307,10 @@
         (click)="createNewCharacter()"
         [disabled]="!currentProject"
         [title]="drawerMode ? 'New Draft (N)' : loreMode ? 'New Lore Figure (N)' : 'New Character (N)'"
+        [attr.aria-label]="drawerMode ? 'New Draft' : loreMode ? 'New Lore Figure' : 'New Character'"
         >
         <svg class="ui-icon plus-glyph" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
-        {{ drawerMode ? 'New Draft' : loreMode ? 'New Lore Figure' : 'New Character' }}
+        <span>New<span class="new-noun"> {{ drawerMode ? 'Draft' : loreMode ? 'Lore Figure' : 'Character' }}</span></span>
         <kbd class="shortcut-hint">N</kbd>
       </button>
     </div>

@@ -572,3 +572,12 @@ app-story-time {
 }
 
 .outline-row.filter-dim { opacity: 0.45; }
+
+.plan-loading-label {
+  visibility: hidden;
+  animation: show-plan-loading 0s 180ms forwards;
+}
+
+@keyframes show-plan-loading {
+  to { visibility: visible; }
+}
