@@ -50,6 +50,7 @@ export class BookPlanService {
   private stateSubject = new BehaviorSubject<BookPlanState | null>(null);
   public state$ = this.stateSubject.asObservable();
 
+  private openRequest = 0;
   /** Last content known to be on disk: our own writes echo back through the watcher. */
   private diskText: string | null = null;
   private projectPath: string | null = null;
@@ -186,6 +187,7 @@ export class BookPlanService {
    * Returns the current state when that plan is already open, unless `force` is set.
    */
   async open(bookId: string, force = false): Promise<BookPlanState | null> {
+    const request = ++this.openRequest;
     const current = this.stateSubject.value;
     const book = this.projectService.getBooks().find((b) => b.id === bookId);
     const relativePath = book?.plan?.path?.trim();
@@ -193,6 +195,7 @@ export class BookPlanService {
       return current;
     }
     await this.flush();
+    if (request !== this.openRequest) return null;
 
     const absolutePath = relativePath ? this.absolutePath(relativePath) : null;
     if (!book || !relativePath || !absolutePath) {
@@ -201,14 +204,18 @@ export class BookPlanService {
     }
 
     const result = await this.electronService.readFile(absolutePath);
+    if (request !== this.openRequest) return null;
     const text = result.success ? result.content ?? '' : '';
+    const drafts = await this.scanDrafts(book);
+    if (request !== this.openRequest) return null;
+
     this.diskText = result.success ? text : null;
     const state: BookPlanState = {
       bookId,
       relativePath,
       text,
       parsed: parseBookPlan(text),
-      drafts: await this.scanDrafts(book),
+      drafts,
       dirty: false,
       conflict: null,
       revision: (current?.revision ?? 0) + 1,
@@ -394,6 +401,7 @@ export class BookPlanService {
   }
 
   private reset(): void {
+    this.openRequest++;
     this.clearSaveTimer();
     this.diskText = null;
     if (this.stateSubject.value) {

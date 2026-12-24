@@ -27,7 +27,7 @@ const book = (id: string, name: string, extra: Partial<Book> = {}): Book =>
   ({ id, name, color: '#123456', ...extra });
 
 describe('ScopeTabsComponent', () => {
-  it('renders real links, marks the active record tab, and exposes the world Houses switch', async () => {
+  it('renders real links, marks the active record tab, and scrolls only the tabs when narrow', async () => {
     const scope$ = new BehaviorSubject<NavigationScope>({ kind: 'world' });
     await TestBed.configureTestingModule({ imports: [ScopeTabsComponent], providers: [
       provideRouter([]), { provide: NavigationScopeService, useValue: { scope$, book: null } },
@@ -39,42 +39,52 @@ describe('ScopeTabsComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.scope-tab.active')?.textContent).toBe('Houses');
     expect(el.querySelector('.scope-tab.active')?.getAttribute('aria-current')).toBe('page');
-    expect(el.querySelector('.house-switch a.selected')?.textContent).toBe('Hierarchies');
+    expect(el.querySelector('.house-switch')).toBeNull();
     expect(el.querySelector('a[href="/timeline"]')).not.toBeNull();
     const row = el.querySelector('.scope-tabs') as HTMLElement;
     const links = Array.from(row.querySelectorAll<HTMLElement>('.scope-tab'));
     expect(row.getBoundingClientRect().height).toBe(44);
     expect(links.every(link => link.getBoundingClientRect().top === links[0].getBoundingClientRect().top)).toBeTrue();
-    expect(getComputedStyle(row).overflowX).toBe('auto');
+    const search = row.querySelector<HTMLButtonElement>('.scope-search')!;
+    const filter = row.querySelector('app-scope-filter')!;
+    const rightGap = () => row.getBoundingClientRect().right - filter.getBoundingClientRect().right;
+    const initialRightGap = rightGap();
+    const tabs = row.querySelector<HTMLElement>('.scope-links')!;
+    expect(getComputedStyle(tabs).overflowX).toBe('auto');
     fixture.componentRef.location.nativeElement.style.width = '320px';
-    expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+    expect(tabs.scrollWidth).toBeGreaterThan(tabs.clientWidth);
+    expect(rightGap()).toBeCloseTo(initialRightGap, 0);
+    expect(getComputedStyle(search.querySelector('kbd')!).display).toBe('none');
   });
 
   describe('sentence and menus', () => {
     let project$: BehaviorSubject<Project | null>;
     let scope$: BehaviorSubject<NavigationScope>;
     let filters$: BehaviorSubject<CharacterFilters>;
+    let clear: jasmine.Spy;
 
     async function setup(url: string, current: NavigationScope, books = [book('b1', 'Tidebreak')], series: { id: string; name: string }[] = []) {
       project$ = new BehaviorSubject<Project | null>(project(books, series));
       scope$ = new BehaviorSubject<NavigationScope>(current);
       filters$ = new BehaviorSubject<CharacterFilters>({ ...EMPTY_CHARACTER_FILTERS });
+      clear = jasmine.createSpy('clear').and.callFake(() => filters$.next(EMPTY_CHARACTER_FILTERS));
       await TestBed.configureTestingModule({
         imports: [ScopeTabsComponent],
         providers: [
           provideRouter([{ path: 'book/:id', component: BlankPageComponent }]),
           { provide: NavigationScopeService, useValue: { scope$, book: null } },
           { provide: ProjectService, useValue: { currentProject$: project$ } },
-          { provide: CharacterFilterService, useValue: { filters$: () => filters$, options$: of(undefined), presets$: of([]) } },
+          { provide: CharacterFilterService, useValue: { filters$: () => filters$, options$: of(undefined), presets$: of([]), clear } },
         ],
       }).compileComponents();
       const fixture = TestBed.createComponent(ScopeTabsComponent);
       fixture.componentInstance.url = url;
+      fixture.nativeElement.style.width = '900px';
       fixture.detectChanges();
       return fixture;
     }
 
-    it('reads as a sentence for each page and adds ", filtered" only on People', async () => {
+    it('reads as a sentence for each page and clears filters from the suffix', async () => {
       const fixture = await setup('/characters?book=b1', { kind: 'book', bookId: 'b1' });
       const el = fixture.nativeElement as HTMLElement;
       const sentence = () => el.querySelector('.scope-sentence')?.textContent?.replace(/\s+/g, ' ').trim();
@@ -84,8 +94,11 @@ describe('ScopeTabsComponent', () => {
 
       filters$.next({ ...EMPTY_CHARACTER_FILTERS, selectedTags: ['crew'] });
       fixture.detectChanges();
-      expect(sentence()).toBe('Everyone, filtered in Tidebreak');
-      expect(el.querySelector('.sentence-suffix')?.textContent).toBe(', filtered');
+      expect(sentence()).toContain('Everyone in Tidebreak, filtered');
+      el.querySelector<HTMLButtonElement>('.clear-filter')!.click();
+      fixture.detectChanges();
+      expect(clear).toHaveBeenCalledWith('characters');
+      expect(el.querySelector('.sentence-suffix')).toBeNull();
 
       scope$.next({ kind: 'book', bookId: 'b1' });
       fixture.componentInstance.url = '/book/b1';
@@ -103,7 +116,33 @@ describe('ScopeTabsComponent', () => {
       scope$.next({ kind: 'world' });
       fixture.componentInstance.url = '/timeline';
       fixture.detectChanges();
-      expect(sentence()).toBe('The history of the world');
+      expect(sentence()).toBe('The timeline of the world');
+      expect(el.querySelector('.sentence-suffix')).toBeNull();
+    });
+
+    it('reserves Plan’s space in the world and opens the command palette from Search', async () => {
+      const fixture = await setup('/characters', { kind: 'world' });
+      const el = fixture.nativeElement as HTMLElement;
+      const position = (selector: string) => el.querySelector(selector)!.getBoundingClientRect().left;
+      const selectors = ['.scope-tab.active', '.scope-sentence', '.scope-search', 'app-scope-filter'];
+      const worldPositions = selectors.map(position);
+      scope$.next({ kind: 'book', bookId: 'b1' });
+      fixture.detectChanges();
+      expect(selectors.map(position)).toEqual(worldPositions);
+      const open = spyOn(fixture.componentInstance.palette, 'open');
+      el.querySelector<HTMLButtonElement>('.scope-search')!.click();
+      expect(open).toHaveBeenCalled();
+    });
+
+    it('updates the suffix when a book filter becomes the current scope', async () => {
+      const fixture = await setup('/characters', { kind: 'world' });
+      const el = fixture.nativeElement as HTMLElement;
+      filters$.next({ ...EMPTY_CHARACTER_FILTERS, selectedBook: 'b1' });
+      fixture.detectChanges();
+      expect(el.querySelector('.sentence-suffix')).not.toBeNull();
+
+      scope$.next({ kind: 'book', bookId: 'b1' });
+      fixture.detectChanges();
       expect(el.querySelector('.sentence-suffix')).toBeNull();
     });
 
@@ -127,7 +166,7 @@ describe('ScopeTabsComponent', () => {
       expect(what.getAttribute('aria-expanded')).toBe('true');
       expect(menu.matches(':popover-open')).toBeTrue();
       expect(Array.from(menu.querySelectorAll('.scope-menu-item')).map(item => item.textContent?.trim()))
-        .toEqual(['Plan', 'Timeline', 'People', 'Places', 'Houses', 'Knowledge']);
+        .toEqual(['People', 'Places', 'Houses', 'Knowledge', 'Timeline', 'Plan']);
       expect(document.activeElement).toBe(menu.querySelector('.scope-menu-item'));
       const timeline = Array.from(menu.querySelectorAll<HTMLButtonElement>('.scope-menu-item'))
         .find(item => item.textContent?.trim() === 'Timeline')!;

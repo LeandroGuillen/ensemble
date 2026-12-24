@@ -98,6 +98,31 @@ describe('BookPlanService', () => {
     expect(state?.dirty).toBeFalse();
   });
 
+  it('keeps the latest plan when an earlier file read finishes last', async () => {
+    const second: Book = { id: 'marsh', name: 'Marsh', color: '#000', plan: { path: 'marsh.plan.md' } };
+    books.push(second);
+    try {
+      let finish!: (value: { success: boolean; content: string }) => void;
+      let started!: () => void;
+      const reading = new Promise<void>(resolve => started = resolve);
+      electron.readFile.and.callFake(async path => {
+        if (path !== PLAN_PATH) return { success: true, content: '# Marsh' };
+        started();
+        return new Promise(resolve => finish = resolve);
+      });
+
+      const earlier = service.open('n26');
+      await reading;
+      const latest = await service.open(second.id);
+      finish({ success: true, content: ORIGINAL });
+      expect(await earlier).toBeNull();
+      expect(service.snapshot).toBe(latest);
+      expect(service.snapshot?.bookId).toBe('marsh');
+    } finally {
+      books.pop();
+    }
+  });
+
   it('returns null for books without a plan', async () => {
     expect(await service.open('n27')).toBeNull();
     expect(service.snapshot).toBeNull();

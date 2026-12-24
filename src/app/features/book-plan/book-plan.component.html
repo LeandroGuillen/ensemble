@@ -15,7 +15,7 @@
         <button type="button" class="toggle-option" [class.active]="view === 'timeline'" role="tab" [attr.aria-selected]="view === 'timeline'" (click)="setView('timeline')" title="Chapters in story time">Timeline</button>
       </div>
     }
-    <div class="header-actions page-actions">
+    <div class="header-actions page-actions" [inert]="switchingBook">
       @if (state && view === 'plan') {
         <span class="save-status" role="status" [class.warn]="state.conflict !== null || state.error">{{ saveStatus }}</span>
         <button type="button" class="plan-search-trigger" (click)="openSearch()" title="Search plan (Ctrl+J)" aria-label="Search plan" aria-keyshortcuts="Control+J Meta+J">
@@ -58,7 +58,11 @@
   </app-page-header>
 
   @if (loading && !state) {
-    <div class="plan-empty">Loading…</div>
+    @if (navigationLayout.layout === 'shelf') {
+      <div class="plan-empty"><span class="plan-loading-label" role="status">Loading…</span></div>
+    } @else {
+      <div class="plan-empty">Loading…</div>
+    }
   } @else if (!book) {
     <div class="plan-empty">
       <p>This book doesn't exist anymore.</p>
@@ -86,7 +90,7 @@
       </div>
     </div>
   } @else if (view === 'timeline') {
-    <app-story-time [bookId]="bookId" [matchingChapters]="matchingChapters$ | async" (openLine)="openFromTimeline($event)"></app-story-time>
+    <app-story-time [inert]="switchingBook" [bookId]="state.bookId" [matchingChapters]="matchingChapters$ | async" (openLine)="openFromTimeline($event)"></app-story-time>
   } @else {
     @if (linkReport; as report) {
       <aside class="character-link-report" aria-label="Character linking report">
@@ -104,7 +108,7 @@
         }
       </aside>
     }
-    <div class="plan-layout" [class.outline-right]="outlineSide === 'right'">
+    <div class="plan-layout" [inert]="switchingBook" [class.outline-right]="outlineSide === 'right'">
       <nav class="plan-outline" aria-label="Plan outline">
         @let matchingChapters = matchingChapters$ | async;
         @let matchingLines = matchingChapters?.get(bookId);

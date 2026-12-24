@@ -72,9 +72,39 @@ describe('ShelfNavComponent', () => {
     const component = fixture.componentInstance;
     project$.next({ ...project, metadata: { ...project.metadata, books: books.map(book => ({ ...book })) } });
     component.refresh();
-    expect(component.coverUrl).toContain('data:image/png');
-    expect(component.progress).toEqual({ total: 2, drafted: 1 });
+    expect(component.bookDetails.get('b7')?.coverUrl).toContain('data:image/png');
+    expect(component.bookDetails.get('b7')?.progress).toEqual({ total: 2, drafted: 1 });
     expect(electron.getImageAsDataUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the title nodes and reserves details before the incoming cover and progress arrive', async () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const oldTitle = el.querySelector('.spine.open .spine-title');
+    const newTitle = el.querySelector('.spine[href="/book/b8"] .spine-title');
+    const worldHeight = el.querySelector('.world')!.getBoundingClientRect().height;
+    books[8].coverImage = 'covers/eight.png';
+    books[8].plan = { path: 'plans/eight.md' };
+    scope$.next({ kind: 'book', bookId: 'b8' });
+    fixture.detectChanges();
+
+    expect(el.querySelector('.spine[href="/book/b7"] .spine-title')).toBe(oldTitle);
+    expect(el.querySelector('.spine.open .spine-title')).toBe(newTitle);
+    expect(el.querySelector('.spine.open .cover-slot img')).toBeNull();
+    expect(el.querySelector('.spine.open .cover-slot')).not.toBeNull();
+    expect(el.querySelector('.spine.open .progress-label')?.textContent).toBe('');
+    expect(el.querySelector('.spine[href="/book/b7"] .cover-image')).not.toBeNull();
+
+    const details = el.querySelector('.spine.open .spine-details-content')!;
+    const reservedHeight = details.getBoundingClientRect().height;
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(details.querySelector('.cover-image')).not.toBeNull();
+    expect(details.querySelector('.progress-label')?.textContent).toBe('1 of 2 drafted');
+    expect(details.getBoundingClientRect().height).toBe(reservedHeight);
+
+    scope$.next({ kind: 'world' });
+    fixture.detectChanges();
+    expect(el.querySelector('.world')!.getBoundingClientRect().height).toBe(worldHeight);
   });
 
   it('shows every book in a scrollable collapsed rail and expands More', () => {

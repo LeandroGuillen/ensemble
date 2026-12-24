@@ -41,7 +41,7 @@ describe('SidebarComponent adaptive layout and current section', () => {
           provide: UpdateService,
           useValue: { updateStatus$: of({ status: 'idle' }), checkForUpdates: () => Promise.resolve({ success: true }) },
         },
-        { provide: ProjectService, useValue: { currentProject$: of({ name: 'Test Project' }) } },
+        { provide: ProjectService, useValue: { currentProject$: of({ metadata: { projectName: 'Test Project', books: [] } }) } },
         { provide: PinnedBooksService, useValue: { pinned$: of([]), progress$: of(null), draggingBookId$: of(null) } },
         { provide: ElectronService, useValue: { getVersion: () => Promise.resolve('1.0.0') } },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showError']) },
@@ -111,6 +111,38 @@ describe('SidebarComponent adaptive layout and current section', () => {
     c.onKeydown(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     expect(c.isOverlay).toBeFalse();
     expect(c.isCollapsed).toBeTrue();
+  });
+
+  it('puts the shelf actions in an upward menu that supports the keyboard and outside clicks', () => {
+    localStorage.setItem('navigationLayout', 'shelf');
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+    const trigger = el.querySelector<HTMLButtonElement>('.settings-control')!;
+    const menu = el.querySelector<HTMLElement>('#sidebar-settings-menu')!;
+    const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    expect(el.querySelector('.sidebar-brand')).toBeNull();
+    expect(el.querySelector('.sidebar-search')).toBeNull();
+    expect(el.querySelector('.sidebar-new-character')).toBeNull();
+    expect(el.querySelector('.world-copy')?.textContent).toBe('Test ProjectThe World');
+    expect(el.querySelector('.footer-collapse')?.previousElementSibling?.classList).toContain('update-control');
+
+    trigger.click();
+    fixture.detectChanges();
+    expect(menu.matches(':popover-open')).toBeTrue();
+    expect(menu.getBoundingClientRect().bottom).toBeLessThan(trigger.getBoundingClientRect().top);
+    expect(items.map(item => item.textContent?.trim())).toEqual(['Settings', 'Theme and skin', 'Keyboard shortcuts', 'Switch project']);
+    expect(document.activeElement).toBe(items[0]);
+    items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(items[1]);
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    items[1].dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBeTrue();
+    expect(menu.matches(':popover-open')).toBeFalse();
+    expect(document.activeElement).toBe(trigger);
+
+    trigger.click();
+    document.body.click();
+    expect(menu.matches(':popover-open')).toBeFalse();
   });
 
   it('marks the owning section on detail and create routes', () => {

@@ -22,12 +22,14 @@ describe('Book plan chapter restoration', () => {
       rememberChapter: jasmine.createSpy('rememberChapter'),
     };
     Object.assign(component, {
+      navigationLayout: { layout: 'shelf' }, loadRequest: 0,
       bookId: 'book', view: 'plan', cursorLine: 0, hiddenLines: [], pendingLine: requestedLine,
       editor: { revealLine }, bookPlan, destroyRef: { destroyed: false },
       projectService: { getBooks: () => [] }, recordSelection: { setOpenChapter: () => {} },
       route: { snapshot: { queryParamMap: convertToParamMap(requestedLine === null ? {} : { line: requestedLine }) } },
       router: { navigate: jasmine.createSpy('navigate') },
     });
+    spyOn<any>(component, 'syncPlanErrorToast');
     spyOn<any>(component, 'registerPaletteCommands');
     spyOn<any>(component, 'loadPovThumbnails');
     void (component as any).load();
@@ -56,6 +58,24 @@ describe('Book plan chapter restoration', () => {
     const { component, bookPlan } = setup(null, '03');
     expect(component.cursorLine).toBe(0);
     expect(bookPlan.rememberChapter).not.toHaveBeenCalled();
+  }));
+
+  it('keeps the previous plan visible while waiting for the current book', fakeAsync(() => {
+    const { component, bookPlan } = setup();
+    const next = { ...state, bookId: 'second', revision: 2 };
+    let finish!: (value: BookPlanState) => void;
+    spyOn(bookPlan, 'open').and.returnValue(new Promise(resolve => finish = resolve));
+
+    component.bookId = 'second';
+    void (component as any).load();
+    expect(component.switchingBook).toBeTrue();
+    expect(component.state).toBe(state);
+
+    finish(next);
+    flushMicrotasks();
+    tick(0);
+    expect(component.switchingBook).toBeFalse();
+    expect(component.state).toBe(next);
   }));
 
   it('clears Saved even when the service emits another clean state', fakeAsync(() => {
