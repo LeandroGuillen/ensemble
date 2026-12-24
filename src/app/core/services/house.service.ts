@@ -132,6 +132,7 @@ export class HouseService {
     this.loaded = false;
     const projectPath = this.projects.getCurrentProject()?.path;
     if (!projectPath) return;
+    this.portraitCache.invalidateAll();
     this.subject.next([]);
     await this.loadHouses(true);
   }

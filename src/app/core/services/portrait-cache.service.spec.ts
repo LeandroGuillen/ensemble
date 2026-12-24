@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { ElectronService } from './electron.service';
+import { FileChangeEvent, FileWatcherService } from './file-watcher.service';
 import { PortraitCacheService } from './portrait-cache.service';
 import { ProjectService } from './project.service';
 
@@ -13,6 +14,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe('PortraitCacheService', () => {
   let service: PortraitCacheService;
   let electron: jasmine.SpyObj<ElectronService>;
+  let fileChanges$: Subject<FileChangeEvent>;
   let project$: BehaviorSubject<{ path: string } | null>;
   let createBitmap: jasmine.Spy;
   let originalCreateBitmap: any;
@@ -37,6 +39,7 @@ describe('PortraitCacheService', () => {
     convertFails = false;
     canvases = [];
     project$ = new BehaviorSubject<{ path: string } | null>({ path: '/project' });
+    fileChanges$ = new Subject();
     electron = jasmine.createSpyObj('ElectronService', ['getImageBytes']);
     electron.getImageBytes.and.callFake(async () => bytes());
 
@@ -81,6 +84,7 @@ describe('PortraitCacheService', () => {
       providers: [
         PortraitCacheService,
         { provide: ElectronService, useValue: electron },
+        { provide: FileWatcherService, useValue: { fileChanges$ } },
         { provide: ProjectService, useValue: { currentProject$: project$.asObservable() } },
       ],
     });
@@ -223,20 +227,25 @@ describe('PortraitCacheService', () => {
     ]);
   });
 
-  it('drops an invalidated entry, releases its old URL and reloads new bytes', async () => {
+  it('reads a picture again after it changed on disk or on refresh, and keeps old URLs usable until the project closes', async () => {
     const path = '/project/img/replaced.png';
     const first = await service.load(path);
 
-    service.invalidate(path);
+    fileChanges$.next({ type: 'change', path, filename: 'replaced.png' });
     expect(service.peek(path)).toBeNull();
-    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
-    await flush();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith(first!);
 
     const second = await service.load(path);
     expect(second).toBe('blob:portrait-2');
     expect(second).not.toBe(first);
-    expect(electron.getImageBytes).toHaveBeenCalledTimes(2);
+    service.invalidateAll();
+    expect(await service.load(path)).toBe('blob:portrait-3');
+    expect(electron.getImageBytes).toHaveBeenCalledTimes(3);
+
+    await flush();
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    project$.next({ path: '/other' });
+    await flush();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(first!);
   });
 
   it('does not cache a load that finishes after invalidation', async () => {

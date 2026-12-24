@@ -231,7 +231,7 @@ describe('AppComponent prepare-to-leave zone', () => {
       keyTarget = root.appendChild(document.createElement('button'));
       keyTarget.focus();
       selection = TestBed.inject(RecordSelectionService);
-      const panel = Object.assign(Object.create(RecordPanelComponent.prototype), { selection, sagaZoom: component.sagaZoom });
+      const panel = Object.assign(Object.create(RecordPanelComponent.prototype), { selection, sagaZoom: component.sagaZoom, isOwnPage: () => false });
       panelEscape = event => { if (event.key === 'Escape') panel.onEscape(event); };
       window.addEventListener('keydown', panelEscape);
     });

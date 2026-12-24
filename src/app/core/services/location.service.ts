@@ -125,6 +125,8 @@ export class LocationService {
     this.hasLoadedForCurrentProject = false;
     const projectPath = this.currentProjectPath || this.projectService.getCurrentProject()?.path;
     if (projectPath) {
+      this.clearThumbnailCache();
+      this.portraitCache.invalidateAll();
       this.locationsSubject.next([]);
       await this.loadLocations(projectPath);
     }

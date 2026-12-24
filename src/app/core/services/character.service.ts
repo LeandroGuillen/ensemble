@@ -308,6 +308,8 @@ export class CharacterService {
     }
     
     if (projectPath) {
+      this.clearThumbnailCache();
+      this.portraitCache.invalidateAll();
       // Clear current characters before reloading
       this.charactersSubject.next([]);
       this.loreSubject.next([]);

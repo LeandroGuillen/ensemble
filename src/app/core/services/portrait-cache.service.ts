@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { pathExtname } from '../utils/path.utils';
 import { ElectronService } from './electron.service';
+import { FileWatcherService } from './file-watcher.service';
 import { ProjectService } from './project.service';
 
 const MAX_WIDTH = 640;
@@ -35,14 +36,21 @@ export class PortraitCacheService {
   private readonly entries = new Map<string, string>();
   private readonly inFlight = new Map<string, PortraitJob>();
   private readonly queue: PortraitJob[] = [];
+  /** Replaced pictures. A list may still show or redraw them, so they last until the project closes. */
+  private readonly replaced: string[] = [];
   private active = 0;
   private generation = 0;
   private projectPath: string | null | undefined;
 
   constructor(
     private electronService: ElectronService,
-    private projectService: ProjectService
+    private projectService: ProjectService,
+    fileWatcher: FileWatcherService
   ) {
+    // Pictures are often redrawn outside the app under the same name.
+    fileWatcher.fileChanges$.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event && (this.entries.has(event.path) || this.inFlight.has(event.path))) this.invalidate(event.path);
+    });
     this.projectService.currentProject$?.pipe(takeUntilDestroyed()).subscribe((project) => {
       const nextPath = project?.path ?? null;
       if (this.projectPath === undefined) {
@@ -99,12 +107,12 @@ export class PortraitCacheService {
     this.queue.splice(0, this.queue.length, ...front, ...rest);
   }
 
-  /** Drops one path after its file was replaced; its old URL is released after consumers can swap. */
+  /** Drops one path after its file was replaced. The next load reads it again. */
   invalidate(path: string): void {
     const cached = this.entries.get(path);
     if (cached) {
       this.entries.delete(path);
-      this.retire(cached);
+      this.replaced.push(cached);
     }
     const pending = this.inFlight.get(path);
     if (!pending) return;
@@ -117,10 +125,15 @@ export class PortraitCacheService {
     }
   }
 
+  /** Refresh: every picture is read again the next time it is needed. */
+  invalidateAll(): void {
+    for (const path of new Set([...this.entries.keys(), ...this.inFlight.keys()])) this.invalidate(path);
+  }
+
   /** Drops every entry and cancels older in-flight loads (project change). */
   clear(): void {
     this.generation++;
-    for (const url of this.entries.values()) this.retire(url);
+    for (const url of [...this.entries.values(), ...this.replaced.splice(0)]) this.retire(url);
     this.entries.clear();
     const pending = [...this.inFlight.values()];
     this.inFlight.clear();
@@ -221,7 +234,7 @@ export class PortraitCacheService {
   }
 
   private retire(url: string): void {
-    // Let the current change detection swap to the new URL before releasing the old one.
+    // Let the pages of the closing project go first.
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 }

@@ -32,6 +32,7 @@ Located in `src/app/core/services/`:
 - **PinnedBooksService**: Books pinned to the sidebar (`ensemble.json` → `pinnedBookIds`, ordered; the first is the current book). In classic navigation the sidebar shows the current book as a card just above the Story section with chapter progress (plan chapters vs `<code>-*` files in `manuscriptDir`, re-read when the plan changes on disk and when the window regains focus); the rest are chips. Pin/unpin from the book page header, or drag a book from the Books page onto the sidebar (`startBookDrag()`/`draggingBookId$` light up the pin area while dragging); deleting a book unpins it
 - **CharacterService**: CRUD operations for convention-based character folders under `characters/`
 - **LocationService**: CRUD operations for location files (`_*.md`), recursive scan under `locations/`, flat-file format
+- **PortraitCacheService**: Small (max 640 px) copies of portraits, place pictures and crests as `blob:` URLs, keyed by file path and shared by every book and page. Edit pages load the original through `getImageAsDataUrl`. Refresh and in-app picture changes read the file again
 - **CharacterDuplicateService**: Duplicate action (character page, grid/list views, palette): picks a unique `<Name> (copy N)` across characters, Lore, drafts, locations and Houses, calls `CharacterService.duplicateCharacter()` (new folder, renamed book pages, portraits copied into `<folder>/img/`, never touches other files), opens the copy
 - **CastService**: CRUD operations for cast folders under the casts folder
 - **PinboardService**: Manages pinboard data (nodes/edges) across multiple pinboards stored in `ensemble.json`
@@ -56,6 +57,10 @@ Located in `src/app/core/services/`:
 - Deleting a character, draft, Lore figure, location, House, or cast **stages** into `<project>/.ensemble-trash/<entryId>/` (with `manifest.json`), shows an Undo toast for 15 s, then moves the item to the system Trash via `shell.trashItem`.
 - Any future backup, snapshot, or export **must exclude** `.ensemble-trash/`.
 - `deleteDirectoryRecursive` is for **rollbacks only** (e.g. half-created character folders in `createCharacter` / `createCharacterDraft`). User-facing deletes must not call it on those paths.
+
+### List motion
+
+`appListMotion` (`src/app/shared/list-motion/`) animates cards that enter, leave or move when the list or its order changes. Put it on the element that holds the cards and give each card `data-list-motion-key`.
 
 ### Core Utilities
 
