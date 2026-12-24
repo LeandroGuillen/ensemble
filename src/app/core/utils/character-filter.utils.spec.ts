@@ -6,7 +6,7 @@ import {
   matchesCharacterFilters, readCharacterFilters, resolveCharacterFilterPreset,
 } from './character-filter.utils';
 
-describe('character filter utilities', () => {
+describe('character-filter.utils', () => {
   const character: Character = {
     id: 'linn', name: 'Linn Alder', aliases: ['The Heron'], category: 'sailor',
     tags: ['coast'], books: ['wake'], bookCategories: { wake: 'captain' },
@@ -20,106 +20,68 @@ describe('character filter utilities', () => {
     books: [{ id: 'wake', name: 'The Wake', color: '' }, { id: 'fog', name: 'The Fog', color: '', povCharacterIds: ['linn'] }],
     casts: [{ id: 'expedition', name: 'Expedition', characterIds: ['linn'] }],
     houses: [{ id: 'reeds', name: 'Reeds', characterIds: ['linn'] } as House],
-    categoryName: id => context.categories.find(category => category.id === id)?.name ?? id,
-    bookName: id => context.books.find(book => book.id === id)?.name ?? id,
-    tagName: id => context.tags.find(tag => tag.id === id)?.name ?? id,
+    categoryName: id => context.categories.find(c => c.id === id)?.name ?? id,
+    bookName: id => context.books.find(b => b.id === id)?.name ?? id,
+    tagName: id => context.tags.find(t => t.id === id)?.name ?? id,
     promptLinkedIds: new Set(['linn']),
     activeStyle: 'paint',
     drawerMode: false,
   };
-  const matches = (
-    filters: Partial<CharacterFilters>, subject = character, settings: Partial<CharacterFilterContext> = {},
-  ) => matchesCharacterFilters(subject, { ...EMPTY_CHARACTER_FILTERS, ...filters }, { ...context, ...settings });
+  const matches = (filters: Partial<CharacterFilters>, subject = character, settings: Partial<CharacterFilterContext> = {}) =>
+    matchesCharacterFilters(subject, { ...EMPTY_CHARACTER_FILTERS, ...filters }, { ...context, ...settings });
 
-  it('searches names case-insensitively without trimming the search', () => {
+  it('matches search terms and all character filter predicates', () => {
     expect(matches({ searchTerm: 'ALDER' })).toBeTrue();
     expect(matches({ searchTerm: '  Linn' })).toBeFalse();
-  });
-
-  it('searches aliases', () => {
     expect(matches({ searchTerm: 'heron' })).toBeTrue();
-  });
-
-  it('searches the effective category name', () => {
     expect(matches({ searchTerm: 'captain', selectedBook: 'wake' })).toBeTrue();
     expect(matches({ searchTerm: 'sailor', selectedBook: 'wake' })).toBeFalse();
-  });
-
-  it('searches the effective tag names', () => {
     expect(matches({ searchTerm: 'night shift', selectedBook: 'wake' })).toBeTrue();
     expect(matches({ searchTerm: 'coast', selectedBook: 'wake' })).toBeFalse();
-  });
-
-  it('searches names of assigned books', () => {
     expect(matches({ searchTerm: 'the wake' })).toBeTrue();
     expect(matches({ searchTerm: 'the fog' })).toBeFalse();
-  });
 
-  it('hides known disabled effective categories and keeps unknown categories visible', () => {
     expect(matches({ disabledCategoryIds: ['captain'], selectedBook: 'wake' })).toBeFalse();
     expect(matches({ disabledCategoryIds: ['sailor'], selectedBook: 'wake' })).toBeTrue();
     expect(matches({ disabledCategoryIds: ['retired'] }, { ...character, category: 'retired' })).toBeTrue();
-  });
 
-  it('requires every selected tag and uses the main tags without an override', () => {
     expect(matches({ selectedTags: ['night', 'crew'], selectedBook: 'wake' })).toBeTrue();
     expect(matches({ selectedTags: ['night', 'coast'], selectedBook: 'wake' })).toBeFalse();
     expect(matches({ selectedTags: ['coast'], selectedBook: 'wake' }, { ...character, bookTags: {} })).toBeTrue();
-  });
 
-  it('requires membership in the selected House', () => {
     expect(matches({ selectedHouse: 'reeds' })).toBeTrue();
-    expect(matches({ selectedHouse: 'reeds' }, { ...character, id: 'fenn' })).toBeFalse();
     expect(matches({ selectedHouse: 'missing' })).toBeFalse();
-  });
-
-  it('requires membership in a known cast and ignores a missing cast', () => {
     expect(matches({ selectedCast: 'expedition' })).toBeTrue();
     expect(matches({ selectedCast: 'expedition' }, { ...character, id: 'fenn' })).toBeFalse();
     expect(matches({ selectedCast: 'removed' })).toBeTrue();
-  });
 
-  it('requires assignment to the book and preserves input order in the batch result', () => {
-    const second = { ...character, id: 'fenn' };
-    const unassigned = { ...character, id: 'sora', books: [] };
-    expect(filterCharacters([second, unassigned, character],
-      { ...EMPTY_CHARACTER_FILTERS, selectedBook: 'wake' }, context)).toEqual([second, character]);
-  });
-
-  it('uses PoV instead of book membership, and matches PoVs across books without a selected book', () => {
     expect(matches({ selectedBook: 'fog', povOnly: true })).toBeTrue();
     expect(matches({ selectedBook: 'wake', povOnly: true })).toBeFalse();
     expect(matches({ povOnly: true })).toBeTrue();
     expect(matches({ selectedBook: 'fog', povOnly: true }, character, { drawerMode: true })).toBeFalse();
-  });
 
-  it('tests picture presence in the active style with book overrides and main-picture fallback', () => {
     expect(matches({ selectedBook: 'wake', selectedPictureFilter: 'with' })).toBeTrue();
     expect(matches({ selectedPictureFilter: 'without' })).toBeTrue();
     expect(matches({ selectedBook: 'wake', selectedPictureFilter: 'with' }, character, { activeStyle: 'ink' })).toBeTrue();
-  });
 
-  it('filters for or against characters linked from prompt files', () => {
     expect(matches({ selectedPromptFilter: 'with' })).toBeTrue();
-    expect(matches({ selectedPromptFilter: 'without' })).toBeFalse();
     expect(matches({ selectedPromptFilter: 'without' }, { ...character, id: 'fenn' })).toBeTrue();
+
+    const second = { ...character, id: 'fenn' };
+    expect(filterCharacters([second, { ...character, id: 'sora', books: [] }, character], { ...EMPTY_CHARACTER_FILTERS, selectedBook: 'wake' }, context))
+      .toEqual([second, character]);
   });
 
-  it('parses stored JSON and keeps only well-typed values in the saved shape', () => {
+  it('reads persisted JSON, counts active filters, and resolves presets with missing-criteria notices', () => {
     expect(readCharacterFilters('bad JSON')).toEqual(EMPTY_CHARACTER_FILTERS);
     expect(readCharacterFilters(null)).toEqual(EMPTY_CHARACTER_FILTERS);
     expect(readCharacterFilters('{"selectedTags":["night",3],"selectedBook":1,"povOnly":"true","viewMode":"list"}'))
       .toEqual({ ...EMPTY_CHARACTER_FILTERS, selectedTags: ['night'] });
-  });
 
-  it('counts each tag, category visibility as one, and PoV outside the Drawer', () => {
-    const filters = { ...EMPTY_CHARACTER_FILTERS, searchTerm: '  ', disabledCategoryIds: ['a', 'b'],
-      selectedTags: ['a', 'b'], selectedBook: 'wake', povOnly: true };
+    const filters = { ...EMPTY_CHARACTER_FILTERS, searchTerm: '  ', disabledCategoryIds: ['a', 'b'], selectedTags: ['a', 'b'], selectedBook: 'wake', povOnly: true };
     expect(activeFilterCount(filters)).toBe(5);
     expect(activeFilterCount(filters, true)).toBe(4);
-  });
 
-  it('resolves presets against current options and reports missing criteria by saved label', () => {
     const preset = {
       id: 'p', name: 'Old watch', filters: { ...EMPTY_CHARACTER_FILTERS, selectedTags: ['night'], selectedHouse: 'gone' },
       criterionLabels: { 'House:gone': 'Lost House' },

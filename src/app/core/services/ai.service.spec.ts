@@ -1,39 +1,15 @@
 import { parseStructuredJson } from './ai.service';
 
 describe('parseStructuredJson', () => {
-  it('parses a plain JSON object', () => {
-    expect(parseStructuredJson<{ name: string }>('{"name": "Dessir"}')).toEqual({
-      name: 'Dessir',
-    });
-  });
-
-  it('strips markdown fences around the payload', () => {
-    const text = '```json\n{"name": "Dessir"}\n```';
-    expect(parseStructuredJson<{ name: string }>(text)).toEqual({ name: 'Dessir' });
-  });
-
-  it('extracts JSON surrounded by model prose', () => {
-    const text = 'Sure! Here is the result:\n{"name": "Dessir"}\nHope that helps.';
-    expect(parseStructuredJson<{ name: string }>(text)).toEqual({ name: 'Dessir' });
-  });
-
-  it('parses arrays', () => {
-    const text = 'Result: [{"name": "A"}, {"name": "B"}]';
-    expect(parseStructuredJson<Array<{ name: string }>>(text)).toEqual([
-      { name: 'A' },
-      { name: 'B' },
+  it('extracts objects and arrays from plain, fenced, or prose-wrapped output and rejects invalid JSON', () => {
+    expect(parseStructuredJson<{ name: string }>('{"name": "Dessir"}')).toEqual({ name: 'Dessir' });
+    expect(parseStructuredJson<{ name: string }>('```json\n{"name": "Dessir"}\n```')).toEqual({ name: 'Dessir' });
+    expect(parseStructuredJson<{ name: string }>('Sure!\n{"name": "Dessir"}\nHope that helps.')).toEqual({ name: 'Dessir' });
+    expect(parseStructuredJson<Array<{ name: string }>>('Result: [{"name": "A"}, {"name": "B"}]')).toEqual([
+      { name: 'A' }, { name: 'B' },
     ]);
-  });
-
-  it('throws the retry message on unparseable output', () => {
-    expect(() => parseStructuredJson('not json at all')).toThrowError(
-      'AI choked answering. Please try again.'
-    );
-  });
-
-  it('throws on truncated JSON', () => {
-    expect(() => parseStructuredJson('{"name": "Dess')).toThrowError(
-      'AI choked answering. Please try again.'
-    );
+    for (const bad of ['not json at all', '{"name": "Dess']) {
+      expect(() => parseStructuredJson(bad)).toThrowError('AI choked answering. Please try again.');
+    }
   });
 });

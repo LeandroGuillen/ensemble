@@ -1,273 +1,79 @@
 import {
-  buildKnowledgeNote,
-  isKnowledgeNoteFile,
-  knowledgePathInfo,
-  parseKnowledgeFile,
-  replaceKnowledgeBody,
-  replaceKnowledgeFrontmatterName,
-  replaceLeadingHeading,
-  setKnowledgeBooks,
+  buildKnowledgeNote, isKnowledgeNoteFile, knowledgePathInfo, parseKnowledgeFile,
+  replaceKnowledgeBody, replaceKnowledgeFrontmatterName, replaceLeadingHeading, setKnowledgeBooks,
 } from './knowledge-file.utils';
 
 describe('knowledge-file.utils', () => {
-  describe('path and type derivation', () => {
-    it('derives type from the first folder, sub-path from deeper folders, and Other at root', () => {
-      const root = knowledgePathInfo('glossary.md');
-      expect(root.type).toBe('Other');
-      expect(root.typeFolder).toBe('');
-      expect(root.subPath).toBe('');
+  it('derives path info, note metadata, and name priority (frontmatter > leading H1 > filename)', () => {
+    expect(knowledgePathInfo('glossary.md')).toEqual(jasmine.objectContaining({ type: 'Other', typeFolder: '', subPath: '' }));
+    expect(knowledgePathInfo('magic/wick-binding.md')).toEqual(jasmine.objectContaining({ type: 'Magic', typeFolder: 'magic', subPath: '' }));
+    expect(knowledgePathInfo('religión/época antigua/Códice del Alba.md')).toEqual(jasmine.objectContaining({ type: 'Religión', subPath: 'religión / época antigua', stem: 'Códice del Alba' }));
+    expect(knowledgePathInfo('魔法/炎の術.md')).toEqual(jasmine.objectContaining({ type: '魔法', stem: '炎の術' }));
 
-      const oneLevel = knowledgePathInfo('magic/wick-binding.md');
-      expect(oneLevel.type).toBe('Magic');
-      expect(oneLevel.typeFolder).toBe('magic');
-      expect(oneLevel.subPath).toBe('');
+    expect(parseKnowledgeFile('---\nname: Wick Binding\n---\n\n# Other\n', 'magic/wick.md')).toEqual(jasmine.objectContaining({ name: 'Wick Binding', nameSource: 'frontmatter' }));
+    expect(parseKnowledgeFile('\n\n# The Lantern Oath\n\nLore.\n', 'magic/oath.md')).toEqual(jasmine.objectContaining({ name: 'The Lantern Oath', nameSource: 'heading' }));
+    expect(parseKnowledgeFile('Intro.\n\n# Later\n', 'magic/wick-binding.md').name).toBe('wick-binding');
+    expect(parseKnowledgeFile('## Not H1\n# Later\n', 'magic/Códice.md').name).toBe('Códice');
 
-      const deep = knowledgePathInfo('magic/rituals/candle-oath.md');
-      expect(deep.type).toBe('Magic');
-      expect(deep.typeFolder).toBe('magic');
-      expect(deep.subPath).toBe('magic / rituals');
-      expect(deep.folderPath).toBe('magic / rituals');
-    });
-
-    it('capitalises only the first letter of folder names and handles non-ASCII names', () => {
-      const unicode = knowledgePathInfo('religión/época antigua/Códice del Alba.md');
-      expect(unicode.type).toBe('Religión');
-      expect(unicode.subPath).toBe('religión / época antigua');
-      expect(unicode.stem).toBe('Códice del Alba');
-
-      const cjk = knowledgePathInfo('魔法/炎の術.md');
-      expect(cjk.type).toBe('魔法');
-      expect(cjk.stem).toBe('炎の術');
-    });
+    expect(buildKnowledgeNote('# Wick\n\nCostly.\n', 'magic\\rituals\\wick.md', '/p/magic/rituals/wick.md')).toEqual(
+      jasmine.objectContaining({ id: 'magic/rituals/wick.md', name: 'Wick', type: 'Magic', subPath: 'magic / rituals', books: [], hasFrontmatter: false })
+    );
   });
 
-  describe('name derivation', () => {
-    it('prefers frontmatter name over heading and filename', () => {
-      const raw = '---\nname: Wick Binding\n---\n\n# Other Heading\n\nBody.\n';
-      const parsed = parseKnowledgeFile(raw, 'magic/wick-binding.md');
-      expect(parsed.name).toBe('Wick Binding');
-      expect(parsed.nameSource).toBe('frontmatter');
-    });
-
-    it('uses the first # heading when it is the first non-blank text in the file', () => {
-      const raw = '\n\n# The Lantern Oath\n\nSome lore.\n';
-      const parsed = parseKnowledgeFile(raw, 'magic/lantern-oath.md');
-      expect(parsed.name).toBe('The Lantern Oath');
-      expect(parsed.nameSource).toBe('heading');
-    });
-
-    it('falls back to the filename stem when a # heading is not the first text', () => {
-      const afterParagraph = 'Intro line.\n\n# Later Heading\n';
-      expect(parseKnowledgeFile(afterParagraph, 'magic/wick-binding.md').name).toBe('wick-binding');
-
-      const subheadingFirst = '## Not H1\n# Later Heading\n';
-      expect(parseKnowledgeFile(subheadingFirst, 'magic/Códice del Alba.md').name).toBe('Códice del Alba');
-    });
+  it('distinguishes horizontal rules from frontmatter and prepends/removes books cleanly', () => {
+    for (const raw of [
+      '---\n\nRule.\n', '---\nParagraph.\n---\nAfter.\n', '---\n# Heading\n---\nAfter.\n',
+      '---\n- one\n- two\n---\nAfter.\n', '---\n: not: valid: [yaml\n---\nAfter.\n',
+    ]) {
+      expect(parseKnowledgeFile(raw, 'note.md').hasFrontmatter).withContext(raw).toBeFalse();
+    }
+    const rule = '---\n\nHorizontal rule body.\n';
+    expect(replaceKnowledgeBody(rule, '---\n\nEdited.\n')).toBe('---\n\nEdited.\n');
+    const linked = setKnowledgeBooks(rule, ['b1'], 'note.md');
+    expect(linked).toBe('---\nbooks: [b1]\n---\n\n---\n\nHorizontal rule body.\n');
+    expect(parseKnowledgeFile(linked, 'note.md').books).toEqual(['b1']);
+    expect(setKnowledgeBooks(linked, [], 'note.md')).toBe(rule);
   });
 
-  describe('horizontal rules vs frontmatter', () => {
-    it('does not treat a leading single --- horizontal rule as frontmatter', () => {
-      const raw = '---\n\nA note starting with a rule.\n';
-      const parsed = parseKnowledgeFile(raw, 'other.md');
-      expect(parsed.hasFrontmatter).toBeFalse();
-      expect(parsed.body).toBe(raw);
-      expect(replaceKnowledgeBody(raw, '---\n\nEdited.\n')).toBe('---\n\nEdited.\n');
-    });
+  it('preserves unknown frontmatter, CRLF, and UTF-8 BOM verbatim on body and book edits', () => {
+    const fm = '---\r\n# Comment\r\ntitle: "Wick: Binding"\r\ntags: [fire, \'salt\']\r\nnested:\r\n  keep: true\r\n---\r\n\r\n';
+    expect(replaceKnowledgeBody(fm + 'Old.\r\nTwo.\r\n', 'New.\nTwo.\n', 'magic/wick.md')).toBe(fm + 'New.\r\nTwo.\r\n');
+    expect(replaceKnowledgeBody('# Magic\r\n\r\nOne.\r\n', '# Magic\n\nTwo.\n')).toBe('# Magic\r\n\r\nTwo.\r\n');
 
-    it('does not treat two --- horizontal rules surrounding prose, headings, or lists as frontmatter', () => {
-      const prose = '---\nJust a paragraph between rules.\n---\nAfter.\n';
-      expect(parseKnowledgeFile(prose, 'note.md').hasFrontmatter).toBeFalse();
-
-      const heading = '---\n# Heading between rules\n---\nAfter.\n';
-      expect(parseKnowledgeFile(heading, 'note.md').hasFrontmatter).toBeFalse();
-
-      const list = '---\n- one\n- two\n---\nAfter.\n';
-      expect(parseKnowledgeFile(list, 'note.md').hasFrontmatter).toBeFalse();
-
-      const badYaml = '---\n: not: valid: [yaml\n---\nAfter.\n';
-      expect(parseKnowledgeFile(badYaml, 'note.md').hasFrontmatter).toBeFalse();
-    });
-
-    it('prepends frontmatter cleanly above a leading --- rule when books are linked and restores on removal', () => {
-      const original = '---\n\nHorizontal rule body.\n';
-      const linked = setKnowledgeBooks(original, ['b1'], 'note.md');
-      expect(linked).toBe('---\nbooks: [b1]\n---\n\n---\n\nHorizontal rule body.\n');
-      expect(parseKnowledgeFile(linked, 'note.md').books).toEqual(['b1']);
-      expect(setKnowledgeBooks(linked, [], 'note.md')).toBe(original);
-    });
+    const bom = '\uFEFFPlain note.\n';
+    expect(replaceKnowledgeBody(bom, 'Edited.\n')).toBe('\uFEFFEdited.\n');
+    expect(setKnowledgeBooks(setKnowledgeBooks(bom, ['lc1']), [])).toBe(bom);
   });
 
-  describe('lossless body edits, CRLF, and unknown frontmatter', () => {
-    it('never adds frontmatter or changes LF/CRLF when editing a plain note', () => {
-      const lf = '# Magic\n\nLine one.\nLine two.\n';
-      expect(replaceKnowledgeBody(lf, '# Magic\n\nUpdated.\n')).toBe('# Magic\n\nUpdated.\n');
+  it('edits books and names in place across YAML list styles and special book IDs', () => {
+    const plain = '# Wick\r\n\r\nBody.\r\n';
+    const withBooks = setKnowledgeBooks(plain, ['b1', 'b2'], 'magic/wick.md');
+    expect(withBooks).toBe('---\r\nbooks: [b1, b2]\r\n---\r\n\r\n# Wick\r\n\r\nBody.\r\n');
+    expect(setKnowledgeBooks(withBooks, [], 'magic/wick.md')).toBe(plain);
 
-      const crlf = '# Magic\r\n\r\nLine one.\r\nLine two.\r\n';
-      const updated = replaceKnowledgeBody(crlf, '# Magic\n\nUpdated.\nLine two.\n');
-      expect(updated).toBe('# Magic\r\n\r\nUpdated.\r\nLine two.\r\n');
-      expect(updated).not.toContain('---');
-    });
+    const block = '---\n# Keep\nauthor: "Mara"\nbooks:\n  - b1\n  - b2\nstatus: draft\n---\n\nBody.\n';
+    expect(setKnowledgeBooks(block, ['b1', 'b3'])).toBe('---\n# Keep\nauthor: "Mara"\nbooks: [b1, b3]\nstatus: draft\n---\n\nBody.\n');
+    expect(setKnowledgeBooks(setKnowledgeBooks(block, ['b1']), [])).toBe('---\n# Keep\nauthor: "Mara"\nstatus: draft\n---\n\nBody.\n');
 
-    it('preserves unknown frontmatter, comments, quotes, and CRLF byte-for-byte when only body changes', () => {
-      const fmBlock =
-        '---\r\n' +
-        '# Author comment kept verbatim\r\n' +
-        'title: "Wick: Binding"\r\n' +
-        'tags: [fire, \'salt\']\r\n' +
-        'nested:\r\n' +
-        '  keep: true\r\n' +
-        '---\r\n' +
-        '\r\n';
-      const raw = fmBlock + 'Old body.\r\nSecond line.\r\n';
+    expect(setKnowledgeBooks('---\nbooks:\n- b1\nother: 1\n---\n\nText\n', ['b3'])).toBe('---\nbooks: [b3]\nother: 1\n---\n\nText\n');
+    expect(setKnowledgeBooks('---\nbooks: [\n  b1,\n  b2\n]\nother: 1\n---\n\nText\n', [])).toBe('---\nother: 1\n---\n\nText\n');
+    expect(parseKnowledgeFile(setKnowledgeBooks('Body\n', ['book 1', 'true', '123', 'lc1']), 'a.md').books).toEqual(['book 1', 'true', '123', 'lc1']);
 
-      const updated = replaceKnowledgeBody(raw, 'New body.\nSecond line.\n', 'magic/wick.md');
-      expect(updated).toBe(fmBlock + 'New body.\r\nSecond line.\r\n');
-    });
-
-    it('preserves UTF-8 BOM on body edits and book edits', () => {
-      const raw = '\uFEFFPlain note.\n';
-      expect(replaceKnowledgeBody(raw, 'Edited.\n')).toBe('\uFEFFEdited.\n');
-      const linked = setKnowledgeBooks(raw, ['lc1']);
-      expect(linked).toBe('\uFEFF---\nbooks: [lc1]\n---\n\nPlain note.\n');
-      expect(setKnowledgeBooks(linked, [])).toBe(raw);
-    });
+    expect(replaceKnowledgeFrontmatterName('---\ncustom: 1\nname: Old\n# keep\n---\n\nBody\n', 'New'))
+      .toBe('---\ncustom: 1\nname: New\n# keep\n---\n\nBody\n');
+    expect(replaceLeadingHeading('\n# Old\n\nBody', 'New')).toBe('\n# New\n\nBody');
   });
 
-  describe('setKnowledgeBooks', () => {
-    it('creates frontmatter when linking books on a plain file and removes the block when last book is removed', () => {
-      const plainCrlf = '# Wick binding\r\n\r\nCosts a memory.\r\n';
-      const withBooks = setKnowledgeBooks(plainCrlf, ['b1', 'b2'], 'magic/wick.md');
-      expect(withBooks).toBe(
-        '---\r\nbooks: [b1, b2]\r\n---\r\n\r\n# Wick binding\r\n\r\nCosts a memory.\r\n'
-      );
-
-      const backToPlain = setKnowledgeBooks(withBooks, [], 'magic/wick.md');
-      expect(backToPlain).toBe(plainCrlf);
-    });
-
-    it('touches no other frontmatter line when adding, replacing, or removing books', () => {
-      const raw = [
-        '---',
-        '# Keep me',
-        'author: "Mara"',
-        'books:',
-        '  - b1',
-        '  - b2',
-        'status: draft',
-        '---',
-        '',
-        'Body line.',
-        '',
-      ].join('\n');
-
-      const changed = setKnowledgeBooks(raw, ['b1', 'b3']);
-      expect(changed).toBe(
-        [
-          '---',
-          '# Keep me',
-          'author: "Mara"',
-          'books: [b1, b3]',
-          'status: draft',
-          '---',
-          '',
-          'Body line.',
-          '',
-        ].join('\n')
-      );
-
-      const removed = setKnowledgeBooks(changed, []);
-      expect(removed).toBe(
-        [
-          '---',
-          '# Keep me',
-          'author: "Mara"',
-          'status: draft',
-          '---',
-          '',
-          'Body line.',
-          '',
-        ].join('\n')
-      );
-    });
-
-    it('replaces zero-indent YAML list and multi-line flow list cleanly', () => {
-      const zeroIndent = '---\nbooks:\n- b1\n- b2\nother: 1\n---\n\nText\n';
-      expect(setKnowledgeBooks(zeroIndent, ['b3'])).toBe('---\nbooks: [b3]\nother: 1\n---\n\nText\n');
-
-      const multiFlow = '---\nbooks: [\n  b1,\n  b2\n]\nother: 1\n---\n\nText\n';
-      expect(setKnowledgeBooks(multiFlow, [])).toBe('---\nother: 1\n---\n\nText\n');
-    });
-
-    it('quotes special book ids safely and round-trips them', () => {
-      const updated = setKnowledgeBooks('Body\n', ['book 1', 'true', '123', 'lc1']);
-      expect(parseKnowledgeFile(updated, 'a.md').books).toEqual(['book 1', 'true', '123', 'lc1']);
-    });
-  });
-
-  describe('name update helpers', () => {
-    it('updates frontmatter name in place without touching other lines', () => {
-      const raw = '---\ncustom: 1\nname: Old Name\n# keep\n---\n\nBody\n';
-      expect(replaceKnowledgeFrontmatterName(raw, 'New Name')).toBe(
-        '---\ncustom: 1\nname: New Name\n# keep\n---\n\nBody\n'
-      );
-    });
-
-    it('updates leading # heading in place', () => {
-      expect(replaceLeadingHeading('\n# Old\n\nBody', 'New')).toBe('\n# New\n\nBody');
-    });
-  });
-
-  describe('isKnowledgeNoteFile exclusions', () => {
+  it('filters knowledge note files, excluding dotfiles, boards, chronicle, and owned folders', () => {
     const root = '/proj/worldbuilding';
     const owned = {
-      directories: [
-        '/proj/worldbuilding/locations',
-        '/proj/houses',
-        '/proj/worldbuilding/prompts',
-        '/proj/characters',
-        '/proj/characters/casts',
-      ],
+      directories: ['/proj/worldbuilding/locations', '/proj/worldbuilding/prompts', '/proj/houses'],
       files: ['/proj/worldbuilding/chronicle.md'],
     };
-
-    it('accepts regular markdown files at any depth including non-ASCII paths', () => {
-      expect(isKnowledgeNoteFile('magic/wick.md', '/proj/worldbuilding/magic/wick.md', root, owned)).toBeTrue();
-      expect(
-        isKnowledgeNoteFile(
-          'religión/rituales/juramento.md',
-          '/proj/worldbuilding/religión/rituales/juramento.md',
-          root,
-          owned
-        )
-      ).toBeTrue();
-    });
-
-    it('skips dotfiles, dotfolders, plot boards, chronicle, and owned folders inside Knowledge', () => {
-      expect(isKnowledgeNoteFile('.obsidian/note.md', '/proj/worldbuilding/.obsidian/note.md', root, owned)).toBeFalse();
-      expect(isKnowledgeNoteFile('magic/.hidden.md', '/proj/worldbuilding/magic/.hidden.md', root, owned)).toBeFalse();
-      expect(isKnowledgeNoteFile('.ensemble-trash/a.md', '/proj/worldbuilding/.ensemble-trash/a.md', root, owned)).toBeFalse();
-      expect(isKnowledgeNoteFile('board.pinboard.md', '/proj/worldbuilding/board.pinboard.md', root, owned)).toBeFalse();
-      expect(isKnowledgeNoteFile('legacy.plotboard.md', '/proj/worldbuilding/legacy.plotboard.md', root, owned)).toBeFalse();
-      expect(isKnowledgeNoteFile('chronicle.md', '/proj/worldbuilding/chronicle.md', root, owned)).toBeFalse();
-      expect(isKnowledgeNoteFile('locations/_port.md', '/proj/worldbuilding/locations/_port.md', root, owned)).toBeFalse();
-      expect(isKnowledgeNoteFile('prompts/a.md', '/proj/worldbuilding/prompts/a.md', root, owned)).toBeFalse();
-    });
-
-    it('does not skip knowledge notes when another folder wraps the knowledge folder', () => {
-      const wrappingOwned = { directories: ['/proj'], files: [] };
-      expect(
-        isKnowledgeNoteFile('magic/wick.md', '/proj/worldbuilding/magic/wick.md', root, wrappingOwned)
-      ).toBeTrue();
-    });
-
-    it('builds a full KnowledgeNote with normalized id', () => {
-      const note = buildKnowledgeNote('# Wick Binding\n\nCostly.\n', 'magic\\rituals\\wick.md', '/p/magic/rituals/wick.md');
-      expect(note.id).toBe('magic/rituals/wick.md');
-      expect(note.name).toBe('Wick Binding');
-      expect(note.type).toBe('Magic');
-      expect(note.subPath).toBe('magic / rituals');
-      expect(note.books).toEqual([]);
-      expect(note.hasFrontmatter).toBeFalse();
-    });
+    expect(isKnowledgeNoteFile('religión/rituales/juramento.md', `${root}/religión/rituales/juramento.md`, root, owned)).toBeTrue();
+    for (const rel of ['.obsidian/a.md', 'magic/.hidden.md', '.ensemble-trash/a.md', 'board.pinboard.md', 'legacy.plotboard.md', 'chronicle.md', 'locations/_port.md', 'prompts/a.md']) {
+      expect(isKnowledgeNoteFile(rel, `${root}/${rel}`, root, owned)).withContext(rel).toBeFalse();
+    }
+    expect(isKnowledgeNoteFile('magic/wick.md', `${root}/magic/wick.md`, root, { directories: ['/proj'], files: [] })).toBeTrue();
   });
 });

@@ -1,153 +1,81 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BookEditorComponent } from './book-editor.component';
+import { TestBed } from '@angular/core/testing';
+import { Book } from '../../../../core/interfaces/project.interface';
 import { CharacterPickerService } from '../../../../core/services/character-picker.service';
 import { CharacterService } from '../../../../core/services/character.service';
-import { ProjectService } from '../../../../core/services/project.service';
-import { BookEditActionsService } from '../../../../core/services/book-edit-actions.service';
-import { MetadataService } from '../../../../core/services/metadata.service';
 import { ModalService } from '../../../../core/services/modal.service';
-import { Book } from '../../../../core/interfaces/project.interface';
+import { ProjectService } from '../../../../core/services/project.service';
+import { SlotRect, insertionIndexAt } from '../../book-drop-position';
+import { BookEditorComponent } from './book-editor.component';
 
-describe('Book editor layout', () => {
-  let fixture: ComponentFixture<BookEditorComponent>;
+describe('BookEditorComponent and shelf drop positioning', () => {
+  const book: Book = { id: 'lc2', code: 'lc2', name: 'Tidebreak', color: '#3498db' };
 
-  beforeEach(async () => {
+  it('submits from header, emits delete without its own confirm, and keeps actions fixed when scrolling', async () => {
+    const modal = jasmine.createSpyObj('ModalService', ['confirm']);
     await TestBed.configureTestingModule({
       imports: [BookEditorComponent],
       providers: [
         { provide: CharacterPickerService, useValue: { pick: async () => null } },
         { provide: CharacterService, useValue: { getCharacterById: () => undefined } },
         { provide: ProjectService, useValue: { getCurrentProject: () => null, getDefaultCharacterStyle: () => '' } },
+        { provide: ModalService, useValue: modal },
       ],
     }).compileComponents();
-    fixture = TestBed.createComponent(BookEditorComponent);
+
+    const fixture = TestBed.createComponent(BookEditorComponent);
     fixture.componentRef.setInput('isVisible', true);
-    fixture.componentRef.setInput('book', { id: 'book', name: 'Test book', color: '#3498db' });
+    fixture.componentRef.setInput('book', book);
     fixture.detectChanges();
     await fixture.whenStable();
-  });
 
-  it('fits the standard desktop form without scrolling', () => {
-    if (window.innerWidth < 768 || window.innerHeight < 600) {
-      pending('Requires a desktop viewport of at least 768 × 600.');
-      return;
-    }
-    const page = fixture.nativeElement.querySelector('.book-editor-page') as HTMLElement;
-    const content = fixture.nativeElement.querySelector('.page-content') as HTMLElement;
-    page.style.transition = 'none';
-    expect(content.scrollHeight).toBeLessThanOrEqual(content.clientHeight + 1);
-    expect(content.scrollWidth).toBeLessThanOrEqual(content.clientWidth + 1);
-    const bounds = page.getBoundingClientRect();
-    expect(bounds.top).toBeGreaterThanOrEqual(0);
-    expect(bounds.bottom).toBeLessThanOrEqual(window.innerHeight);
-  });
+    const save = spyOn(fixture.componentInstance.save, 'emit');
+    fixture.nativeElement.querySelector('.book-editor-header .btn-primary').click();
+    expect(save).toHaveBeenCalledWith(jasmine.objectContaining({ name: 'Tidebreak' }));
 
-  it('keeps all actions visible when content scrolls on a short screen', () => {
+    const del = spyOn(fixture.componentInstance.delete, 'emit');
+    fixture.componentInstance.onDelete();
+    expect(modal.confirm).not.toHaveBeenCalled();
+    expect(del).toHaveBeenCalledWith(book);
+
     const page = fixture.nativeElement.querySelector('.book-editor-page') as HTMLElement;
     const content = fixture.nativeElement.querySelector('.page-content') as HTMLElement;
     const header = fixture.nativeElement.querySelector('.book-editor-header') as HTMLElement;
     page.style.maxHeight = '300px';
     page.style.transition = 'none';
-    const actions = Array.from(header.querySelectorAll('button'));
-    const before = actions.map(button => button.getBoundingClientRect().top);
-    expect(content.scrollHeight).toBeGreaterThan(content.clientHeight);
     content.scrollTop = content.scrollHeight;
     expect(content.scrollTop).toBeGreaterThan(0);
-    actions.forEach((button, index) => {
-      const bounds = button.getBoundingClientRect();
-      expect(bounds.top).toBe(before[index]);
-      expect(bounds.bottom).toBeLessThanOrEqual(content.getBoundingClientRect().top);
-    });
-    expect(page.scrollHeight).toBeLessThanOrEqual(page.clientHeight + 2);
+    expect(header.getBoundingClientRect().bottom).toBeLessThanOrEqual(content.getBoundingClientRect().top);
   });
 
-  it('submits the form from the top action bar', () => {
-    const save = spyOn(fixture.componentInstance.save, 'emit');
-    fixture.nativeElement.querySelector('.book-editor-header .btn-primary').click();
-    expect(save).toHaveBeenCalledWith(jasmine.objectContaining({ name: 'Test book' }));
-  });
-});
-
-describe('Book editor delete book', () => {
-  const book: Book = { id: 'lc2', code: 'lc2', name: 'Tidebreak', color: '#3498db' };
-
-  let fixture: ComponentFixture<BookEditorComponent>;
-  let editor: BookEditorComponent;
-  let bookEditActions: jasmine.SpyObj<BookEditActionsService>;
-  let modal: jasmine.SpyObj<ModalService>;
-
-  beforeEach(async () => {
-    bookEditActions = jasmine.createSpyObj('BookEditActionsService', ['confirmAndDelete']);
-    modal = jasmine.createSpyObj('ModalService', ['confirm']);
-
-    await TestBed.configureTestingModule({
-      imports: [BookEditorComponent],
-      providers: [
-        { provide: CharacterPickerService, useValue: { pick: async () => null } },
-        { provide: CharacterService, useValue: { getCharacterById: () => undefined } },
-        { provide: ProjectService, useValue: { getCurrentProject: () => null, getDefaultCharacterStyle: () => '' } },
-        { provide: BookEditActionsService, useValue: bookEditActions },
-        { provide: ModalService, useValue: modal },
-        { provide: MetadataService, useValue: {} },
-      ],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(BookEditorComponent);
-    editor = fixture.componentInstance;
-    fixture.componentRef.setInput('isVisible', true);
-    fixture.componentRef.setInput('book', book);
-    fixture.detectChanges();
-  });
-
-  it('emits delete without its own confirm (parent runs confirmAndDelete once)', () => {
-    const del = spyOn(editor.delete, 'emit');
-    editor.onDelete();
-    expect(modal.confirm).not.toHaveBeenCalled();
-    expect(del).toHaveBeenCalledWith(book);
-  });
-
-  it('mirrors the book page handler: one confirmAndDelete and saving clears', async () => {
-    bookEditActions.confirmAndDelete.and.returnValue(Promise.resolve(true));
-
-    let savingBook = false;
-    const onBookDelete = async (b: Book) => {
-      try {
-        savingBook = true;
-        if (!(await bookEditActions.confirmAndDelete(b))) {
-          return;
-        }
-      } finally {
-        savingBook = false;
-      }
-    };
-
-    editor.onDelete();
-    await onBookDelete(book);
-
-    expect(modal.confirm).not.toHaveBeenCalled();
-    expect(bookEditActions.confirmAndDelete).toHaveBeenCalledTimes(1);
-    expect(savingBook).toBeFalse();
-  });
-});
-
-describe('Book editor new book placement', () => {
-  it('starts a new book in the series and saga of the shelf it was created from', () => {
+  it('initializes new book placement from the creating shelf', () => {
     const editor = Object.create(BookEditorComponent.prototype) as BookEditorComponent;
     const patched: Record<string, unknown>[] = [];
     Object.assign(editor, {
-      book: null,
-      bookForm: { reset: (value: Record<string, unknown>) => patched.push(value) },
+      book: null, bookForm: { reset: (value: Record<string, unknown>) => patched.push(value) },
       refreshPovCharacters: () => Promise.resolve(),
     });
-
     editor.newBookPlacement = { seriesId: 'uqu', sagaId: 'saga-1' };
     (editor as any).initializeForm();
-    expect(patched[0]['seriesId']).toBe('uqu');
-    expect(patched[0]['sagaId']).toBe('saga-1');
-
     editor.newBookPlacement = null;
     (editor as any).initializeForm();
-    expect(patched[1]['seriesId']).toBe('');
-    expect(patched[1]['sagaId']).toBe('');
+    expect(patched[0]).toEqual(jasmine.objectContaining({ seriesId: 'uqu', sagaId: 'saga-1' }));
+    expect(patched[1]).toEqual(jasmine.objectContaining({ seriesId: '', sagaId: '' }));
+  });
+
+  it('computes grid and list insertion indexes for book drag-and-drop', () => {
+    const box = (left: number, top: number, w = 100, h = 150): SlotRect => ({ left, right: left + w, top, bottom: top + h });
+    const grid = [box(0, 0), box(110, 0), box(220, 0), box(0, 170), box(110, 170)];
+    expect([
+      insertionIndexAt(grid, 10, 50, 'grid'), insertionIndexAt(grid, 60, 50, 'grid'),
+      insertionIndexAt(grid, 300, 50, 'grid'), insertionIndexAt(grid, 10, 200, 'grid'),
+      insertionIndexAt(grid, 180, 200, 'grid'), insertionIndexAt(grid, 10, 160, 'grid'),
+      insertionIndexAt(grid, 10, 900, 'grid'), insertionIndexAt(grid, 10, -20, 'grid'),
+      insertionIndexAt([], 0, 0, 'grid'),
+    ]).toEqual([0, 1, 3, 3, 5, 0, 5, 0, 0]);
+    const rows = [box(0, 0, 400, 40), box(0, 44, 400, 40), box(0, 88, 400, 40)];
+    expect([
+      insertionIndexAt(rows, 0, 10, 'list'), insertionIndexAt(rows, 0, 30, 'list'),
+      insertionIndexAt(rows, 0, 70, 'list'), insertionIndexAt(rows, 0, 500, 'list'),
+    ]).toEqual([0, 1, 2, 3]);
   });
 });

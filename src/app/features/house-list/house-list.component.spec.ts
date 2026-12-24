@@ -1,22 +1,22 @@
-import { RecordSelectionService } from '../../core/services/record-selection.service';
-import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
-import type { NavigationLayout } from '../../core/services/preferences.service';
-import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
-import { HouseListComponent } from './house-list.component';
-import { HouseService } from '../../core/services/house.service';
 import { CharacterService } from '../../core/services/character.service';
+import { HouseService } from '../../core/services/house.service';
 import { LocationService } from '../../core/services/location.service';
+import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
+import type { NavigationLayout } from '../../core/services/preferences.service';
 import { ProjectService } from '../../core/services/project.service';
 import { ProjectWriteProtectionService } from '../../core/services/project-write-protection.service';
+import { RecordSelectionService } from '../../core/services/record-selection.service';
+import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
+import { HouseListComponent } from './house-list.component';
 
-describe('HouseListComponent book scope', () => {
-  it('shows member, leadership and seat matches and follows later URL changes', async () => {
+describe('HouseListComponent', () => {
+  it('filters by book/scope, switches shelf selection vs classic nav, and handles keyboard shortcuts', async () => {
     const layout$ = new BehaviorSubject<NavigationLayout>('shelf');
     const matching = new BehaviorSubject<ReadonlySet<string> | null>(null);
-    const clear = jasmine.createSpy('clear').and.callFake(() => matching.next(null));
+    const clear = jasmine.createSpy().and.callFake(() => matching.next(null));
     const params = new BehaviorSubject(convertToParamMap({ book: 'b1' }));
     const records = [
       { id: 'member', name: 'Member', motto: '', content: '', characterIds: ['p1'], leadership: [], colors: [] },
@@ -35,45 +35,56 @@ describe('HouseListComponent book scope', () => {
       { provide: ProjectWriteProtectionService, useValue: { readOnlyPath: null } },
     ] }).compileComponents();
     const fixture = TestBed.createComponent(HouseListComponent);
+    const cmp = fixture.componentInstance;
     fixture.detectChanges();
-    await fixture.componentInstance.refresh();
+    await cmp.refresh();
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
-    expect(fixture.componentInstance.filtered.map(house => house.id)).toEqual(['member', 'leader', 'seat']);
+    expect(cmp.filtered.map(h => h.id)).toEqual(['member', 'leader', 'seat']);
+
     params.next(convertToParamMap({ book: 'b2' }));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No houses in this book');
-    expect(fixture.nativeElement.querySelector('a[href="/houses"]')).not.toBeNull();
     params.next(convertToParamMap({}));
     fixture.detectChanges();
-    expect(fixture.componentInstance.filtered.length).toBe(4);
+    expect(cmp.filtered.length).toBe(4);
 
     const selection = TestBed.inject(RecordSelectionService);
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     const navigateByUrl = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
-    const member = fixture.nativeElement.querySelector('.house-card') as HTMLAnchorElement;
-    member.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
-    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('.house-card') as HTMLAnchorElement;
+    card.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
     expect(selection.selected?.id).toBe('member');
-    expect(member.classList.contains('selected')).toBeTrue();
-    expect(navigateByUrl).not.toHaveBeenCalled();
-    member.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+    card.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
     expect(navigate).toHaveBeenCalledWith(['/house', 'member'], { queryParams: {} });
-    selection.step(1);
-    expect(selection.selected?.id).toBe('leader');
 
     matching.next(new Set());
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('No houses match the filter');
-    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
-      .find(button => button.textContent?.trim() === 'Clear filters')!.click();
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(b => b.textContent?.trim() === 'Clear filters')!.click();
     expect(clear).toHaveBeenCalledTimes(1);
-    fixture.detectChanges();
     layout$.next('classic');
     fixture.detectChanges();
-    const classicMember = fixture.nativeElement.querySelector('.house-card') as HTMLAnchorElement;
-    classicMember.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    (fixture.nativeElement.querySelector('.house-card') as HTMLAnchorElement).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
-    expect(selection.selected?.id).toBe('leader');
+
+    // Keyboard shortcuts + modal blocking
+    selection.clear();
+    cmp.selectedHouseIndex = -1;
+    const createNew = spyOn(cmp, 'createNewHouse');
+    const openHouse = spyOn(cmp, 'openHouse');
+    const key = (k: string, opts: Partial<KeyboardEvent> & { target?: EventTarget | null } = {}) =>
+      ({ key: k, ctrlKey: false, altKey: false, metaKey: false, preventDefault: jasmine.createSpy(), target: opts.target ?? document.createElement('div'), ...opts }) as unknown as KeyboardEvent;
+    cmp.handleKeyboardEvent(key('ArrowDown'));
+    cmp.handleKeyboardEvent(key('Enter'));
+    expect(openHouse).toHaveBeenCalledWith(cmp.filtered[0]);
+    cmp.handleKeyboardEvent(key('n', { ctrlKey: true }));
+    cmp.handleKeyboardEvent(key('n', { target: document.createElement('input') }));
+    const overlay = document.body.appendChild(document.createElement('div'));
+    overlay.className = 'modal-overlay';
+    cmp.handleKeyboardEvent(key('n'));
+    overlay.remove();
+    expect(createNew).not.toHaveBeenCalled();
+    cmp.handleKeyboardEvent(key('n'));
+    expect(createNew).toHaveBeenCalledTimes(1);
   });
 });

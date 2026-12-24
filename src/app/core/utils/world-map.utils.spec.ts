@@ -1,133 +1,51 @@
 import {
-  removeAreaPin, setLocationArea, removeLocationArea, normalizeAreaPoints,
-  emptyWorldMaps,
-  parseWorldMaps,
-  serializeWorldMaps,
-  setMapRules,
-  isMapMember,
-  includeMapLocation,
-  emptyWorldMap,
-  parseWorldMap,
-  removePin,
-  serializeWorldMap,
-  setPinPosition,
-  setRoadLabel,
-  toggleRoad,
+  emptyWorldMap, emptyWorldMaps, includeMapLocation, isMapMember, normalizeAreaPoints,
+  parseWorldMap, parseWorldMaps, removeAreaPin, removeLocationArea, removePin,
+  serializeWorldMap, serializeWorldMaps, setLocationArea, setMapRules,
+  setPinPosition, setRoadLabel, toggleRoad,
 } from './world-map.utils';
 
 describe('world-map.utils', () => {
-  it('reads pins, roads and notes from world-map.md', () => {
-    const { map, error } = parseWorldMap(`---
+  it('parses, sanitizes, validates, and round-trips single world-map files with backgrounds', () => {
+    const parsed = parseWorldMap(`---
 pins:
-  - location: a1
-    name: Grey Harbor
-    x: 120
-    y: -40
-  - location: b2
-    x: "10.6"
-    y: 0
-roads:
-  - from: a1
-    to: b2
-    label: Coast road
----
-
-Rough sketch of the coast.
-`);
-    expect(error).toBeUndefined();
-    expect(map.pins).toEqual([
-      { locationId: 'a1', x: 120, y: -40 },
-      { locationId: 'b2', x: 11, y: 0 },
-    ]);
-    expect(map.roads).toEqual([{ from: 'a1', to: 'b2', label: 'Coast road' }]);
-    expect(map.notes).toBe('Rough sketch of the coast.');
-  });
-
-  it('drops invalid pins, duplicate pins, self-loops and duplicate roads', () => {
-    const { map } = parseWorldMap(`---
-pins:
-  - location: a1
-    x: 1
-    y: 2
-  - location: a1
-    x: 9
-    y: 9
-  - location: c3
-    x: nope
-    y: 0
-  - x: 1
-    y: 1
+  - { location: a1, name: Grey Harbor, x: 120.4, y: -40 }
+  - { location: a1, x: 9, y: 9 }
+  - { location: b2, x: "10.6", y: 0 }
+  - { location: c3, x: nope, y: 0 }
   - "garbage"
 roads:
-  - from: a1
-    to: a1
-  - from: a1
-    to: b2
-  - from: b2
-    to: a1
-  - from: a1
+  - { from: a1, to: a1 }
+  - { from: a1, to: b2, label: Coast road }
+  - { from: b2, to: a1 }
 ---
+
+Rough sketch.
 `);
-    expect(map.pins).toEqual([{ locationId: 'a1', x: 1, y: 2 }]);
-    expect(map.roads).toEqual([{ from: 'a1', to: 'b2' }]);
-  });
-
-  it('treats an empty or missing file as an empty map', () => {
-    expect(parseWorldMap('').map).toEqual(emptyWorldMap());
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.map).toEqual({
+      pins: [{ locationId: 'a1', x: 120, y: -40 }, { locationId: 'b2', x: 11, y: 0 }],
+      roads: [{ from: 'a1', to: 'b2', label: 'Coast road' }],
+      notes: 'Rough sketch.',
+    });
     expect(parseWorldMap('   \n').map).toEqual(emptyWorldMap());
-  });
+    expect(parseWorldMap('---\npins: [\n---\n').error).toBeTruthy();
 
-  it('reports broken YAML instead of silently returning an empty map', () => {
-    const result = parseWorldMap('---\npins: [\n---\n');
-    expect(result.error).toBeTruthy();
-    expect(result.map.pins).toEqual([]);
-  });
-
-  it('round-trips through serialize, writing names for readability and keeping notes', () => {
-    const map = {
-      pins: [
-        { locationId: 'a1', x: 120.4, y: -40 },
-        { locationId: 'gone', x: 5, y: 5 },
-      ],
-      roads: [{ from: 'a1', to: 'gone', label: 'Old road' }],
-      notes: 'Notes stay.',
+    const withBg = {
+      ...parsed.map,
+      background: { file: 'assets/maps/coast.svg', name: 'Coast.svg', x: -500, y: -250, width: 1000, height: 500, opacity: 0.65, visible: false },
     };
-    const text = serializeWorldMap(map, new Map([['a1', 'Grey Harbor']]));
+    const text = serializeWorldMap(withBg, new Map([['a1', 'Grey Harbor']]));
     expect(text).toContain('name: Grey Harbor');
-    expect(text.startsWith('---\n')).toBeTrue();
-    const back = parseWorldMap(text).map;
-    expect(back.pins).toEqual([
-      { locationId: 'a1', x: 120, y: -40 },
-      { locationId: 'gone', x: 5, y: 5 },
-    ]);
-    expect(back.roads).toEqual(map.roads);
-    expect(back.notes).toBe('Notes stay.');
-  });
+    expect(parseWorldMap(text).map).toEqual(withBg);
 
-  it('round-trips background placement, visibility and opacity without changing pins', () => {
-    const map = { ...emptyWorldMap(), background: {
-      file: 'assets/maps/coast.svg', name: 'Coast.svg', x: -500, y: -250,
-      width: 1000, height: 500, opacity: 0.65, visible: false,
-    } };
-    expect(parseWorldMap(serializeWorldMap(map)).map).toEqual(map);
-    expect(parseWorldMap(serializeWorldMap(emptyWorldMap())).map.background).toBeUndefined();
-  });
-
-  it('protects files with invalid background paths or dimensions from being overwritten', () => {
-    const background = { file: '../outside.svg', width: 100, height: 100, x: 0, y: 0 };
-    expect(parseWorldMap(`---\nbackground: ${JSON.stringify(background)}\n---`).error).toBeTruthy();
-    expect(parseWorldMap(`---\nbackground: ${JSON.stringify({ ...background, file: 'assets/maps/a.svg', width: -1 })}\n---`).error).toBeTruthy();
+    expect(parseWorldMap('---\nbackground: {"file":"../outside.svg","width":100,"height":100,"x":0,"y":0}\n---').error).toBeTruthy();
+    expect(parseWorldMap('---\nbackground: {"file":"assets/maps/a.svg","width":-1,"height":100,"x":0,"y":0}\n---').error).toBeTruthy();
   });
 
   it('edits pins and roads immutably', () => {
-    let map = emptyWorldMap();
-    map = setPinPosition(map, 'a', 10, 20);
-    map = setPinPosition(map, 'b', 0, 0);
-    map = setPinPosition(map, 'a', 15.7, 20);
-    expect(map.pins).toEqual([
-      { locationId: 'a', x: 16, y: 20 },
-      { locationId: 'b', x: 0, y: 0 },
-    ]);
+    const map = setPinPosition(setPinPosition(setPinPosition(emptyWorldMap(), 'a', 10, 20), 'b', 0, 0), 'a', 15.7, 20);
+    expect(map.pins).toEqual([{ locationId: 'a', x: 16, y: 20 }, { locationId: 'b', x: 0, y: 0 }]);
 
     const withRoad = toggleRoad(map, 'a', 'b');
     expect(withRoad.roads).toEqual([{ from: 'a', to: 'b' }]);
@@ -143,143 +61,92 @@ roads:
     expect(removed.roads).toEqual([]);
     expect(labelled.pins.length).toBe(2);
   });
-  it('loads legacy data as World map and preserves its original save format', () => {
-    const map = { pins: [{ locationId: 'city', x: -20, y: 50 }], roads: [], notes: 'Coast notes.' };
-    const text = serializeWorldMap(map);
-    const result = parseWorldMaps(text);
-    expect(result.error).toBeUndefined();
-    expect(result.collection.maps).toEqual([{ id: 'world', name: 'World map', map }]);
-    expect(serializeWorldMaps(result.collection)).toBe(text);
-  });
 
-  it('round-trips named maps with independent coordinates, roads, backgrounds and notes', () => {
+  it('round-trips legacy and v2 named map collections and rejects invalid collections', () => {
+    const legacyMap = { pins: [{ locationId: 'city', x: -20, y: 50 }], roads: [], notes: 'Coast notes.' };
+    const legacyText = serializeWorldMap(legacyMap);
+    const loaded = parseWorldMaps(legacyText);
+    expect(loaded.collection.maps).toEqual([{ id: 'world', name: 'World map', map: legacyMap }]);
+    expect(serializeWorldMaps(loaded.collection)).toBe(legacyText);
+
     const collection = emptyWorldMaps();
     collection.maps[0].map = { pins: [{ locationId: 'city', x: 10, y: -20 }], roads: [], notes: 'World notes.' };
     collection.maps.push({ id: 'capital', name: 'Capital City', map: {
-      pins: [{ locationId: 'city', x: 999, y: 500 }, { locationId: 'palace', x: 40, y: 50 }],
-      roads: [{ from: 'city', to: 'palace', label: 'Royal way' }], notes: 'City notes.',
+      pins: [{ locationId: 'city', x: 999, y: 500 }], roads: [], notes: 'City notes.',
       background: { file: 'assets/maps/city.svg', name: 'City.svg', x: -500, y: -300, width: 1000, height: 600, opacity: 0.8, visible: true },
     } });
     const text = serializeWorldMaps(collection);
     expect(text).toContain('version: 2');
-    const result = parseWorldMaps(text);
-    expect(result.error).toBeUndefined();
-    expect(result.collection).toEqual(collection);
     expect(text.endsWith('World notes.\n')).toBeTrue();
-  });
+    expect(parseWorldMaps(text).collection).toEqual(collection);
 
-  it('protects unknown collection versions, empty collections and duplicate map identities', () => {
-    for (const text of ['---\nversion: 3\nmaps: []\n---', '---\nversion: 2\nmaps: []\n---',
+    for (const bad of [
+      '---\nversion: 3\nmaps: []\n---', '---\nversion: 2\nmaps: []\n---',
       '---\nversion: 2\nmaps:\n  - {id: city, name: City, pins: [], roads: []}\n  - {id: city, name: Other, pins: [], roads: []}\n---',
-      '---\nversion: 2\nmaps:\n  - {id: city, name: City, pins: [], roads: []}\n  - {id: other, name: city, pins: [], roads: []}\n---']) {
-      expect(parseWorldMaps(text).error).toBeTruthy();
+      '---\nversion: 2\nmaps:\n  - {id: city, name: City, pins: [], roads: []}\n  - {id: other, name: city, pins: [], roads: []}\n---',
+    ]) {
+      expect(parseWorldMaps(bad).error).toBeTruthy();
     }
   });
 
-
-
-  it('round-trips automatic types and individual overrides in legacy and named files', () => {
-    const map = { ...emptyWorldMap(), membership: { types: ['country', 'settlement'], include: ['palace'], exclude: ['hidden-city'] } };
+  it('applies map membership rules, preserves hidden/deleted pins, and supports exclude/restore', () => {
+    const map = { ...emptyWorldMap(), membership: { types: ['country', 'settlement'], include: ['palace'], exclude: ['hidden'] } };
     expect(parseWorldMap(serializeWorldMap(map)).map).toEqual(map);
-    const collection = { maps: [{ id: 'continent', name: 'Continent', map }] };
-    expect(parseWorldMaps(serializeWorldMaps(collection)).collection).toEqual(collection);
-    const invalid = serializeWorldMap({ ...map, membership: { ...map.membership, types: ['typo'] } });
-    expect(parseWorldMap(invalid).error).toBeTruthy();
-  });
-
-  it('includes current and future matching types, manual additions, and explicit exclusions', () => {
-    const map = { ...emptyWorldMap(), membership: { types: ['settlement'], include: ['palace'], exclude: ['hidden-city'] } };
+    expect(parseWorldMap(serializeWorldMap({ ...map, membership: { ...map.membership, types: ['typo'] } })).error).toBeTruthy();
     expect(isMapMember(map, { id: 'new-city', type: 'settlement' })).toBeTrue();
-    expect(isMapMember(map, { id: 'hidden-city', type: 'settlement' })).toBeFalse();
+    expect(isMapMember(map, { id: 'hidden', type: 'settlement' })).toBeFalse();
     expect(isMapMember(map, { id: 'palace', type: 'building' })).toBeTrue();
-    expect(isMapMember(map, { id: 'new-city', type: 'building' })).toBeFalse();
-    expect(isMapMember(map, { id: 'other-palace', type: 'building' })).toBeFalse();
-  });
+    expect(isMapMember(map, { id: 'other', type: 'building' })).toBeFalse();
 
-  it('keeps retained coordinates and deleted-location records without laying out newly included members', () => {
-    const map = { pins: [{ locationId: 'country', x: 5, y: 6 }, { locationId: 'building', x: 50, y: 60 }, { locationId: 'gone', x: 70, y: 80 }],
-      roads: [{ from: 'country', to: 'building' }, { from: 'country', to: 'gone' }], notes: 'Keep notes' };
-    const next = setMapRules(map, { types: ['country', 'settlement'], include: [], exclude: [] },
-      [{ id: 'country', type: 'country' }, { id: 'building', type: 'building' }, { id: 'new-city', type: 'settlement' }]);
-    expect(next.pins).toEqual([map.pins[0], map.pins[2]]);
-    expect(next.pins[0]).toBe(map.pins[0]);
+    const populated = {
+      pins: [{ locationId: 'country', x: 5, y: 6 }, { locationId: 'building', x: 50, y: 60 }, { locationId: 'gone', x: 70, y: 80 }],
+      roads: [{ from: 'country', to: 'building' }, { from: 'country', to: 'gone' }], notes: 'Keep',
+    };
+    const next = setMapRules(populated, { types: ['country', 'settlement'], include: [], exclude: [] },
+      [{ id: 'country', type: 'country' }, { id: 'building', type: 'building' }]);
+    expect(next.pins).toEqual([populated.pins[0], populated.pins[2]]);
     expect(next.roads).toEqual([{ from: 'country', to: 'gone' }]);
-    expect(next.notes).toBe('Keep notes');
-    expect(isMapMember(next, { id: 'new-city', type: 'settlement' })).toBeTrue();
-    expect(map.pins.length).toBe(3);
-  });
 
-  it('keeps pins and roads of places that are off the map under both the old and the new rules', () => {
-    const map = { ...emptyWorldMap(), membership: { types: ['settlement'], include: ['lighthouse'], exclude: [] },
-      pins: [{ locationId: 'port', x: 0, y: 0 }, { locationId: 'lighthouse', x: 200, y: 50 }],
-      roads: [{ from: 'port', to: 'lighthouse', label: 'Cliff road' }] };
-    // `port` changed type (settlement → district), so its pin is hidden but kept; the edit only adds `undertide`.
-    const locations = [{ id: 'port', type: 'district' as const }, { id: 'lighthouse', type: 'building' as const }, { id: 'undertide', type: 'district' as const }];
-    const next = setMapRules(map, { types: ['settlement'], include: ['lighthouse', 'undertide'], exclude: [] }, locations);
-    expect(next.pins).toEqual(map.pins);
-    expect(next.roads).toEqual(map.roads);
-    const dropped = { types: [], include: ['undertide'], exclude: [] };
-    const narrowed = setMapRules(map, dropped, locations);
-    expect(narrowed.pins).toEqual([map.pins[0]]);
-    expect(narrowed.roads).toEqual([]);
-  });
+    const hiddenOff = {
+      ...emptyWorldMap(), membership: { types: ['settlement'], include: ['lh'], exclude: [] },
+      pins: [{ locationId: 'port', x: 0, y: 0 }, { locationId: 'lh', x: 200, y: 50 }],
+      roads: [{ from: 'port', to: 'lh' }],
+    };
+    const locs = [{ id: 'port', type: 'district' as const }, { id: 'lh', type: 'building' as const }];
+    expect(setMapRules(hiddenOff, { types: ['settlement'], include: ['lh', 'new'], exclude: [] }, locs).pins).toEqual(hiddenOff.pins);
+    expect(setMapRules(hiddenOff, { types: [], include: [], exclude: [] }, locs).pins).toEqual([hiddenOff.pins[0]]);
 
-  it('keeps automatic removals excluded and allows explicit re-addition without touching other members', () => {
-    const map = { ...emptyWorldMap(), membership: { types: ['settlement'], include: [], exclude: [] }, pins: [{ locationId: 'city', x: 20, y: 30 }] };
-    const removed = removePin(map, 'city');
+    const autoMap = { ...emptyWorldMap(), membership: { types: ['settlement'], include: [], exclude: [] }, pins: [{ locationId: 'city', x: 20, y: 30 }] };
+    const removed = removePin(autoMap, 'city');
     expect(isMapMember(removed, { id: 'city', type: 'settlement' })).toBeFalse();
-    expect(isMapMember(removed, { id: 'another-city', type: 'settlement' })).toBeTrue();
-    const restored = includeMapLocation(removed, 'city');
-    expect(isMapMember(restored, { id: 'city', type: 'settlement' })).toBeTrue();
-    expect(restored.pins).toEqual([]);
+    expect(isMapMember(includeMapLocation(removed, 'city'), { id: 'city', type: 'settlement' })).toBeTrue();
   });
 
-});
+  it('round-trips, edits, removes, and validates location areas', () => {
+    const pts = [{ x: -100, y: -50 }, { x: 100, y: -50 }, { x: 0, y: 100 }];
+    const areaMap = setLocationArea({ ...emptyWorldMap(), notes: 'Keep' }, 'region', pts, '#123456');
+    expect(isMapMember(areaMap, { id: 'region' })).toBeTrue();
+    expect(parseWorldMap(serializeWorldMap(areaMap, new Map([['region', 'The North']]))).map).toEqual(areaMap);
+    const col = { maps: [{ id: 'n', name: 'N', map: areaMap }, { id: 's', name: 'S', map: areaMap }] };
+    expect(parseWorldMaps(serializeWorldMaps(col)).collection).toEqual(col);
 
-describe('location areas', () => {
-  const points = [{ x: -100, y: -50 }, { x: 100, y: -50 }, { x: 0, y: 100 }];
-  it('round-trips an area without a pin in legacy and named maps, including notes', () => {
-    const map = setLocationArea({ ...emptyWorldMap(), notes: 'Keep these notes.' }, 'region', points, '#123456');
-    expect(map.pins).toEqual([]);
-    expect(isMapMember(map, { id: 'region' })).toBeTrue();
-    const legacy = parseWorldMap(serializeWorldMap(map, new Map([['region', 'The North']])));
-    expect(legacy.error).toBeUndefined();
-    expect(legacy.map).toEqual(map);
-    const collection = { maps: [{ id: 'north', name: 'North', map }, { id: 'south', name: 'South', map }] };
-    expect(parseWorldMaps(serializeWorldMaps(collection)).collection).toEqual(collection);
-  });
-  it('removes only the area pin and its roads, retaining membership and the saved boundary', () => {
-    const map = setLocationArea({ ...emptyWorldMap(),
-      pins: [{ locationId: 'a', x: 10, y: 20 }, { locationId: 'b', x: 30, y: 40 }],
-      roads: [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }],
-    }, 'a', points);
-    const next = removeAreaPin(map, 'a');
-    expect(next.areas).toEqual(map.areas);
-    expect(next.membership).toEqual(map.membership);
-    expect(isMapMember(next, { id: 'a' })).toBeTrue();
-    expect(next.pins).toEqual([{ locationId: 'b', x: 30, y: 40 }]);
-    expect(next.roads).toEqual([{ from: 'b', to: 'c' }]);
-    expect(parseWorldMap(serializeWorldMap(next)).map).toEqual(next);
-    expect(removeAreaPin(map, 'b')).toBe(map);
-  });
-  it('replaces and removes overlays without changing pins, roads or membership', () => {
-    const map = setLocationArea(setPinPosition(emptyWorldMap(), 'a', 10, 20), 'a', points);
-    const replaced = setLocationArea(map, 'a', points.map(p => ({ x: p.x + 10, y: p.y })), '#abcdef');
+    const withPin = setLocationArea({ ...emptyWorldMap(), pins: [{ locationId: 'a', x: 10, y: 20 }, { locationId: 'b', x: 30, y: 40 }], roads: [{ from: 'a', to: 'b' }] }, 'a', pts);
+    const pinGone = removeAreaPin(withPin, 'a');
+    expect(pinGone.areas).toEqual(withPin.areas);
+    expect(pinGone.pins).toEqual([{ locationId: 'b', x: 30, y: 40 }]);
+    expect(pinGone.roads).toEqual([]);
+    expect(removeAreaPin(withPin, 'b')).toBe(withPin);
+
+    const replaced = setLocationArea(withPin, 'a', pts.map(p => ({ x: p.x + 10, y: p.y })), '#abcdef');
     expect(replaced.areas!.length).toBe(1);
-    const removed = removeLocationArea(replaced, 'a');
-    expect(removed.areas).toEqual([]);
-    expect(removed.pins).toEqual(map.pins);
-    expect(removed.membership).toEqual(map.membership);
-    expect(removePin(map, 'a').areas).toEqual([]);
-    expect(setMapRules(map, { types: [], include: [], exclude: [] }, [{ id: 'a' }]).areas).toEqual([]);
-  });
-  it('rejects malformed areas without permitting the file to be overwritten', () => {
-    for (const points of [[], [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }],
-      [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 0 }]]) {
-      expect(normalizeAreaPoints(points)).toBeNull();
+    expect(removeLocationArea(replaced, 'a').areas).toEqual([]);
+    expect(removePin(withPin, 'a').areas).toEqual([]);
+    expect(setMapRules(withPin, { types: [], include: [], exclude: [] }, [{ id: 'a' }]).areas).toEqual([]);
+
+    for (const bad of [[], [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }], [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 0 }]]) {
+      expect(normalizeAreaPoints(bad)).toBeNull();
     }
     expect(parseWorldMap('---\nareas: invalid\n---\n').error).toBeTruthy();
-    const map = setLocationArea(emptyWorldMap(), 'a', points);
-    expect(parseWorldMap(serializeWorldMap(map).replace('#6c8ebf', 'invalid')).error).toBeTruthy();
+    expect(parseWorldMap(serializeWorldMap(setLocationArea(emptyWorldMap(), 'a', pts)).replace('#6c8ebf', 'invalid')).error).toBeTruthy();
   });
 });

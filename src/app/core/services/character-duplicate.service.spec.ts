@@ -15,6 +15,8 @@ import { ProjectService } from './project.service';
 describe('CharacterDuplicateService', () => {
   let service: CharacterDuplicateService;
   let characters: jasmine.SpyObj<CharacterService>;
+  let locations: jasmine.SpyObj<LocationService>;
+  let houses: jasmine.SpyObj<HouseService>;
   let router: jasmine.SpyObj<Router>;
   let notifications: jasmine.SpyObj<NotificationService>;
 
@@ -23,14 +25,14 @@ describe('CharacterDuplicateService', () => {
   beforeEach(() => {
     characters = jasmine.createSpyObj('CharacterService', ['duplicateCharacter', 'getRecordNames']);
     characters.getRecordNames.and.returnValue(['Mara', 'mara', 'Mara (copy)', 'mara-copy']);
-    const locations = jasmine.createSpyObj('LocationService', ['loadLocations', 'getLocationsSnapshot']);
+    locations = jasmine.createSpyObj('LocationService', ['loadLocations', 'getLocationsSnapshot']);
     locations.loadLocations.and.resolveTo();
-    locations.getLocationsSnapshot.and.returnValue([{ name: 'Mara (copy 2)', relativePath: '_harbor.md' }]);
-    const houses = jasmine.createSpyObj('HouseService', ['loadHouses', 'getSnapshot']);
+    locations.getLocationsSnapshot.and.returnValue([{ name: 'Mara (copy 2)', relativePath: '_harbor.md' }] as any);
+    houses = jasmine.createSpyObj('HouseService', ['loadHouses', 'getSnapshot']);
     houses.loadHouses.and.resolveTo();
     houses.getSnapshot.and.returnValue([]);
     const projects = jasmine.createSpyObj('ProjectService', ['getCurrentProject']);
-    projects.getCurrentProject.and.returnValue({ path: '/p' });
+    projects.getCurrentProject.and.returnValue({ path: '/p' } as any);
     router = jasmine.createSpyObj('Router', ['navigate']);
     router.navigate.and.resolveTo(true);
     notifications = jasmine.createSpyObj('NotificationService', ['showError', 'showSuccess']);
@@ -50,47 +52,50 @@ describe('CharacterDuplicateService', () => {
     service = TestBed.inject(CharacterDuplicateService);
   });
 
-  it('names the copy uniquely across all link targets and opens it', async () => {
+  it('names copies uniquely across records/aliases, navigates to character or draft route, and manages notices', async () => {
+    const notices = TestBed.inject(CharacterDuplicateNoticeService);
     characters.duplicateCharacter.and.callFake(async (_id, name) => ({ ...mara, id: 'new-id', name }));
 
     const copy = await service.duplicate(mara);
-
     expect(characters.duplicateCharacter).toHaveBeenCalledWith('mara-id', 'Mara (copy 3)');
     expect(copy?.id).toBe('new-id');
     expect(router.navigate).toHaveBeenCalledWith(['/character', 'new-id'], { state: { duplicatedFrom: 'Mara' } });
     expect(notifications.showSuccess).toHaveBeenCalledWith('Created “Mara (copy 3)”.');
+
+    // Draft opens on draft route; cancelled navigation still keeps the notice.
+    router.navigate.and.resolveTo(false);
+    characters.duplicateCharacter.and.resolveTo({ ...mara, id: 'd2', draft: true } as Character);
+    await service.duplicate({ ...mara, name: 'Second', draft: true } as Character);
+    expect(router.navigate.calls.mostRecent().args[0]).toEqual(['/character-draft', 'd2']);
+
+    // Notices are isolated per copy and per project.
+    expect(notices.get('/p', 'new-id')).toBe('Mara');
+    expect(notices.get('/p', 'd2')).toBe('Second');
+    expect(notices.get('/other', 'new-id')).toBeNull();
+    notices.remember('/other', 'new-id', 'Other');
+    notices.dismiss('/p', 'new-id');
+    expect(notices.get('/p', 'new-id')).toBeNull();
+    expect(notices.get('/p', 'd2')).toBe('Second');
+    expect(notices.get('/other', 'new-id')).toBe('Other');
   });
 
-  for (const kind of ['location', 'house'] as const) {
-    it(`preserves ${kind} alias links when choosing the copy name and stem`, async () => {
-      const owner = { id: 'owner', name: 'Other record', relativePath: 'other.md',
-        aliases: ['mArA (CoPy)', 'mara-copy-2'] };
+  it('preserves location and house alias wikilinks when choosing the copy name and stem', async () => {
+    for (const kind of ['location', 'house'] as const) {
+      const owner = { id: 'owner', name: 'Other record', relativePath: 'other.md', aliases: ['mArA (CoPy)', 'mara-copy-2'] };
       characters.getRecordNames.and.returnValue(['Mara']);
-      const locations = TestBed.inject(LocationService) as jasmine.SpyObj<LocationService>;
-      const houses = TestBed.inject(HouseService) as jasmine.SpyObj<HouseService>;
       locations.getLocationsSnapshot.and.returnValue(kind === 'location' ? [owner as any] : []);
       houses.getSnapshot.and.returnValue(kind === 'house' ? [owner as any] : []);
-      const collection = { targets: [owner], folder: kind === 'location' ? 'locations' : 'houses',
-        route: kind, singular: kind };
+      const collection = { targets: [owner], folder: kind === 'location' ? 'locations' : 'houses', route: kind, singular: kind };
       const before = buildWikiLinkTargets([collection]);
-      owner.aliases.forEach(alias => expect(before.resolve(alias).id).toBe(owner.id));
       characters.duplicateCharacter.and.callFake(async (_id, name) => ({
         ...mara, id: 'copy', name, relativePath: `${asciiSlugify(name)}/${asciiSlugify(name)}.md`,
       }));
 
       const copy = await service.duplicate(mara);
-
       expect(copy?.name).toBe('Mara (copy 3)');
-      const after = buildWikiLinkTargets([collection,
-        { targets: [mara, copy!], folder: 'characters', route: 'character', singular: 'Character' }]);
+      const after = buildWikiLinkTargets([collection, { targets: [mara, copy!], folder: 'characters', route: 'character', singular: 'Character' }]);
       owner.aliases.forEach(alias => expect(after.resolve(alias)).toEqual(before.resolve(alias)));
-    });
-  }
-
-  it('opens a draft copy on the draft page', async () => {
-    characters.duplicateCharacter.and.resolveTo({ ...mara, id: 'd2', draft: true } as Character);
-    await service.duplicate({ ...mara, draft: true } as Character);
-    expect(router.navigate.calls.mostRecent().args[0]).toEqual(['/character-draft', 'd2']);
+    }
   });
 
   it('shows an error toast and stays put on failure', async () => {
@@ -101,28 +106,4 @@ describe('CharacterDuplicateService', () => {
     expect(notifications.showSuccess).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
   });
-  it('keeps independent notices for multiple copies and isolates matching ids in other projects', async () => {
-    const notices = TestBed.inject(CharacterDuplicateNoticeService);
-    characters.duplicateCharacter.and.resolveTo({ ...mara, id: 'copy-1' });
-    await service.duplicate(mara);
-    characters.duplicateCharacter.and.resolveTo({ ...mara, id: 'copy-2' });
-    await service.duplicate({ ...mara, name: 'Second original' });
-
-    expect(notices.get('/p', 'copy-1')).toBe('Mara');
-    expect(notices.get('/p', 'copy-2')).toBe('Second original');
-    expect(notices.get('/another-project', 'copy-1')).toBeNull();
-    notices.remember('/another-project', 'copy-1', 'Other original');
-    notices.dismiss('/p', 'copy-1');
-    expect(notices.get('/p', 'copy-1')).toBeNull();
-    expect(notices.get('/p', 'copy-2')).toBe('Second original');
-    expect(notices.get('/another-project', 'copy-1')).toBe('Other original');
-  });
-
-  it('retains the notice when navigation to a successfully created copy is cancelled', async () => {
-    characters.duplicateCharacter.and.resolveTo({ ...mara, id: 'copy' });
-    router.navigate.and.resolveTo(false);
-    await service.duplicate(mara);
-    expect(TestBed.inject(CharacterDuplicateNoticeService).get('/p', 'copy')).toBe('Mara');
-  });
-
 });

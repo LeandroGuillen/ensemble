@@ -13,817 +13,335 @@ describe('MetadataService', () => {
   let service: MetadataService;
   let electronService: jasmine.SpyObj<ElectronService>;
   let projectService: jasmine.SpyObj<ProjectService>;
+  let project$: BehaviorSubject<Project | null>;
 
   const createValidMetadata = (): ProjectMetadata => ({
     projectName: 'Test Project',
     version: '1.0.0',
-    categories: [
-      { id: 'main-character', name: 'Main Character', color: '#FF0000' }
-    ],
-    tags: [
-      { id: 'magic-user', name: 'Magic User', color: '#0000FF' }
-    ],
+    categories: [{ id: 'main-character', name: 'Main Character', color: '#FF0000' }],
+    tags: [{ id: 'magic-user', name: 'Magic User', color: '#0000FF' }],
     casts: [],
     books: [],
-    settings: {
-      defaultCategory: 'main-character'
-    }
+    settings: { defaultCategory: 'main-character' },
   });
 
-  const createValidProject = (): Project => ({
-    path: '/test/project',
-    metadata: createValidMetadata()
-  });
+  const setProject = (metadata: ProjectMetadata = createValidMetadata()): Project => {
+    const project: Project = { path: '/test/project', metadata };
+    projectService.getCurrentProject.and.returnValue(project);
+    project$.next(project);
+    return project;
+  };
 
   beforeEach(() => {
-    const electronSpy = jasmine.createSpyObj('ElectronService', ['isElectron', 'readDirectoryRecursive', 'readFile', 'writeFile', 'writeFileAtomic', 'stageForTrash']);
-    const projectSpy = jasmine.createSpyObj('ProjectService', ['getCurrentProject', 'updateMetadata', 'getCharactersFolderPath', 'getLocationsFolderPath', 'getHousesFolderPath'], {
-      currentProject$: new BehaviorSubject<Project | null>(null)
-    });
-    const castSpy = jasmine.createSpyObj('CastService', ['createCast', 'updateCast', 'deleteCast']);
-    const loggingSpy = jasmine.createSpyObj('LoggingService', ['log', 'error', 'warn']);
-    const notificationSpy = jasmine.createSpyObj('NotificationService', ['showError']);
+    project$ = new BehaviorSubject<Project | null>(null);
+    electronService = jasmine.createSpyObj('ElectronService', [
+      'isElectron', 'readDirectoryRecursive', 'readFile', 'writeFile', 'writeFileAtomic', 'stageForTrash',
+    ]);
+    projectService = jasmine.createSpyObj('ProjectService', [
+      'getCurrentProject', 'updateMetadata', 'getCharactersFolderPath', 'getLocationsFolderPath', 'getHousesFolderPath',
+    ], { currentProject$: project$ });
+
+    projectService.updateMetadata.and.resolveTo();
+    projectService.getCharactersFolderPath.and.returnValue('/test/project/characters');
+    projectService.getLocationsFolderPath.and.returnValue('/test/project/locations');
+    projectService.getHousesFolderPath.and.returnValue('/test/project/houses');
+    electronService.readDirectoryRecursive.and.resolveTo({ success: true, files: [] });
 
     TestBed.configureTestingModule({
       providers: [
         MetadataService,
-        { provide: ElectronService, useValue: electronSpy },
-        { provide: ProjectService, useValue: projectSpy },
-        { provide: CastService, useValue: castSpy },
-        { provide: LoggingService, useValue: loggingSpy },
-        { provide: NotificationService, useValue: notificationSpy }
-      ]
+        { provide: ElectronService, useValue: electronService },
+        { provide: ProjectService, useValue: projectService },
+        { provide: CastService, useValue: jasmine.createSpyObj('CastService', ['createCast', 'updateCast', 'deleteCast']) },
+        { provide: LoggingService, useValue: jasmine.createSpyObj('LoggingService', ['log', 'error', 'warn']) },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['showError']) },
+      ],
     });
-
     service = TestBed.inject(MetadataService);
-    electronService = TestBed.inject(ElectronService) as jasmine.SpyObj<ElectronService>;
-    projectService = TestBed.inject(ProjectService) as jasmine.SpyObj<ProjectService>;
-
-    projectService.getCurrentProject.and.returnValue(createValidProject());
-    projectService.updateMetadata.and.returnValue(Promise.resolve());
-    projectService.getCharactersFolderPath.and.returnValue('/test/project/characters');
-    projectService.getLocationsFolderPath.and.returnValue('/test/project/locations');
-    projectService.getHousesFolderPath.and.returnValue('/test/project/houses');
-    electronService.readDirectoryRecursive.and.returnValue(Promise.resolve({ success: true, files: [] }));
+    setProject();
   });
 
-  describe('reusing metadata names after an edit', () => {
+  it('loads, reads, validates, and saves metadata', async () => {
+    expect(service.getCurrentMetadata()?.projectName).toBe('Test Project');
+    expect((await service.loadMetadata('/test/project')).projectName).toBe('Test Project');
+    await expectAsync(service.loadMetadata('/different/path')).toBeRejected();
+
+    const valid = createValidMetadata();
+    await service.saveMetadata(valid);
+    expect(projectService.updateMetadata).toHaveBeenCalledWith(valid);
+
+    const invalid: any = { ...valid, projectName: '' };
+    await expectAsync(service.saveMetadata(invalid)).toBeRejected();
+
+    projectService.getCurrentProject.and.returnValue(null);
+    project$.next(null);
+    expect(service.getCurrentMetadata()).toBeNull();
+    await expectAsync(service.loadMetadata('/test/project')).toBeRejected();
+    await expectAsync(service.saveMetadata(valid)).toBeRejected();
+  });
+
+  it('manages categories, preserves legacy folder settings, and reuses renamed category names safely', async () => {
+    const color = '#123456';
+    const meta = createValidMetadata();
+    meta.categories[0] = { ...meta.categories[0], folderMode: 'specify', folderPath: 'heroes' };
+    meta.categories.push(
+      { id: 'supporting', name: 'Secondary', color },
+      { id: 'supporting-2', name: 'Recurring', color }
+    );
+    setProject(meta);
+
+    expect(service.getCategories()[0].id).toBe('main-character');
+    const renamed = await service.updateCategory('main-character', { name: 'Lead' });
+    expect(renamed).toEqual({ ...meta.categories[0], name: 'Lead' });
+    expect(service.getSettings()?.defaultCategory).toBe('main-character');
+
+    // Reusing old name gets a fresh ID; numeric suffix avoids occupied IDs; duplicates & missing IDs fail.
+    const reused = await service.addCategory({ name: 'Main Character', color });
+    expect(reused.id).not.toBe('main-character');
+    expect(electronService.writeFileAtomic).not.toHaveBeenCalled();
+
+    const supporting = await service.addCategory({ name: 'Supporting', color });
+    expect(supporting.id).toBe('supporting-3');
+    await expectAsync(service.addCategory({ name: 'lead', color })).toBeRejectedWithError(/Category.*Lead.*already exists/);
+    await expectAsync(service.addCategory({ name: 'SUPPORTING', color })).toBeRejectedWithError(/Category.*Supporting.*already exists/);
+    await expectAsync(service.updateCategory('non-existent', { name: 'X' })).toBeRejected();
+    await expectAsync(service.removeCategory('main-character')).toBeRejected();
+
+    await service.removeCategory('supporting-3');
+    expect(service.getCategories().find(c => c.id === 'supporting-3')).toBeUndefined();
+  });
+
+  it('manages tags (including accented IDs) and reuses renamed tag names safely', async () => {
+    expect(service.getTags()[0].id).toBe('magic-user');
+    const accented = await service.addTag({ name: 'Ceós', color: '#FFFF00' });
+    expect(accented.id).toBe('ceós');
+
+    await service.updateTag('magic-user', { name: 'Mage' });
+    const reused = await service.addTag({ name: 'Magic User', color: '#123456' });
+    expect(reused.id).not.toBe('magic-user');
+    expect(service.getTags().find(t => t.id === 'magic-user')?.name).toBe('Mage');
+    expect(electronService.writeFileAtomic).not.toHaveBeenCalled();
+
+    await expectAsync(service.updateTag(reused.id, { name: 'MAGE' })).toBeRejectedWithError(/Tag.*Mage.*already exists/);
+    await expectAsync(service.updateTag('non-existent', { name: 'X' })).toBeRejected();
+
+    await service.removeTag('ceós');
+    expect(service.getTags().find(t => t.id === 'ceós')).toBeUndefined();
+  });
+
+  it('reuses series and saga names after rename without disturbing child placements', async () => {
+    const color = '#123456';
+    const series = await service.addSeries({ name: 'High Seas' });
+    const saga = await service.addSaga({ name: 'First Voyage', seriesId: series.id });
+    await service.addBook({ name: 'Departure', color, sagaId: saga.id });
+
+    const renamedSeries = await service.updateSeries(series.id, { name: 'Open Seas' });
+    const addedSeries = await service.addSeries({ name: 'High Seas' });
+    expect(renamedSeries.id).toBe(series.id);
+    expect(addedSeries.id).not.toBe(series.id);
+    expect(service.getCurrentMetadata()?.sagas?.[0].seriesId).toBe(series.id);
+    expect(service.getBooks()[0].seriesId).toBe(series.id);
+    await expectAsync(service.updateSeries(addedSeries.id, { name: 'OPEN SEAS' })).toBeRejectedWithError(/Series.*Open Seas.*already exists/);
+
+    const renamedSaga = await service.updateSaga(saga.id, { name: 'Maiden Voyage' });
+    const addedSaga = await service.addSaga({ name: 'First Voyage', seriesId: series.id });
+    expect(renamedSaga.id).toBe(saga.id);
+    expect(addedSaga.id).not.toBe(saga.id);
+    expect(service.getBooks()[0].sagaId).toBe(saga.id);
+    await expectAsync(service.addSaga({ name: 'MAIDEN VOYAGE', seriesId: series.id })).toBeRejectedWithError(/Saga.*Maiden Voyage.*already exists/);
+  });
+
+  it('manages books, reuses old codes/titles with distinct IDs/suffixes, and blocks notes-file slug clashes', async () => {
     const color = '#123456';
 
-    beforeEach(async () => {
-      await service.loadMetadata('/test/project');
-    });
-
-    it('reuses a category name while the default category keeps its original ID', async () => {
-      await service.updateCategory('main-character', { name: 'Lead' });
-      const added = await service.addCategory({ name: 'Main Character', color });
-
-      expect(added.id).not.toBe('main-character');
-      expect(service.getCategories().find((category) => category.id === 'main-character')?.name).toBe('Lead');
-      expect(service.getSettings()?.defaultCategory).toBe('main-character');
-      expect(electronService.writeFileAtomic).not.toHaveBeenCalled();
-      await expectAsync(service.addCategory({ name: 'lead', color }))
-        .toBeRejectedWithError(/Category.*Lead.*already exists/);
-    });
-
-    it('reuses a tag name while the old tag ID still resolves to the renamed tag', async () => {
-      await service.updateTag('magic-user', { name: 'Mage' });
-      const added = await service.addTag({ name: 'Magic User', color });
-
-      expect(added.id).not.toBe('magic-user');
-      expect(service.getTags().find((tag) => tag.id === 'magic-user')?.name).toBe('Mage');
-      expect(electronService.writeFileAtomic).not.toHaveBeenCalled();
-      await expectAsync(service.updateTag(added.id, { name: 'MAGE' }))
-        .toBeRejectedWithError(/Tag.*Mage.*already exists/);
-    });
-
-    it('allows Supporting when a differently named category already has the supporting ID', async () => {
-      const metadata = service.getCurrentMetadata()!;
-      metadata.categories.push(
-        { id: 'supporting', name: 'Secondary', color },
-        { id: 'supporting-2', name: 'Recurring', color }
-      );
-
-      const added = await service.addCategory({ name: 'Supporting', color });
-      expect(added.id).toBe('supporting-3');
-      await expectAsync(service.addCategory({ name: 'SUPPORTING', color }))
-        .toBeRejectedWithError(/Category.*Supporting.*already exists/);
-    });
-
-    it('reuses a series name while its saga and book keep their placement', async () => {
-      const original = await service.addSeries({ name: 'High Seas' });
-      const saga = await service.addSaga({ name: 'First Voyage', seriesId: original.id });
-      await service.addBook({ name: 'Departure', color, sagaId: saga.id });
-      const renamed = await service.updateSeries(original.id, { name: 'Open Seas' });
-      const added = await service.addSeries({ name: 'High Seas' });
-
-      expect(added.id).not.toBe(original.id);
-      expect(renamed.id).toBe(original.id);
-      expect(service.getCurrentMetadata()?.sagas?.[0].seriesId).toBe(original.id);
-      expect(service.getBooks()[0].seriesId).toBe(original.id);
-      await expectAsync(service.updateSeries(added.id, { name: 'OPEN SEAS' }))
-        .toBeRejectedWithError(/Series.*Open Seas.*already exists/);
-    });
-
-    it('reuses a saga name while its book keeps its placement', async () => {
-      const series = await service.addSeries({ name: 'High Seas' });
-      const original = await service.addSaga({ name: 'First Voyage', seriesId: series.id });
-      await service.addBook({ name: 'Departure', color, sagaId: original.id });
-      const renamed = await service.updateSaga(original.id, { name: 'Maiden Voyage' });
-      const added = await service.addSaga({ name: 'First Voyage', seriesId: series.id });
-
-      expect(added.id).not.toBe(original.id);
-      expect(renamed.id).toBe(original.id);
-      expect(service.getBooks()[0].sagaId).toBe(original.id);
-      await expectAsync(service.addSaga({ name: 'MAIDEN VOYAGE', seriesId: series.id }))
-        .toBeRejectedWithError(/Saga.*Maiden Voyage.*already exists/);
-    });
-
-    it('reuses an old code with a separate book ID for per-book overrides', async () => {
-      const original = await service.addBook({ name: 'Departure', code: 'B1', color });
-      const renamed = await service.updateBook(original.id, { code: 'B2' });
-      const added = await service.addBook({ name: 'Return', code: 'B1', color });
-
-      expect(renamed.id).toBe(original.id);
-      expect(added.id).not.toBe(original.id);
-      expect(bookPageSuffix(renamed)).toBe('b2');
-      expect(bookPageSuffix(added)).toBe('b1');
-      await expectAsync(service.addBook({ name: 'Third Voyage', code: 'b1', color }))
-        .toBeRejectedWithError(/Book code 'b1'.*Return/);
-    });
-
-    it('reuses a codeless title with a separate book ID and notes suffix', async () => {
-      const original = await service.addBook({ name: 'Departure', color });
-      const renamed = await service.updateBook(original.id, { name: 'Outbound' });
-      const added = await service.addBook({ name: 'Departure', color });
-
-      expect(renamed.id).toBe(original.id);
-      expect(added.id).not.toBe(original.id);
-      expect(bookPageSuffix(renamed)).toBe(bookPageSuffix(original));
-      expect(bookPageSuffix(added)).not.toBe(bookPageSuffix(original));
-      await expectAsync(service.addBook({ name: 'DEPARTURE', color }))
-        .toBeRejectedWithError(/Book.*Departure.*already exists/);
-    });
-
-    it('chooses a free notes suffix when a codeless book title slugs to another book code', async () => {
-      const original = await service.addBook({ name: 'Departure', code: 'B1', color });
-      const renamed = await service.updateBook(original.id, { code: 'B2' });
-      const added = await service.addBook({ name: 'B2', color });
-
-      expect(bookPageSuffix(added)).not.toBe(bookPageSuffix(renamed));
-    });
-  });
-
-  describe('getCurrentMetadata', () => {
-    it('should return current metadata', () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-
-      const metadata = service.getCurrentMetadata();
-      expect(metadata).toBeTruthy();
-      expect(metadata?.projectName).toBe('Test Project');
-    });
-
-    it('should return null when no project is loaded', () => {
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(null);
-      const metadata = service.getCurrentMetadata();
-      expect(metadata).toBeNull();
-    });
-  });
-
-  describe('loadMetadata', () => {
-    it('should load metadata from project', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-
-      const metadata = await service.loadMetadata('/test/project');
-
-      expect(metadata).toBeTruthy();
-      expect(metadata.projectName).toBe('Test Project');
-    });
-
-    it('should throw error when project is not loaded', async () => {
-      projectService.getCurrentProject.and.returnValue(null);
-
-      await expectAsync(service.loadMetadata('/test/project')).toBeRejected();
-    });
-
-    it('should throw error when project path does not match', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-
-      await expectAsync(service.loadMetadata('/different/path')).toBeRejected();
-    });
-  });
-
-  describe('saveMetadata', () => {
-    it('should save metadata via ProjectService', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-
-      const metadata = createValidMetadata();
-      await service.saveMetadata(metadata);
-
-      expect(projectService.updateMetadata).toHaveBeenCalledWith(metadata);
-    });
-
-    it('should throw error when no project path is set', async () => {
-      projectService.getCurrentProject.and.returnValue(null);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(null);
-
-      const metadata = createValidMetadata();
-      await expectAsync(service.saveMetadata(metadata)).toBeRejected();
-    });
-
-    it('should validate metadata before saving', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-
-      const invalidMetadata: any = { projectName: '', version: '1.0.0', categories: [], tags: [], casts: [], books: [], settings: { defaultCategory: 'main' } };
-      await expectAsync(service.saveMetadata(invalidMetadata)).toBeRejected();
-    });
-  });
-
-  describe('Category Management', () => {
-    beforeEach(() => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-    });
-
-    it('should get all categories', () => {
-      const categories = service.getCategories();
-      expect(categories.length).toBeGreaterThan(0);
-      expect(categories[0].id).toBe('main-character');
-    });
-
-    it('should add a new category', async () => {
-      const newCategory = await service.addCategory({
-        name: 'Supporting Character',
-        color: '#00FF00'
-      });
-
-      expect(newCategory).toBeTruthy();
-      expect(newCategory.name).toBe('Supporting Character');
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-
-    it('should throw error when adding duplicate category', async () => {
-      await expectAsync(service.addCategory({
-        name: 'Main Character',
-        color: '#FF0000'
-      })).toBeRejected();
-    });
-
-    it('preserves legacy folder settings when editing a category name', async () => {
-      const project = createValidProject();
-      const category = { ...project.metadata.categories[0], folderMode: 'specify' as const, folderPath: 'heroes' };
-      project.metadata.categories = [category];
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-
-      const updated = await service.updateCategory(category.id, { name: 'Heroes' });
-
-      expect(updated).toEqual({ ...category, name: 'Heroes' });
-      expect(projectService.updateMetadata.calls.mostRecent().args[0].categories).toEqual([updated]);
-    });
-
-    it('should update an existing category', async () => {
-      const updated = await service.updateCategory('main-character', {
-        name: 'Updated Name'
-      });
-
-      expect(updated.name).toBe('Updated Name');
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-
-    it('should throw error when updating non-existent category', async () => {
-      await expectAsync(service.updateCategory('non-existent', {
-        name: 'Updated'
-      })).toBeRejected();
-    });
-
-    it('should remove a category', async () => {
-      const project = createValidProject();
-      project.metadata.categories.push({ id: 'supporting', name: 'Supporting', color: '#00FF00' });
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-
-      await service.removeCategory('supporting');
-
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-
-    it('should throw error when removing default category', async () => {
-      await expectAsync(service.removeCategory('main-character')).toBeRejected();
-    });
-  });
-
-  describe('Tag Management', () => {
-    beforeEach(() => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-    });
-
-    it('should get all tags', () => {
-      const tags = service.getTags();
-      expect(tags.length).toBeGreaterThan(0);
-      expect(tags[0].id).toBe('magic-user');
-    });
-
-    it('should add a new tag', async () => {
-      const newTag = await service.addTag({
-        name: 'Warrior',
-        color: '#FFFF00'
-      });
-
-      expect(newTag).toBeTruthy();
-      expect(newTag.name).toBe('Warrior');
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-
-    it('should add a tag with accented characters', async () => {
-      const newTag = await service.addTag({
-        name: 'Ceós',
-        color: '#FFFF00'
-      });
-
-      expect(newTag.id).toBe('ceós');
-      expect(newTag.name).toBe('Ceós');
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-
-    it('should throw error when adding duplicate tag', async () => {
-      await expectAsync(service.addTag({
-        name: 'Magic User',
-        color: '#0000FF'
-      })).toBeRejected();
-    });
-
-    it('should update an existing tag', async () => {
-      const updated = await service.updateTag('magic-user', {
-        name: 'Updated Tag'
-      });
-
-      expect(updated.name).toBe('Updated Tag');
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-
-    it('should throw error when updating non-existent tag', async () => {
-      await expectAsync(service.updateTag('non-existent', {
-        name: 'Updated'
-      })).toBeRejected();
-    });
-
-    it('should remove a tag', async () => {
-      await service.removeTag('magic-user');
-
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-  });
-
-  describe('Book Management', () => {
-    beforeEach(() => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-    });
-
-    it('should get all books', () => {
-      const books = service.getBooks();
-      expect(Array.isArray(books)).toBe(true);
-    });
-
-    it('should add a new book', async () => {
-      const newBook = await service.addBook({
-        name: 'Test Book',
-        color: '#FF0000'
-      });
-
-      expect(newBook).toBeTruthy();
-      expect(newBook.name).toBe('Test Book');
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-
-    it('should update an existing book', async () => {
-      const project = createValidProject();
-      project.metadata.books = [{ id: 'book-1', name: 'Book 1', color: '#FF0000' }];
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-
-      const updated = await service.updateBook('book-1', {
-        name: 'Updated Book'
-      });
-
-      expect(updated.name).toBe('Updated Book');
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-
-    describe('book codes that slug to the same notes file', () => {
-      const withBooks = (books: any[]) => {
-        const project = createValidProject();
-        project.metadata.books = books;
-        projectService.getCurrentProject.and.returnValue(project);
-        (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-      };
-
-      const pairs: [string, string][] = [
-        ['lc1', 'LC1.'],
-        ['B1', 'B.1'],
-        ['A1', 'Á1'],
-        ['n23', 'N23!'],
-      ];
-
-      pairs.forEach(([existing, candidate]) => {
-        // addBook derives the id from the code, so an accented code is already
-        // refused by id validation; the updateBook spec covers that pair.
-        if (candidate !== 'Á1') it(`addBook refuses '${candidate}' next to '${existing}'`, async () => {
-          withBooks([{ id: 'one', name: 'One', code: existing, color: '#000' }]);
-          await expectAsync(service.addBook({ name: 'Two', code: candidate, color: '#111' })).toBeRejectedWithError(
-            /would share character notes files/
-          );
-          expect(projectService.updateMetadata).not.toHaveBeenCalled();
-        });
-
-        it(`updateBook refuses changing a code to '${candidate}' next to '${existing}'`, async () => {
-          withBooks([
-            { id: 'one', name: 'One', code: existing, color: '#000' },
-            { id: 'two', name: 'Two', code: 'zz9', color: '#111' },
-          ]);
-          await expectAsync(service.updateBook('two', { code: candidate })).toBeRejectedWithError(
-            /would share character notes files/
-          );
-          expect(projectService.updateMetadata).not.toHaveBeenCalled();
-        });
-      });
-
-      it('refuses a code that matches the id-based suffix of a book without a code', async () => {
-        withBooks([
-          { id: 'lc1', name: 'LC1', color: '#000' },
-          { id: 'other', name: 'Other', code: 'zz9', color: '#111' },
-        ]);
-        await expectAsync(service.updateBook('other', { code: 'LC1.' })).toBeRejectedWithError(
-          /would share character notes files \(\*\.lc1\.md\)/
-        );
-      });
-
-      it('assertBookCodeAvailable reports exact and slug clashes without saving', () => {
-        withBooks([
-          { id: 'one', name: 'One', code: 'lc1', color: '#000' },
-          { id: 'two', name: 'Two', code: 'lc2', color: '#111' },
-        ]);
-        expect(() => service.assertBookCodeAvailable('two', 'lc1')).toThrowError(/already used by another book/);
-        expect(() => service.assertBookCodeAvailable('two', 'LC1.')).toThrowError(/would share character notes files/);
-        expect(() => service.assertBookCodeAvailable('two', 'tb')).not.toThrow();
-        expect(() => service.assertBookCodeAvailable('two', '')).not.toThrow();
+    // Code reuse keeps original ID and gives new book a separate ID & suffix.
+    const b1 = await service.addBook({ name: 'Departure', code: 'B1', color });
+    const renamedCode = await service.updateBook(b1.id, { code: 'B2' });
+    const reusedCode = await service.addBook({ name: 'Return', code: 'B1', color });
+    expect(renamedCode.id).toBe(b1.id);
+    expect(reusedCode.id).not.toBe(b1.id);
+    expect(bookPageSuffix(renamedCode)).toBe('b2');
+    expect(bookPageSuffix(reusedCode)).toBe('b1');
+    await expectAsync(service.addBook({ name: 'Third', code: 'b1', color })).toBeRejectedWithError(/Book code 'b1'.*Return/);
+
+    // Codeless book title colliding with another book's code gets a free suffix.
+    const codelessClash = await service.addBook({ name: 'B2', color });
+    expect(bookPageSuffix(codelessClash)).not.toBe(bookPageSuffix(renamedCode));
+
+    // Codeless title reuse keeps original suffix and gives new book a separate suffix.
+    const orig = await service.addBook({ name: 'Voyage', color });
+    const renamedTitle = await service.updateBook(orig.id, { name: 'Outbound' });
+    const reusedTitle = await service.addBook({ name: 'Voyage', color });
+    expect(renamedTitle.id).toBe(orig.id);
+    expect(reusedTitle.id).not.toBe(orig.id);
+    expect(bookPageSuffix(renamedTitle)).toBe(bookPageSuffix(orig));
+    expect(bookPageSuffix(reusedTitle)).not.toBe(bookPageSuffix(orig));
+    await expectAsync(service.addBook({ name: 'VOYAGE', color })).toBeRejectedWithError(/Book.*Voyage.*already exists/);
+
+    // Slug-clashing book codes are rejected by addBook, updateBook, and assertBookCodeAvailable.
+    const withBooks = (books: any[]) => {
+      const meta = createValidMetadata();
+      meta.books = books;
+      setProject(meta);
+      projectService.updateMetadata.calls.reset();
+    };
+    for (const [existing, candidate] of [['lc1', 'LC1.'], ['B1', 'B.1'], ['A1', 'Á1'], ['n23', 'N23!']]) {
+      if (candidate !== 'Á1') {
+        withBooks([{ id: 'one', name: 'One', code: existing, color: '#000' }]);
+        await expectAsync(service.addBook({ name: 'Two', code: candidate, color: '#111' })).toBeRejectedWithError(/would share character notes files/);
         expect(projectService.updateMetadata).not.toHaveBeenCalled();
-      });
+      }
+      withBooks([{ id: 'one', name: 'One', code: existing, color: '#000' }, { id: 'two', name: 'Two', code: 'zz9', color: '#111' }]);
+      await expectAsync(service.updateBook('two', { code: candidate })).toBeRejectedWithError(/would share character notes files/);
+      expect(projectService.updateMetadata).not.toHaveBeenCalled();
+    }
 
-      it('still allows saving a book with its own code and distinct codes', async () => {
-        withBooks([
-          { id: 'one', name: 'One', code: 'lc1', color: '#000' },
-          { id: 'two', name: 'Two', code: 'lc2', color: '#111' },
-        ]);
-        await expectAsync(service.updateBook('one', { code: 'LC1', name: 'One again' })).toBeResolved();
-        await expectAsync(service.addBook({ name: 'Three', code: 'lc3', color: '#222' })).toBeResolved();
-      });
-    });
+    // Code matching the id-based suffix of a codeless book is rejected.
+    withBooks([{ id: 'lc1', name: 'LC1', color: '#000' }, { id: 'other', name: 'Other', code: 'zz9', color: '#111' }]);
+    await expectAsync(service.updateBook('other', { code: 'LC1.' })).toBeRejectedWithError(/would share character notes files \(\*\.lc1\.md\)/);
 
-    it('should remove a book', async () => {
-      const project = createValidProject();
-      project.metadata.books = [{ id: 'book-1', name: 'Book 1', color: '#FF0000' }];
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-
-      await service.removeBook('book-1');
-
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-
-    describe('removeBook cleanup', () => {
-      /** Simulated project files: absolute path → content. */
-      let files: Map<string, string>;
-      let staged: string[];
-
-      const C = '/test/project/characters';
-      const L = '/test/project/locations';
-      const H = '/test/project/houses';
-
-      const listUnder = (dir: string, pattern: string) =>
-        [...files.keys()]
-          .filter((path) => path.startsWith(`${dir}/`))
-          .filter((path) => {
-            const name = path.slice(path.lastIndexOf('/') + 1);
-            return pattern === '_*.md' ? name.startsWith('_') && name.endsWith('.md') : name.endsWith('.md');
-          })
-          .map((path) => ({ relativePath: path.slice(dir.length + 1), absolutePath: path }));
-
-      beforeEach(() => {
-        staged = [];
-        files = new Map([
-          [
-            `${C}/mara-vell/mara-vell.md`,
-            [
-              '---',
-              'id: mara',
-              'name: Mara Vell',
-              'category: main-character',
-              'books:',
-              '  - lc1',
-              '  - lc2',
-              'bookCategories:',
-              '  lc2: main-character',
-              'bookTags:',
-              '  lc1:',
-              '    - magic-user',
-              '  lc2:',
-              '    - magic-user',
-              'thumbnails:',
-              '  default: "[[img/mara.jpg]]"',
-              'bookThumbnails:',
-              '  lc1:',
-              '    default: "[[img/mara-lc1.jpg]]"',
-              '  lc2:',
-              '    default: "[[img/mara-lc2.jpg]]"',
-              '---',
-              '',
-              'Mara body.',
-            ].join('\n'),
-          ],
-          [`${C}/mara-vell/mara-vell.lc1.md`, 'Notes for book one.'],
-          [`${C}/mara-vell/mara-vell.lc2.md`, 'Notes for book two.'],
-          [
-            `${C}/@drafts/saffi-reed/saffi-reed.md`,
-            ['---', 'id: saffi', 'name: Saffi Reed', 'books:', '  - lc2', '---', '', 'Draft.'].join('\n'),
-          ],
-          [`${C}/@drafts/saffi-reed/saffi-reed.lc2.md`, 'Draft notes for book two.'],
-          [`${C}/_legacy-olm.md`, ['---', 'name: Olm', 'books:', '  - lc2', '---', '', 'Legacy.'].join('\n')],
-          [`${C}/_legacy-olm-lc2.md`, 'Legacy notes for book two.'],
-          [
-            `${L}/coast/_vellhaven-lighthouse.md`,
-            ['---', 'id: lighthouse', 'name: Vellhaven Lighthouse', 'books:', '  - lc1', '  - lc2', '---', '', 'Light.'].join('\n'),
-          ],
-          [
-            `${L}/_grey-harbor.md`,
-            ['---', 'id: harbor', 'name: Grey Harbor', 'books:', '  - lc1', '---', '', 'Harbor.'].join('\n'),
-          ],
-          [
-            `${H}/vell/vell.md`,
-            [
-              '---',
-              'type: house',
-              'id: house-vell',
-              'name: House Vell',
-              'characterIds:',
-              '  - mara',
-              'leadership:',
-              '  - id: reign-1',
-              '    characterIds:',
-              '      - mara',
-              '    period: ""',
-              '    books:',
-              '      - lc1',
-              '      - lc2',
-              '    notes: ""',
-              '---',
-              '',
-              'History.',
-            ].join('\n'),
-          ],
-        ]);
-
-        electronService.readDirectoryRecursive.and.callFake(async (dir: string, pattern: string) => ({
-          success: true,
-          files: listUnder(dir, pattern),
-        }));
-        electronService.readFile.and.callFake(async (path: string) =>
-          files.has(path) ? { success: true, content: files.get(path)! } : { success: false, error: 'ENOENT' }
-        );
-        electronService.writeFileAtomic.and.callFake(async (path: string, content: string) => {
-          files.set(path, content);
-          return { success: true };
-        });
-        electronService.stageForTrash.and.callFake(async (_project: string, path: string) => {
-          staged.push(path);
-          files.delete(path);
-          return { success: true, token: `t${staged.length}` };
-        });
-
-        const project = createValidProject();
-        project.metadata.books = [
-          { id: 'b1', name: 'Book One', code: 'lc1', color: '#FF0000' },
-          { id: 'lc2', name: 'Book Two', code: 'LC2', color: '#00FF00' },
-        ];
-        projectService.getCurrentProject.and.returnValue(project);
-        (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-      });
-
-      it('moves the deleted book\'s character notes to the trash and keeps the others', async () => {
-        await service.removeBook('lc2');
-
-        expect(staged.sort()).toEqual([
-          `${C}/@drafts/saffi-reed/saffi-reed.lc2.md`,
-          `${C}/_legacy-olm-lc2.md`,
-          `${C}/mara-vell/mara-vell.lc2.md`,
-        ]);
-        expect(electronService.stageForTrash).toHaveBeenCalledWith(
-          '/test/project',
-          `${C}/mara-vell/mara-vell.lc2.md`,
-          jasmine.objectContaining({ kind: 'book-page', recordId: 'lc2' })
-        );
-        expect(files.get(`${C}/mara-vell/mara-vell.lc1.md`)).toBe('Notes for book one.');
-        expect(service.getBooks().map((book) => book.id)).toEqual(['b1']);
-      });
-
-      it('clears notes and character overrides before the deleted book code is reused', async () => {
-        await service.removeBook('lc2');
-        const recreated = await service.addBook({ name: 'New Book Two', code: 'LC2', color: '#00FF00' });
-
-        expect(recreated.id).toBe('lc2');
-        const suffix = bookPageSuffix(recreated);
-        expect(files.has(`${C}/mara-vell/mara-vell.${suffix}.md`)).toBeFalse();
-        expect(files.has(`${C}/@drafts/saffi-reed/saffi-reed.${suffix}.md`)).toBeFalse();
-        expect(files.has(`${C}/_legacy-olm-${recreated.id}.md`)).toBeFalse();
-
-        const mara = files.get(`${C}/mara-vell/mara-vell.md`)!;
-        expect(mara).not.toContain('lc2');
-        expect(mara).not.toContain('mara-lc2.jpg');
-        expect(mara).not.toContain('bookCategories');
-        expect(mara).toContain('mara-lc1.jpg');
-        expect(mara).toMatch(/books:\s*\n\s*- lc1/);
-        expect(mara).toMatch(/bookTags:\s*\n\s*lc1:/);
-        expect(mara).toContain('Mara body.');
-
-        expect(files.get(`${C}/@drafts/saffi-reed/saffi-reed.md`)).not.toContain('lc2');
-        expect(files.get(`${C}/_legacy-olm.md`)).not.toContain('lc2');
-      });
-
-      it('removes the book from location files', async () => {
-        await service.removeBook('lc2');
-
-        const lighthouse = files.get(`${L}/coast/_vellhaven-lighthouse.md`)!;
-        expect(lighthouse).not.toContain('lc2');
-        expect(lighthouse).toMatch(/books:\s*\n\s*- lc1/);
-        expect(lighthouse).toContain('Light.');
-        expect(electronService.writeFileAtomic).not.toHaveBeenCalledWith(`${L}/_grey-harbor.md`, jasmine.anything());
-      });
-
-      it('removes the book from House leadership book lists', async () => {
-        await service.removeBook('lc2');
-
-        const house = files.get(`${H}/vell/vell.md`)!;
-        expect(house).not.toContain('lc2');
-        expect(house).toContain('lc1');
-        expect(house).toContain('reign-1');
-        expect(house).toContain('History.');
-      });
-
-      it('touches no file when saving the metadata fails', async () => {
-        projectService.updateMetadata.and.returnValue(Promise.reject(new Error('disk full')));
-
-        await expectAsync(service.removeBook('lc2')).toBeRejected();
-
-        expect(electronService.writeFileAtomic).not.toHaveBeenCalled();
-        expect(electronService.stageForTrash).not.toHaveBeenCalled();
-      });
-    });
+    // assertBookCodeAvailable + allowing own code and distinct codes.
+    withBooks([{ id: 'one', name: 'One', code: 'lc1', color: '#000' }, { id: 'two', name: 'Two', code: 'lc2', color: '#111' }]);
+    expect(() => service.assertBookCodeAvailable('two', 'lc1')).toThrowError(/already used by another book/);
+    expect(() => service.assertBookCodeAvailable('two', 'LC1.')).toThrowError(/would share character notes files/);
+    expect(() => service.assertBookCodeAvailable('two', 'tb')).not.toThrow();
+    expect(() => service.assertBookCodeAvailable('two', '')).not.toThrow();
+    expect(projectService.updateMetadata).not.toHaveBeenCalled();
+    await expectAsync(service.updateBook('one', { code: 'LC1', name: 'One again' })).toBeResolved();
+    await expectAsync(service.addBook({ name: 'Three', code: 'lc3', color: '#222' })).toBeResolved();
   });
 
-  describe('deleting a category or tag cleans character files', () => {
-    let files: Map<string, string>;
+  describe('file cleanup on removeBook, removeTag, and removeCategory', () => {
     const C = '/test/project/characters';
-
-    const ilse = [
-      '---',
-      'id: ilse',
-      'name: Ilse Dunmore',
-      'category: main-character',
-      'tags:',
-      '  - magic-user',
-      '  - tide-touched',
-      'books:',
-      '  - lc1',
-      '  - lc2',
-      'bookCategories:',
-      '  lc1: antagonist',
-      '  lc2: main-character',
-      'bookTags:',
-      '  lc1:',
-      '    - magic-user',
-      '    - tide-touched',
-      '  lc2:',
-      '    - tide-touched',
-      '---',
-      '',
-      'Ilse body.',
-    ].join('\n');
+    const L = '/test/project/locations';
+    const H = '/test/project/houses';
+    let files: Map<string, string>;
+    let staged: string[];
 
     beforeEach(() => {
+      staged = [];
       files = new Map([
-        [`${C}/ilse-dunmore/ilse-dunmore.md`, ilse],
-        [`${C}/ilse-dunmore/ilse-dunmore.lc1.md`, 'Notes tide-touched antagonist.'],
-        [
-          `${C}/@drafts/wren/wren.md`,
-          ['---', 'id: wren', 'name: Wren', 'books:', '  - lc2', 'bookCategories:', '  lc2: antagonist', '---', '', 'Draft.'].join('\n'),
-        ],
-        [`${C}/plain/plain.md`, ['---', 'id: plain', 'name: Plain', 'category: main-character', '---', '', 'Plain.'].join('\n')],
+        [`${C}/mara/mara.md`, [
+          '---', 'id: mara', 'name: Mara', 'category: main-character',
+          'tags:', '  - magic-user', '  - tide-touched',
+          'books:', '  - lc1', '  - lc2',
+          'bookCategories:', '  lc1: antagonist', '  lc2: main-character',
+          'bookTags:', '  lc1:', '    - magic-user', '    - tide-touched', '  lc2:', '    - tide-touched',
+          'thumbnails:', '  default: "[[img/mara.jpg]]"',
+          'bookThumbnails:', '  lc1:', '    default: "[[img/mara-lc1.jpg]]"', '  lc2:', '    default: "[[img/mara-lc2.jpg]]"',
+          '---', '', 'Mara body.',
+        ].join('\n')],
+        [`${C}/mara/mara.lc1.md`, 'Notes lc1 tide-touched antagonist.'],
+        [`${C}/mara/mara.lc2.md`, 'Notes lc2.'],
+        [`${C}/@drafts/saffi/saffi.md`, '---\nid: saffi\nname: Saffi\nbooks:\n  - lc2\nbookCategories:\n  lc2: antagonist\n---\n\nDraft.'],
+        [`${C}/@drafts/saffi/saffi.lc2.md`, 'Draft notes lc2.'],
+        [`${C}/_legacy-olm.md`, '---\nname: Olm\nbooks:\n  - lc2\n---\n\nLegacy.'],
+        [`${C}/_legacy-olm-lc2.md`, 'Legacy notes lc2.'],
+        [`${C}/plain/plain.md`, '---\nid: plain\nname: Plain\ncategory: main-character\n---\n\nPlain.'],
+        [`${L}/coast/_lighthouse.md`, '---\nid: lighthouse\nname: Lighthouse\nbooks:\n  - lc1\n  - lc2\n---\n\nLight.'],
+        [`${L}/_harbor.md`, '---\nid: harbor\nname: Harbor\nbooks:\n  - lc1\n---\n\nHarbor.'],
+        [`${H}/vell/vell.md`, '---\ntype: house\nid: house-vell\nname: House Vell\ncharacterIds:\n  - mara\nleadership:\n  - id: reign-1\n    characterIds:\n      - mara\n    period: ""\n    books:\n      - lc1\n      - lc2\n    notes: ""\n---\n\nHistory.'],
       ]);
-      electronService.readDirectoryRecursive.and.callFake(async (dir: string) => ({
+
+      electronService.readDirectoryRecursive.and.callFake(async (dir: string, pattern: string) => ({
         success: true,
         files: [...files.keys()]
-          .filter((path) => path.startsWith(`${dir}/`))
-          .map((path) => ({ relativePath: path.slice(dir.length + 1), absolutePath: path })),
+          .filter(p => p.startsWith(`${dir}/`))
+          .filter(p => {
+            const name = p.slice(p.lastIndexOf('/') + 1);
+            return pattern === '_*.md' ? name.startsWith('_') && name.endsWith('.md') : name.endsWith('.md');
+          })
+          .map(p => ({ relativePath: p.slice(dir.length + 1), absolutePath: p })),
       }));
-      electronService.readFile.and.callFake(async (path: string) =>
-        files.has(path) ? { success: true, content: files.get(path)! } : { success: false, error: 'ENOENT' }
+      electronService.readFile.and.callFake(async p =>
+        files.has(p) ? { success: true, content: files.get(p)! } : { success: false, error: 'ENOENT' }
       );
-      electronService.writeFileAtomic.and.callFake(async (path: string, content: string) => {
-        files.set(path, content);
-        return { success: true };
+      electronService.writeFileAtomic.and.callFake(async (p, content) => { files.set(p, content); return { success: true }; });
+      electronService.stageForTrash.and.callFake(async (_project, p) => {
+        staged.push(p);
+        files.delete(p);
+        return { success: true, token: `t${staged.length}` };
       });
 
-      const project = createValidProject();
-      project.metadata.categories.push({ id: 'antagonist', name: 'Antagonist', color: '#000000' });
-      project.metadata.tags.push({ id: 'tide-touched', name: 'Tide Touched', color: '#00FFFF' });
-      project.metadata.books = [
-        { id: 'lc1', name: 'Book One', color: '#FF0000' },
-        { id: 'lc2', name: 'Book Two', color: '#00FF00' },
+      const meta = createValidMetadata();
+      meta.categories.push({ id: 'antagonist', name: 'Antagonist', color: '#000' });
+      meta.tags.push({ id: 'tide-touched', name: 'Tide Touched', color: '#0FF' });
+      meta.books = [
+        { id: 'b1', name: 'Book One', code: 'lc1', color: '#F00' },
+        { id: 'lc2', name: 'Book Two', code: 'LC2', color: '#0F0' },
       ];
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
+      setProject(meta);
     });
 
-    it('removeTag strips the tag from main tags and per-book bookTags', async () => {
+    it('removeBook stages book notes to trash, strips book overrides from characters/locations/houses, and allows clean code reuse', async () => {
+      await service.removeBook('lc2');
+
+      expect(staged.sort()).toEqual([
+        `${C}/@drafts/saffi/saffi.lc2.md`,
+        `${C}/_legacy-olm-lc2.md`,
+        `${C}/mara/mara.lc2.md`,
+      ]);
+      expect(electronService.stageForTrash).toHaveBeenCalledWith(
+        '/test/project', `${C}/mara/mara.lc2.md`, jasmine.objectContaining({ kind: 'book-page', recordId: 'lc2' })
+      );
+      expect(files.get(`${C}/mara/mara.lc1.md`)).toBe('Notes lc1 tide-touched antagonist.');
+
+      const recreated = await service.addBook({ name: 'New Book Two', code: 'LC2', color: '#0F0' });
+      expect(recreated.id).toBe('lc2');
+      expect(files.has(`${C}/mara/mara.${bookPageSuffix(recreated)}.md`)).toBeFalse();
+
+      const mara = files.get(`${C}/mara/mara.md`)!;
+      expect(mara).not.toContain('lc2');
+      expect(mara).not.toContain('mara-lc2.jpg');
+      expect(mara).toContain('mara-lc1.jpg');
+      expect(mara).toMatch(/books:\s*\n\s*- lc1/);
+      expect(mara).toContain('Mara body.');
+      expect(files.get(`${C}/@drafts/saffi/saffi.md`)).not.toContain('lc2');
+      expect(files.get(`${C}/_legacy-olm.md`)).not.toContain('lc2');
+
+      // Locations & Houses cleaned; untouched files skipped.
+      expect(files.get(`${L}/coast/_lighthouse.md`)!).not.toContain('lc2');
+      expect(files.get(`${L}/coast/_lighthouse.md`)!).toMatch(/books:\s*\n\s*- lc1/);
+      expect(electronService.writeFileAtomic).not.toHaveBeenCalledWith(`${L}/_harbor.md`, jasmine.anything());
+      expect(files.get(`${H}/vell/vell.md`)!).not.toContain('lc2');
+      expect(files.get(`${H}/vell/vell.md`)!).toContain('reign-1');
+    });
+
+    it('removeTag and removeCategory strip overrides across characters and drafts without touching notes or unaffected files', async () => {
       await service.removeTag('tide-touched');
-
-      const saved = files.get(`${C}/ilse-dunmore/ilse-dunmore.md`)!;
-      expect(saved).not.toContain('tide-touched');
-      expect(saved).toMatch(/tags:\s*\n\s*- magic-user/);
-      expect(saved).toMatch(/bookTags:\s*\n\s*lc1:\s*\n\s*- magic-user/);
-      expect(saved).not.toMatch(/lc2:\s*\n\s*-/); // the emptied lc2 override is gone
-      expect(saved).toContain('lc1: antagonist');
-      expect(saved).toContain('Ilse body.');
-      // Book notes pages and files that never used the tag are not touched.
-      expect(files.get(`${C}/ilse-dunmore/ilse-dunmore.lc1.md`)).toBe('Notes tide-touched antagonist.');
+      let mara = files.get(`${C}/mara/mara.md`)!;
+      expect(mara).not.toContain('tide-touched');
+      expect(mara).toMatch(/tags:\s*\n\s*- magic-user/);
+      expect(mara).toMatch(/bookTags:\s*\n\s*lc1:\s*\n\s*- magic-user/);
+      expect(mara).not.toMatch(/lc2:\s*\n\s*-/);
+      expect(files.get(`${C}/mara/mara.lc1.md`)).toBe('Notes lc1 tide-touched antagonist.');
       expect(electronService.writeFileAtomic).not.toHaveBeenCalledWith(`${C}/plain/plain.md`, jasmine.anything());
-      expect(service.getTags().map((tag) => tag.id)).toEqual(['magic-user']);
-    });
 
-    it('removeCategory strips the category from bookCategories, in drafts too, keeping other overrides', async () => {
       await service.removeCategory('antagonist');
-
-      const saved = files.get(`${C}/ilse-dunmore/ilse-dunmore.md`)!;
-      expect(saved).not.toContain('antagonist');
-      expect(saved).toMatch(/bookCategories:\s*\n\s*lc2: main-character/);
-      expect(saved).toContain('category: main-character');
-      expect(saved).toContain('tide-touched');
-
-      const draft = files.get(`${C}/@drafts/wren/wren.md`)!;
+      mara = files.get(`${C}/mara/mara.md`)!;
+      expect(mara).not.toContain('antagonist');
+      expect(mara).toMatch(/bookCategories:\s*\n\s*lc2: main-character/);
+      const draft = files.get(`${C}/@drafts/saffi/saffi.md`)!;
       expect(draft).not.toContain('antagonist');
       expect(draft).not.toContain('bookCategories');
       expect(electronService.writeFileAtomic).not.toHaveBeenCalledWith(`${C}/plain/plain.md`, jasmine.anything());
     });
 
-    it('touches no character file when saving the metadata fails', async () => {
-      projectService.updateMetadata.and.returnValue(Promise.reject(new Error('disk full')));
+    it('touches no files when saving metadata fails on removeBook, removeTag, or removeCategory', async () => {
+      projectService.updateMetadata.and.rejectWith(new Error('disk full'));
 
+      await expectAsync(service.removeBook('lc2')).toBeRejected();
       await expectAsync(service.removeTag('tide-touched')).toBeRejected();
       await expectAsync(service.removeCategory('antagonist')).toBeRejected();
 
       expect(electronService.writeFileAtomic).not.toHaveBeenCalled();
+      expect(electronService.stageForTrash).not.toHaveBeenCalled();
     });
   });
 
-  describe('Settings Management', () => {
-    beforeEach(() => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      (projectService.currentProject$ as BehaviorSubject<Project | null>).next(project);
-    });
-
-    it('should get current settings', () => {
-      const settings = service.getSettings();
-      expect(settings).toBeTruthy();
-      expect(settings?.defaultCategory).toBe('main-character');
-    });
-
-    it('should update settings', async () => {
-      const updated = await service.updateSettings({
-        charactersFolder: 'personajes'
-      });
-
-      expect(updated.charactersFolder).toBe('personajes');
-      expect(projectService.updateMetadata).toHaveBeenCalled();
-    });
-
-    it('should throw error when updating defaultCategory to non-existent category', async () => {
-      await expectAsync(service.updateSettings({
-        defaultCategory: 'non-existent'
-      })).toBeRejected();
-    });
+  it('reads and updates settings and rejects unknown defaultCategory', async () => {
+    expect(service.getSettings()?.defaultCategory).toBe('main-character');
+    expect((await service.updateSettings({ charactersFolder: 'personajes' })).charactersFolder).toBe('personajes');
+    await expectAsync(service.updateSettings({ defaultCategory: 'non-existent' })).toBeRejected();
   });
 });

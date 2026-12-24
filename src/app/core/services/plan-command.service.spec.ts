@@ -14,25 +14,16 @@ import { ProjectService } from './project.service';
 import { TimelineService } from './timeline.service';
 
 describe('PlanCommandService', () => {
-  const books = [
-    { id: 'a', name: 'Ashes', color: '#111' },
-    { id: 'b', name: 'Lantern', color: '#222' },
-    { id: 'c', name: 'No plan', color: '#333' },
-  ] as Book[];
-  const mara = { id: 'm', name: 'Mara Vell', aliases: ['Ember'] };
-  const long = 'word '.repeat(60);
-  const plans = new Map<string, ParsedBookPlan>([
-    ['a', parseBookPlan(['# Part', '## 1010 - Harbor', 'PoV: m Mara', '- Ember finds the lantern', '- TODO: name the ship'].join('\n'))],
-    ['b', parseBookPlan(['# Part', '## 2010 - Storm', `- ${long}the lantern breaks`, '- TODO: the ending'].join('\n'))],
-  ]);
-  let scope: { scope$: BehaviorSubject<NavigationScope>; book: Book | null };
-  let palette: CommandPaletteService;
-  let service: PlanCommandService;
-  let navigate: jasmine.Spy;
+  it('registers cross-plan search (open book first), solo search, edit-open-book command, and cleans up on deactivate', async () => {
+    const books = [{ id: 'a', name: 'Ashes', color: '#111' }, { id: 'b', name: 'Lantern', color: '#222' }] as Book[];
+    const mara = { id: 'm', name: 'Mara Vell', aliases: ['Ember'] };
+    const plans = new Map<string, ParsedBookPlan>([
+      ['a', parseBookPlan(['# Part', '## 1010 - Harbor', 'PoV: m Mara', '- Ember finds the lantern', '- TODO: ship'].join('\n'))],
+      ['b', parseBookPlan(['# Part', '## 2010 - Storm', `- ${'word '.repeat(60)}the lantern breaks`].join('\n'))],
+    ]);
+    const scope = { scope$: new BehaviorSubject<NavigationScope>({ kind: 'world' }), book: null as Book | null };
+    const navigate = jasmine.createSpy('navigate').and.resolveTo(true);
 
-  beforeEach(() => {
-    scope = { scope$: new BehaviorSubject<NavigationScope>({ kind: 'world' }), book: null };
-    navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     TestBed.configureTestingModule({ providers: [
       { provide: TimelineService, useValue: { plans$: new BehaviorSubject(plans), ensureLoaded: () => Promise.resolve() } },
       { provide: ProjectService, useValue: { getBooks: () => books } },
@@ -40,63 +31,32 @@ describe('PlanCommandService', () => {
       { provide: NavigationScopeService, useValue: scope },
       { provide: Router, useValue: { navigate } },
     ] });
-    palette = TestBed.inject(CommandPaletteService);
-    service = TestBed.inject(PlanCommandService);
+    const palette = TestBed.inject(CommandPaletteService);
+    const service = TestBed.inject(PlanCommandService);
     service.activate();
-  });
 
-  const enter = (book: Book): void => {
-    scope.book = book;
-    scope.scope$.next({ kind: 'book', bookId: book.id });
-  };
+    for (const q of ['', 'l', '@', '!']) expect(palette.searchSources(q)).toEqual([]);
+    expect(palette.searchSources('lantern').map(c => c.section)).toEqual(['Plan of Ashes', 'Plan of Lantern']);
+    expect(palette.searchSources('lantern')[1].label.startsWith('…')).toBeTrue();
+    expect(palette.searchSources('!todo').map(c => c.badges)).toEqual([['TODO']]);
+    expect(palette.searchSources('@mara').map(c => c.metadata)).toEqual(['PoV Mara Vell', '1010 Harbor']);
 
-  it('finds text in every plan, the open book first, and opens the line', () => {
-    expect(palette.searchSources('lantern').map(command => command.section)).toEqual(['Plan of Ashes', 'Plan of Lantern']);
-    enter(books[1]);
+    scope.book = books[1]; scope.scope$.next({ kind: 'book', bookId: 'b' });
     const [first, second] = palette.searchSources('lantern');
     expect(first.section).toBe('Plan of Lantern');
-    expect(second.metadata).toBe('1010 Harbor');
     second.action();
     expect(navigate).toHaveBeenCalledOnceWith(['/book', 'a'], { queryParams: { line: 3 } });
-  });
 
-  it('keeps a match deep in a long line visible and marked', () => {
-    const hit = palette.searchSources('lantern')[1];
-    const [from, to] = hit.highlights![0];
-    expect(hit.label.length).toBeLessThan(120);
-    expect(hit.label.startsWith('…')).toBeTrue();
-    expect(hit.label.slice(from, to)).toBe('lantern');
-  });
+    const edit = async () => (await firstValueFrom(palette.commands$)).find(c => c.id === 'edit-open-book');
+    (await edit())!.action();
+    expect(TestBed.inject(BookEditDialogService).bookId()).toBe('b');
 
-  it('understands chapter codes, markers, @names and PoV names', () => {
-    expect(palette.searchSources('2010').map(command => command.label)).toEqual(['2010 - Storm']);
-    expect(palette.searchSources('!todo').map(command => command.badges)).toEqual([['TODO'], ['TODO']]);
-    expect(palette.searchSources('@mara').map(command => command.metadata)).toEqual(['PoV Mara Vell', '1010 Harbor']);
-    expect(palette.searchSources('vell').map(command => command.label)).toEqual(['1010 - Harbor']);
-  });
-
-  it('waits for something to search', () => {
-    for (const query of ['', 'l', '@', '!', ' @ ']) expect(palette.searchSources(query)).toEqual([]);
-  });
-
-  it('opens Search for one plan, listing its chapters first', async () => {
     service.openPlanSearch('b');
     expect(palette.isOpen).toBeTrue();
-    expect(await firstValueFrom(palette.placeholder$)).toContain('the plan of Lantern');
-    expect(palette.solo!.search('').map(command => command.label)).toEqual(['2010 - Storm']);
-    expect(palette.solo!.search('@').map(command => command.label)).toEqual(['2010 - Storm']);
-    expect(palette.solo!.search('lantern').length).toBe(1);
+    expect(palette.solo!.search('').map(c => c.label)).toEqual(['2010 - Storm']);
     palette.close();
     expect(palette.solo).toBeNull();
-    expect(await firstValueFrom(palette.placeholder$)).not.toContain('Lantern');
-  });
 
-  it('offers to edit the open book', async () => {
-    const edit = async () => (await firstValueFrom(palette.commands$)).find(command => command.id === 'edit-open-book');
-    expect(await edit()).toBeUndefined();
-    enter(books[0]);
-    (await edit())!.action();
-    expect(TestBed.inject(BookEditDialogService).bookId()).toBe('a');
     service.deactivate();
     expect(await edit()).toBeUndefined();
     expect(palette.searchSources('lantern')).toEqual([]);

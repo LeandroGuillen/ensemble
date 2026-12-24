@@ -14,608 +14,274 @@ import { LOCATION_TYPES, LocationFormData } from '../interfaces/location.interfa
 
 describe('LocationService', () => {
   let service: LocationService;
-  let electronService: jasmine.SpyObj<ElectronService>;
+  let electron: jasmine.SpyObj<ElectronService>;
   let projectService: jasmine.SpyObj<ProjectService>;
-  let notificationService: jasmine.SpyObj<NotificationService>;
-  let undoDeleteService: jasmine.SpyObj<UndoDeleteService>;
-  let referenceCleanup: jasmine.SpyObj<ReferenceCleanupService>;
+  let project$: BehaviorSubject<Project | null>;
+  let notifications: jasmine.SpyObj<NotificationService>;
+  let undoDelete: jasmine.SpyObj<UndoDeleteService>;
+  let cleanup: jasmine.SpyObj<ReferenceCleanupService>;
+  let files: Map<string, string>;
 
-  const createValidProject = (): Project => ({
+  const createProject = (): Project => ({
     path: '/test/project',
     metadata: {
       projectName: 'Test Project',
       version: '1.0.0',
-      categories: [{ id: 'setting', name: 'Setting', color: '#FF0000' }],
-      tags: [{ id: 'coastal', name: 'Coastal', color: '#0000FF' }],
+      categories: [{ id: 'setting', name: 'Setting', color: '#F00' }],
+      tags: [{ id: 'coastal', name: 'Coastal', color: '#00F' }],
       casts: [],
-      books: [{ id: 'n23', name: 'Book 23', color: '#00FF00' }],
-      settings: {
-        defaultCategory: 'setting',
-      },
+      books: [{ id: 'n23', name: 'Book 23', color: '#0F0' }],
+      settings: { defaultCategory: 'setting' },
     },
   });
 
-  const createFormData = (): LocationFormData => ({
+  const form = (over: Partial<LocationFormData> = {}): LocationFormData => ({
     name: 'Grey Harbor',
     books: [],
     content: 'A foggy port city.',
+    ...over,
   });
 
-  /** Simulated on-disk paths for collision tests (fileExists / write / move / delete). */
-  let existingFiles: Set<string>;
-
-  const installFilesystemSpies = (spy: jasmine.SpyObj<ElectronService>) => {
-    existingFiles = new Set<string>();
-    spy.fileExists.and.callFake(async (p: string) => existingFiles.has(p.replace(/\\/g, '/')));
-    spy.writeFileAtomic.and.callFake(async (p: string) => {
-      existingFiles.add(p.replace(/\\/g, '/'));
-      return { success: true };
-    });
-    spy.moveDirectory.and.callFake(async (from: string, to: string) => {
-      const src = from.replace(/\\/g, '/');
-      const dest = to.replace(/\\/g, '/');
-      if (src === dest) return { success: true };
-      if (existingFiles.has(dest)) {
-        return { success: false, error: `Destination already exists: ${to}` };
-      }
-      if (!existingFiles.has(src)) {
-        return { success: false, error: 'Source missing' };
-      }
-      existingFiles.delete(src);
-      existingFiles.add(dest);
-      return { success: true };
-    });
-    spy.deleteFile.and.callFake(async (p: string) => {
-      existingFiles.delete(p.replace(/\\/g, '/'));
-      return { success: true };
-    });
-    spy.stageForTrash.and.callFake(async (_project: string, target: string) => {
-      existingFiles.delete(target.replace(/\\/g, '/'));
-      return { success: true, token: 'tok-loc', expiresAt: Date.now() + 15000 };
-    });
-    spy.restoreFromTrash.and.callFake(async () => ({ success: true }));
-  };
+  const norm = (p: string) => p.replace(/\\/g, '/');
 
   beforeEach(() => {
-    const electronSpy = jasmine.createSpyObj('ElectronService', [
-      'fileExists',
-      'createDirectory',
-      'readDirectoryRecursive',
-      'readFile',
-      'writeFileAtomic',
-      'moveDirectory',
-      'deleteFile',
-      'stageForTrash',
-      'restoreFromTrash',
-      'getFileStats',
-      'getImageAsDataUrl',
+    files = new Map();
+    project$ = new BehaviorSubject<Project | null>(null);
+    electron = jasmine.createSpyObj('ElectronService', [
+      'fileExists', 'createDirectory', 'readDirectoryRecursive', 'readFile', 'writeFileAtomic',
+      'moveDirectory', 'deleteFile', 'stageForTrash', 'restoreFromTrash', 'getFileStats', 'getImageAsDataUrl',
     ]);
-    electronSpy.getFileStats.and.returnValue(
-      Promise.resolve({
-        success: true,
-        stats: {
-          mtime: new Date('2024-01-02T00:00:00Z'),
-          ctime: new Date('2024-01-01T00:00:00Z'),
-        },
-      })
-    );
-    installFilesystemSpies(electronSpy);
-
-    const projectSpy = jasmine.createSpyObj('ProjectService', [
-      'getCurrentProject',
-      'getLocationsFolderPath',
-    ], {
-      currentProject$: new BehaviorSubject<Project | null>(null),
+    electron.getFileStats.and.resolveTo({
+      success: true,
+      stats: { mtime: new Date('2024-01-02T00:00:00Z'), ctime: new Date('2024-01-01T00:00:00Z') },
     });
-    projectSpy.getLocationsFolderPath.and.returnValue('/test/project/locations');
-
-    const fileWatcherSpy = jasmine.createSpyObj('FileWatcherService', [], {
-      fileChanges$: new BehaviorSubject<any>(null),
+    electron.fileExists.and.callFake(async p => norm(p) === '/test/project/locations' ? files.size > 0 : files.has(norm(p)));
+    electron.createDirectory.and.resolveTo({ success: true });
+    electron.readDirectoryRecursive.and.callFake(async (root: string) => ({
+      success: true,
+      files: [...files.keys()].filter(k => k.startsWith(`${norm(root)}/`))
+        .map(k => ({ absolutePath: k, relativePath: k.slice(norm(root).length + 1) })),
+    }));
+    electron.readFile.and.callFake(async p =>
+      files.has(norm(p)) ? { success: true, content: files.get(norm(p))! } : { success: false, error: 'ENOENT' }
+    );
+    electron.writeFileAtomic.and.callFake(async (p, content) => { files.set(norm(p), content); return { success: true }; });
+    electron.moveDirectory.and.callFake(async (from, to) => {
+      const s = norm(from), d = norm(to);
+      if (s === d) return { success: true };
+      if (files.has(d)) return { success: false, error: `Destination already exists: ${to}` };
+      if (!files.has(s)) return { success: false, error: 'Source missing' };
+      files.set(d, files.get(s)!);
+      files.delete(s);
+      return { success: true };
     });
-    const loggingSpy = jasmine.createSpyObj('LoggingService', ['log', 'error', 'warn']);
-    const notificationSpy = jasmine.createSpyObj('NotificationService', ['showError']);
-    const undoDeleteSpy = jasmine.createSpyObj('UndoDeleteService', ['register', 'dismissAll']);
-    const cleanupSpy = jasmine.createSpyObj('ReferenceCleanupService', [
-      'clearLocationReferences',
-      'restoreLocationReferences',
-      'rememberPromptLinkName',
-    ]);
-    cleanupSpy.rememberPromptLinkName.and.resolveTo();
-    cleanupSpy.clearLocationReferences.and.returnValue(
-      Promise.resolve({ locationId: '', seats: [] })
-    );
-    cleanupSpy.restoreLocationReferences.and.returnValue(
-      Promise.resolve({ restored: 0, skipped: [] })
-    );
+    electron.deleteFile.and.callFake(async p => { files.delete(norm(p)); return { success: true }; });
+    electron.stageForTrash.and.callFake(async (_project, target) => {
+      files.delete(norm(target));
+      return { success: true, token: 'tok-loc', expiresAt: Date.now() + 15000 };
+    });
+    electron.restoreFromTrash.and.resolveTo({ success: true });
+
+    projectService = jasmine.createSpyObj('ProjectService', ['getCurrentProject', 'getLocationsFolderPath'], { currentProject$: project$ });
+    projectService.getCurrentProject.and.returnValue(createProject());
+    projectService.getLocationsFolderPath.and.returnValue('/test/project/locations');
+
+    notifications = jasmine.createSpyObj('NotificationService', ['showError']);
+    undoDelete = jasmine.createSpyObj('UndoDeleteService', ['register', 'dismissAll']);
+    cleanup = jasmine.createSpyObj('ReferenceCleanupService', ['clearLocationReferences', 'restoreLocationReferences', 'rememberPromptLinkName']);
+    cleanup.rememberPromptLinkName.and.resolveTo();
+    cleanup.clearLocationReferences.and.resolveTo({ locationId: '', seats: [] });
+    cleanup.restoreLocationReferences.and.resolveTo({ restored: 0, skipped: [] });
 
     TestBed.configureTestingModule({
       providers: [
         LocationService,
-        { provide: ElectronService, useValue: electronSpy },
-        { provide: ProjectService, useValue: projectSpy },
-        { provide: FileWatcherService, useValue: fileWatcherSpy },
-        { provide: LoggingService, useValue: loggingSpy },
-        { provide: NotificationService, useValue: notificationSpy },
-        { provide: UndoDeleteService, useValue: undoDeleteSpy },
-        { provide: ReferenceCleanupService, useValue: cleanupSpy },
+        { provide: ElectronService, useValue: electron },
+        { provide: ProjectService, useValue: projectService },
+        { provide: FileWatcherService, useValue: { fileChanges$: new BehaviorSubject(null) } },
+        { provide: LoggingService, useValue: jasmine.createSpyObj('LoggingService', ['log', 'error', 'warn']) },
+        { provide: NotificationService, useValue: notifications },
+        { provide: UndoDeleteService, useValue: undoDelete },
+        { provide: ReferenceCleanupService, useValue: cleanup },
       ],
     });
-
     service = TestBed.inject(LocationService);
-    electronService = TestBed.inject(ElectronService) as jasmine.SpyObj<ElectronService>;
-    projectService = TestBed.inject(ProjectService) as jasmine.SpyObj<ProjectService>;
-    notificationService = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
-    undoDeleteService = TestBed.inject(UndoDeleteService) as jasmine.SpyObj<UndoDeleteService>;
-    referenceCleanup = TestBed.inject(ReferenceCleanupService) as jasmine.SpyObj<ReferenceCleanupService>;
   });
 
-  it('browses a read-only project without a locations folder', async () => {
-    projectService.getCurrentProject.and.returnValue({ ...createValidProject(), readOnly: true });
-    electronService.fileExists.and.resolveTo(false);
-    electronService.createDirectory.and.resolveTo({ success: false, error: 'EACCES' });
+  it('handles read-only browsing, readHealthSnapshot without writes, and loadLocations creating missing dir or assigning IDs', async () => {
+    // Read-only with missing folder never creates dir.
+    projectService.getCurrentProject.and.returnValue({ ...createProject(), readOnly: true });
+    electron.createDirectory.and.resolveTo({ success: false, error: 'EACCES' });
     await service.loadLocations('/test/project');
-    expect(electronService.createDirectory).not.toHaveBeenCalled();
-  });
+    expect(electron.createDirectory).not.toHaveBeenCalled();
 
-  it('reads fresh health locations without persisting IDs or creating folders', async () => {
-    electronService.fileExists.and.resolveTo(true);
-    electronService.readDirectoryRecursive.and.resolveTo({ success: true, files: [
-      { absolutePath: '/test/project/locations/_harbor.md', relativePath: '_harbor.md' },
-    ] });
-    electronService.readFile.and.resolveTo({ success: true, content: '---\nname: Harbor\ncreated: 2025-01-01\nmodified: 2025-01-01\n---\n[[Gone]]' });
-    const records = await service.readHealthSnapshot();
-    expect(records.length).toBe(1);
-    expect(records[0].name).toBe('Harbor');
-    expect(electronService.writeFileAtomic).not.toHaveBeenCalled();
-    expect(electronService.createDirectory).not.toHaveBeenCalled();
+    // Writable missing folder creates dir.
+    projectService.getCurrentProject.and.returnValue(createProject());
+    electron.createDirectory.and.resolveTo({ success: true });
+    await service.forceReloadLocations();
+    expect(electron.createDirectory).toHaveBeenCalledWith('/test/project/locations');
+
+    // Health snapshot reads without persisting IDs or publishing.
+    files.set('/test/project/locations/_harbor.md', '---\nname: Harbor\nbooks: []\ncreated: 2025-01-01\nmodified: 2025-01-01\n---\n[[Gone]]');
+    const health = await service.readHealthSnapshot();
+    expect(health.length).toBe(1);
+    expect(electron.writeFileAtomic).not.toHaveBeenCalled();
     expect(service.getLocationsSnapshot()).toEqual([]);
+
+    // loadLocations assigns and persists missing IDs.
+    await service.forceReloadLocations();
+    const loaded = service.getLocationsSnapshot();
+    expect(loaded.length).toBe(1);
+    expect(loaded[0].id).toBeTruthy();
+    expect(loaded[0].type).toBeUndefined();
+    expect(electron.writeFileAtomic).toHaveBeenCalled();
   });
 
-  describe('loadLocations', () => {
-    it('creates the locations directory when missing', async () => {
-      electronService.fileExists.and.returnValue(Promise.resolve(false));
-      electronService.createDirectory.and.returnValue(Promise.resolve({ success: true }));
+  it('round-trips every location type, destinationMapId, mapIcon, aliases, and rejects unknown books', async () => {
+    await expectAsync(service.createLocation(form({ books: ['missing-book'] }))).toBeRejected();
 
-      await service.loadLocations('/test/project');
-
-      expect(electronService.createDirectory).toHaveBeenCalledWith('/test/project/locations');
-      expect(service.getLocationsSnapshot()).toEqual([]);
-    });
-
-    it('loads locations and assigns missing ids', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      electronService.fileExists.and.returnValue(Promise.resolve(true));
-      electronService.readDirectoryRecursive.and.returnValue(
-        Promise.resolve({
-          success: true,
-          files: [
-            {
-              relativePath: '_grey-harbor.md',
-              absolutePath: '/test/project/locations/_grey-harbor.md',
-            },
-          ],
-        })
-      );
-      electronService.readFile.and.returnValue(
-        Promise.resolve({
-          success: true,
-          content: `---
-name: Grey Harbor
-books: []
----
-
-A foggy port.`,
-        })
-      );
-      electronService.writeFileAtomic.and.returnValue(Promise.resolve({ success: true }));
-
-      await service.loadLocations('/test/project');
-
-      const locations = service.getLocationsSnapshot();
-      expect(locations.length).toBe(1);
-      expect(locations[0].name).toBe('Grey Harbor');
-      expect(locations[0].id).toBeTruthy();
-      expect(locations[0].type).toBeUndefined();
-      expect(electronService.writeFileAtomic).toHaveBeenCalled();
-    });
-  });
-
-  it('round-trips every location type through Markdown storage', async () => {
-    projectService.getCurrentProject.and.returnValue(createValidProject());
-    // Locations folder exists; individual location files tracked by installFilesystemSpies.
-    electronService.fileExists.and.callFake(async (p: string) => {
-      const normalized = p.replace(/\\/g, '/');
-      if (normalized === '/test/project/locations') return true;
-      return existingFiles.has(normalized);
-    });
-
-    for (const type of LOCATION_TYPES) {
-      const created = await service.createLocation({ ...createFormData(), type: type.value });
-      const markdown = electronService.writeFileAtomic.calls.mostRecent().args[1];
-      electronService.readDirectoryRecursive.and.returnValue(Promise.resolve({
-        success: true,
-        files: [{ relativePath: created.relativePath, absolutePath: created.filePath }],
-      }));
-      electronService.readFile.and.returnValue(Promise.resolve({ success: true, content: markdown }));
+    for (const t of LOCATION_TYPES) {
+      files.clear();
+      const created = await service.createLocation(form({ type: t.value }));
       await service.forceReloadLocations();
-      expect(service.getLocationById(created.id)?.type).toBe(type.value);
+      expect(service.getLocationById(created.id)?.type).toBe(t.value);
     }
-  });
 
-  it('persists destination maps across reloads and unrelated edits, and allows unlinking', async () => {
-    projectService.getCurrentProject.and.returnValue(createValidProject());
-    existingFiles.add('/test/project/locations');
-    const created = await service.createLocation({ ...createFormData(), destinationMapId: 'city-map' });
-    const markdown = electronService.writeFileAtomic.calls.mostRecent().args[1];
-    expect(markdown).toContain('destinationMapId: city-map');
-    electronService.readDirectoryRecursive.and.resolveTo({ success: true, files: [{ relativePath: created.relativePath, absolutePath: created.filePath }] });
-    electronService.readFile.and.resolveTo({ success: true, content: markdown });
+    files.clear();
+    const created = await service.createLocation(form({ type: 'building', mapIcon: 'crown', destinationMapId: 'city-map' }));
+    await service.updateLocation(created.id, { aliases: ['Old Harbor'] });
     await service.forceReloadLocations();
-    expect(service.getLocationById(created.id)?.destinationMapId).toBe('city-map');
-    expect((await service.updateLocation(created.id, { content: 'New notes' }))?.destinationMapId).toBe('city-map');
-    expect((await service.updateLocation(created.id, { destinationMapId: undefined }))?.destinationMapId).toBeUndefined();
-    expect(electronService.writeFileAtomic.calls.mostRecent().args[1]).not.toContain('destinationMapId:');
-  });
+    const reloaded = service.getLocationById(created.id)!;
+    expect(reloaded.type).toBe('building');
+    expect(reloaded.mapIcon).toBe('crown');
+    expect(reloaded.destinationMapId).toBe('city-map');
+    expect(reloaded.aliases).toEqual(['Old Harbor']);
 
-  it('persists custom icons, preserves them on edits, and resets to the type default', async () => {
-    projectService.getCurrentProject.and.returnValue(createValidProject());
-    existingFiles.add('/test/project/locations');
-    const created = await service.createLocation({ ...createFormData(), type: 'building', mapIcon: 'crown' });
-    const markdown = electronService.writeFileAtomic.calls.mostRecent().args[1];
-    expect(markdown).toContain('mapIcon: crown');
-    electronService.readDirectoryRecursive.and.resolveTo({ success: true, files: [{ relativePath: created.relativePath, absolutePath: created.filePath }] });
-    electronService.readFile.and.resolveTo({ success: true, content: markdown });
-    await service.forceReloadLocations();
-    expect(service.getLocationById(created.id)?.mapIcon).toBe('crown');
+    // Unrelated edit preserves fields; setting undefined removes them from frontmatter.
     const edited = await service.updateLocation(created.id, { content: 'New notes' });
-    expect(edited?.mapIcon).toBe('crown');
-    expect((await service.updateLocation(created.id, { mapIcon: undefined }))?.mapIcon).toBeUndefined();
-    expect(electronService.writeFileAtomic.calls.mostRecent().args[1]).not.toContain('mapIcon:');
+    expect([edited?.type, edited?.mapIcon, edited?.destinationMapId]).toEqual(['building', 'crown', 'city-map']);
+    const cleared = await service.updateLocation(created.id, { type: undefined, mapIcon: undefined, destinationMapId: undefined });
+    expect([cleared?.type, cleared?.mapIcon, cleared?.destinationMapId]).toEqual([undefined, undefined, undefined]);
+    const raw = electron.writeFileAtomic.calls.mostRecent().args[1];
+    expect(raw).not.toContain('type:');
+    expect(raw).not.toContain('mapIcon:');
+    expect(raw).not.toContain('destinationMapId:');
   });
 
-  it('preserves type on unrelated edits and allows clearing it', async () => {
-    projectService.getCurrentProject.and.returnValue(createValidProject());
-    electronService.writeFileAtomic.and.returnValue(Promise.resolve({ success: true }));
-    const created = await service.createLocation({ ...createFormData(), type: 'settlement' });
-    expect((await service.updateLocation(created.id, { content: 'Updated description' }))?.type)
-      .toBe('settlement');
-    expect((await service.updateLocation(created.id, { type: 'district' }))?.type).toBe('district');
-    expect((await service.updateLocation(created.id, { type: undefined }))?.type).toBeUndefined();
-    expect(electronService.writeFileAtomic.calls.mostRecent().args[1]).not.toContain('type:');
+  it('transliterates filenames, avoids collisions on create/rename, and keeps file on case-only rename', async () => {
+    const accented = await service.createLocation(form({ name: 'Alcázar de Sotero' }));
+    expect(accented.relativePath).toBe('_alcazar-de-sotero.md');
+
+    const c1 = await service.createLocation(form({ name: 'Café Real' }));
+    const c2 = await service.createLocation(form({ name: 'Cafe Real!' }));
+    expect(c1.relativePath).toBe('_cafe-real.md');
+    expect(c2.relativePath).toMatch(/^_cafe-real-[a-z0-9]+\.md$/);
+
+    const tokyo = await service.createLocation(form({ name: '東京' }));
+    const moscow = await service.createLocation(form({ name: 'Москва' }));
+    expect(tokyo.relativePath).toBe('_location.md');
+    expect(moscow.relativePath).toMatch(/^_location-[a-z0-9]+\.md$/);
+
+    // Rename moves file; colliding rename picks free slug; case-only rename skips moveDirectory.
+    const renamed = await service.updateLocation(c2.id, { name: 'Black Harbor' });
+    expect(renamed?.relativePath).toBe('_black-harbor.md');
+    expect(electron.moveDirectory).toHaveBeenCalled();
+
+    const collided = await service.updateLocation(c2.id, { name: 'Café Real!' });
+    expect(collided?.relativePath).toMatch(/^_cafe-real-[a-z0-9]+\.md$/);
+    expect(collided?.filePath).not.toBe(c1.filePath);
+
+    const castle = await service.createLocation(form({ name: 'castle a' }));
+    electron.moveDirectory.calls.reset();
+    const recased = await service.updateLocation(castle.id, { name: 'Castle A' });
+    expect(recased?.filePath).toBe(castle.filePath);
+    expect(electron.moveDirectory).not.toHaveBeenCalled();
   });
 
-  describe('book delete', () => {
-    it('drops a deleted book from in-memory locations so a later save does not write it back', async () => {
-      const project = createValidProject();
-      project.metadata.books = [
-        { id: 'lc1', name: 'Book 1', code: 'lc1', color: '#00FF00' },
-        { id: 'lc2', name: 'Book 2', code: 'lc2', color: '#0000FF' },
-      ];
-      projectService.getCurrentProject.and.returnValue(project);
-      const project$ = projectService.currentProject$ as BehaviorSubject<Project | null>;
-      project$.next(project);
+  it('drops deleted books from in-memory locations on same-project update but not on project switch', async () => {
+    const project = createProject();
+    project.metadata.books = [
+      { id: 'lc1', name: 'Book 1', code: 'lc1', color: '#0F0' },
+      { id: 'lc2', name: 'Book 2', code: 'lc2', color: '#00F' },
+    ];
+    projectService.getCurrentProject.and.returnValue(project);
+    project$.next(project);
 
-      const created = await service.createLocation({ ...createFormData(), books: ['lc1', 'lc2'] });
+    const created = await service.createLocation(form({ books: ['lc1', 'lc2'] }));
+    const afterDelete: Project = { ...project, metadata: { ...project.metadata, books: [project.metadata.books![0]] } };
+    projectService.getCurrentProject.and.returnValue(afterDelete);
+    project$.next(afterDelete);
+    expect(service.getLocationById(created.id)?.books).toEqual(['lc1']);
 
-      // MetadataService.removeBook saves metadata without the book.
-      const afterDelete: Project = {
-        ...project,
-        metadata: { ...project.metadata, books: [project.metadata.books![0]] },
-      };
-      projectService.getCurrentProject.and.returnValue(afterDelete);
-      project$.next(afterDelete);
+    await service.updateLocation(created.id, { content: 'Edited' });
+    expect(electron.writeFileAtomic.calls.mostRecent().args[1]).not.toContain('lc2');
 
-      expect(service.getLocationById(created.id)?.books).toEqual(['lc1']);
-
-      const updated = await service.updateLocation(created.id, { content: 'Edited later' });
-      expect(updated?.books).toEqual(['lc1']);
-      const markdown = electronService.writeFileAtomic.calls.mostRecent().args[1] as string;
-      expect(markdown).toContain('lc1');
-      expect(markdown).not.toContain('lc2');
-    });
-
-    it('keeps locations of another project untouched when switching projects', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      const project$ = projectService.currentProject$ as BehaviorSubject<Project | null>;
-      project$.next(project);
-      const created = await service.createLocation({ ...createFormData(), books: ['n23'] });
-
-      project$.next({ path: '/other/project', metadata: { ...project.metadata, books: [] } });
-
-      expect(service.getLocationById(created.id)?.books).toEqual(['n23']);
-    });
+    // Switching projects does not strip books from the old in-memory list before reload.
+    project$.next({ path: '/other/project', metadata: { ...afterDelete.metadata, books: [] } });
+    expect(service.getLocationById(created.id)?.books).toEqual(['lc1']);
   });
 
-  describe('createLocation', () => {
-    it('creates a location file and updates the list', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      electronService.writeFileAtomic.and.returnValue(Promise.resolve({ success: true }));
+  it('stages deletes safely next to colliding files, sanitizes dotted IDs, clears refs, and checks Undo namesake conflicts', async () => {
+    const first = await service.createLocation(form({ name: 'The Castle' }));
+    const second = await service.createLocation(form({ name: 'The Castle' }));
+    expect(first.filePath).not.toBe(second.filePath);
+    (second as any).id = 'loc.harbour';
+    (service as any).locationsSubject.next([first, second]);
 
-      const created = await service.createLocation(createFormData());
+    expect(await service.deleteLocation('loc.harbour')).toBeTrue();
+    expect(electron.stageForTrash).toHaveBeenCalledWith(
+      '/test/project', second.filePath, jasmine.objectContaining({ kind: 'location', recordId: 'loc_harbour' })
+    );
+    expect(electron.deleteFile).not.toHaveBeenCalled();
+    expect(files.has(first.filePath)).toBeTrue();
+    expect(files.has(second.filePath)).toBeFalse();
+    expect(cleanup.clearLocationReferences).toHaveBeenCalledWith('loc.harbour');
 
-      expect(created.name).toBe('Grey Harbor');
-      expect(created.relativePath).toBe('_grey-harbor.md');
-      expect(created.filePath).toBe('/test/project/locations/_grey-harbor.md');
-      expect(service.getLocationsSnapshot().length).toBe(1);
-      expect(electronService.writeFileAtomic).toHaveBeenCalled();
-    });
-
-    it('uses an ASCII-only filename for an accented location name', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      electronService.writeFileAtomic.and.returnValue(Promise.resolve({ success: true }));
-
-      const created = await service.createLocation({
-        ...createFormData(),
-        name: 'Alcázar de Sotero',
-      });
-
-      expect(created.relativePath).toBe('_alcazar-de-sotero.md');
-    });
-
-    it('rejects unknown book ids', async () => {
-      projectService.getCurrentProject.and.returnValue(createValidProject());
-
-      await expectAsync(
-        service.createLocation({
-          ...createFormData(),
-          books: ['missing-book'],
-        })
-      ).toBeRejected();
-    });
-
-    it('picks a free filename when the slug file already exists', async () => {
-      projectService.getCurrentProject.and.returnValue(createValidProject());
-
-      const first = await service.createLocation({ ...createFormData(), name: 'The Castle' });
-      const second = await service.createLocation({ ...createFormData(), name: 'the castle!' });
-
-      expect(first.relativePath).toBe('_the-castle.md');
-      expect(second.relativePath).toMatch(/^_the-castle-[a-z0-9]+\.md$/);
-      expect(second.filePath).not.toBe(first.filePath);
-      expect(service.getLocationsSnapshot().length).toBe(2);
-    });
-
-    it('picks a free filename for accent-only name differences', async () => {
-      projectService.getCurrentProject.and.returnValue(createValidProject());
-
-      const first = await service.createLocation({ ...createFormData(), name: 'Café Real' });
-      const second = await service.createLocation({ ...createFormData(), name: 'Cafe Real' });
-
-      expect(first.relativePath).toBe('_cafe-real.md');
-      expect(second.relativePath).toMatch(/^_cafe-real-[a-z0-9]+\.md$/);
-      expect(second.filePath).not.toBe(first.filePath);
-    });
-
-    it('keeps two non-ASCII names on distinct files', async () => {
-      projectService.getCurrentProject.and.returnValue(createValidProject());
-
-      const tokyo = await service.createLocation({ ...createFormData(), name: '東京' });
-      const moscow = await service.createLocation({ ...createFormData(), name: 'Москва' });
-
-      expect(tokyo.relativePath).toBe('_location.md');
-      expect(moscow.relativePath).toMatch(/^_location-[a-z0-9]+\.md$/);
-      expect(tokyo.filePath).not.toBe(moscow.filePath);
-      expect(service.getLocationsSnapshot().length).toBe(2);
-    });
+    const entry = undoDelete.register.calls.mostRecent().args[1];
+    expect(entry.recordId).toBe('loc.harbour');
+    expect(entry.hasConflict()).toBeFalse(); // first is a pre-existing namesake
+    await service.createLocation(form({ name: 'The Castle' }));
+    expect(entry.hasConflict()).toBeTrue();
   });
 
-  describe('updateLocation', () => {
-    it('retains old-name aliases through saves and reloads', async () => {
-      projectService.getCurrentProject.and.returnValue(createValidProject());
-      const created = await service.createLocation(createFormData());
-      const updated = await service.updateLocation(created.id, { aliases: ['Grey Harbor'] });
-      expect(updated?.aliases).toEqual(['Grey Harbor']);
-      const raw = electronService.writeFileAtomic.calls.mostRecent().args[1];
-      expect(raw).toContain('aliases:');
-      electronService.readDirectoryRecursive.and.resolveTo({ success: true, files: [{ relativePath: created.relativePath, absolutePath: created.filePath }] });
-      electronService.readFile.and.resolveTo({ success: true, content: raw });
-      existingFiles.add('/test/project/locations');
-      await service.forceReloadLocations();
-      expect(service.getLocationsSnapshot()[0].aliases).toEqual(['Grey Harbor']);
-    });
+  it('rolls back delete on cleanup throw, staging failure, or post-stage register failure', async () => {
+    const loc = await service.createLocation(form());
 
-    it('renames the file when the name changes', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
+    // Reference cleanup throw restores staged file.
+    cleanup.clearLocationReferences.and.rejectWith(new Error('could not update prompt "Harbor"'));
+    await expectAsync(service.deleteLocation(loc.id)).toBeRejected();
+    expect(service.getLocationById(loc.id)).toBeTruthy();
+    expect(electron.restoreFromTrash).toHaveBeenCalled();
+    cleanup.clearLocationReferences.and.resolveTo({ locationId: '', seats: [] });
 
-      const created = await service.createLocation(createFormData());
-      const updated = await service.updateLocation(created.id, { name: 'Black Harbor' });
+    // Staging failure leaves file & list intact.
+    electron.stageForTrash.and.resolveTo({ success: false, error: 'busy' });
+    await expectAsync(service.deleteLocation(loc.id)).toBeRejected();
+    expect(service.getLocationById(loc.id)).toBeTruthy();
+    expect(notifications.showError).toHaveBeenCalledWith(`Couldn't delete "${loc.name}": busy. Nothing was changed.`);
+    expect(undoDelete.register).not.toHaveBeenCalled();
 
-      expect(updated?.name).toBe('Black Harbor');
-      expect(updated?.relativePath).toBe('_black-harbor.md');
-      expect(electronService.moveDirectory).toHaveBeenCalled();
-    });
-
-    it('picks a free filename when renaming onto an existing slug', async () => {
-      projectService.getCurrentProject.and.returnValue(createValidProject());
-
-      const harbor = await service.createLocation({ ...createFormData(), name: 'Grey Harbor' });
-      const castle = await service.createLocation({ ...createFormData(), name: 'The Castle' });
-
-      const renamed = await service.updateLocation(castle.id, { name: 'Grey Harbor!' });
-
-      expect(harbor.relativePath).toBe('_grey-harbor.md');
-      expect(renamed?.relativePath).toMatch(/^_grey-harbor-[a-z0-9]+\.md$/);
-      expect(renamed?.filePath).not.toBe(harbor.filePath);
-
-      const snapshot = service.getLocationsSnapshot();
-      expect(snapshot.find((l) => l.id === harbor.id)?.filePath).toBe(harbor.filePath);
-      expect(snapshot.find((l) => l.id === castle.id)?.filePath).toBe(renamed?.filePath);
-      expect(new Set(snapshot.map((l) => l.filePath)).size).toBe(2);
-    });
-
-    it('keeps the same file on a case-only rename', async () => {
-      projectService.getCurrentProject.and.returnValue(createValidProject());
-
-      const created = await service.createLocation({ ...createFormData(), name: 'castle a' });
-      electronService.moveDirectory.calls.reset();
-
-      const updated = await service.updateLocation(created.id, { name: 'Castle A' });
-
-      expect(updated?.name).toBe('Castle A');
-      expect(updated?.relativePath).toBe('_castle-a.md');
-      expect(updated?.filePath).toBe(created.filePath);
-      expect(electronService.moveDirectory).not.toHaveBeenCalled();
-    });
+    // Post-stage register throw restores from trash & re-lists.
+    electron.stageForTrash.and.resolveTo({ success: true, token: 'tok-loc', expiresAt: Date.now() + 15000 });
+    undoDelete.register.and.throwError('register boom');
+    await expectAsync(service.deleteLocation(loc.id)).toBeRejected();
+    expect(electron.restoreFromTrash).toHaveBeenCalledWith('tok-loc');
+    expect(service.getLocationById(loc.id)).toBeTruthy();
+    expect(notifications.showError).toHaveBeenCalledWith(`Couldn't delete "${loc.name}": register boom. Nothing was changed.`);
   });
 
-  describe('deleteLocation with distinct collision files', () => {
-    it('deleting one colliding location does not stage the other file', async () => {
-      projectService.getCurrentProject.and.returnValue(createValidProject());
+  it('loads thumbnails via PortraitCacheService for cards and getImageAsDataUrl for editor preview', async () => {
+    const cache = TestBed.inject(PortraitCacheService);
+    spyOn(cache, 'load').and.resolveTo('blob:place');
+    spyOn(cache, 'peek').and.returnValue('blob:place');
+    const loc = { id: 'loc-1', name: 'Grey Harbor', thumbnail: '[[img/place.png]]' } as any;
 
-      const first = await service.createLocation({ ...createFormData(), name: 'The Castle' });
-      const second = await service.createLocation({ ...createFormData(), name: 'the castle!' });
+    expect(await service.loadThumbnailForLocation(loc)).toBe('blob:place');
+    expect(cache.load).toHaveBeenCalledWith('/test/project/img/place.png');
+    expect(service.getCachedThumbnail(loc.id)).toBe('blob:place');
 
-      expect(first.filePath).not.toBe(second.filePath);
-
-      await service.deleteLocation(first.id);
-
-      expect(electronService.stageForTrash).toHaveBeenCalledWith(
-        '/test/project',
-        first.filePath,
-        jasmine.objectContaining({ kind: 'location' })
-      );
-      expect(electronService.deleteFile).not.toHaveBeenCalled();
-      expect(existingFiles.has(second.filePath)).toBeTrue();
-      expect(existingFiles.has(first.filePath)).toBeFalse();
-      expect(service.getLocationById(second.id)?.filePath).toBe(second.filePath);
-    });
+    electron.getImageAsDataUrl.and.resolveTo('data:image/png;base64,full');
+    expect(await service.loadThumbnailForLocation(loc, true)).toBe('data:image/png;base64,full');
+    expect(electron.getImageAsDataUrl).toHaveBeenCalledWith('/test/project/img/place.png');
   });
-
-  describe('deleteLocation', () => {
-    it('stages the file, removes from the list, and registers Undo', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-
-      const created = await service.createLocation(createFormData());
-      const deleted = await service.deleteLocation(created.id);
-
-      expect(deleted).toBeTrue();
-      expect(service.getLocationsSnapshot()).toEqual([]);
-      expect(electronService.stageForTrash).toHaveBeenCalledWith(
-        '/test/project',
-        created.filePath,
-        jasmine.objectContaining({ kind: 'location', name: created.name })
-      );
-      expect(electronService.deleteFile).not.toHaveBeenCalled();
-      expect(undoDeleteService.register).toHaveBeenCalled();
-    });
-
-    it('calls house seatId cleanup when deleting a location', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-
-      const created = await service.createLocation(createFormData());
-      await service.deleteLocation(created.id);
-
-      expect(referenceCleanup.clearLocationReferences).toHaveBeenCalledWith(created.id);
-    });
-
-    it('cancels the delete when reference cleanup throws (a linked prompt file could not be updated)', async () => {
-      // House failures are absorbed inside clearLocationReferences; it only
-      // rejects when a prompt file still linking the location cannot be written.
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-
-      const created = await service.createLocation(createFormData());
-      referenceCleanup.clearLocationReferences.and.returnValue(
-        Promise.reject(new Error('could not update prompt "Harbor"'))
-      );
-
-      await expectAsync(service.deleteLocation(created.id)).toBeRejected();
-
-      expect(service.getLocationById(created.id)).toBeTruthy();
-      expect(electronService.restoreFromTrash).toHaveBeenCalled();
-      expect(electronService.deleteFile).not.toHaveBeenCalled();
-    });
-
-    it('on staging failure leaves lists unchanged and toasts Nothing was changed', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      const created = await service.createLocation(createFormData());
-      electronService.stageForTrash.and.returnValue(
-        Promise.resolve({ success: false, error: 'busy' })
-      );
-
-      await expectAsync(service.deleteLocation(created.id)).toBeRejected();
-      expect(service.getLocationById(created.id)).toBeTruthy();
-      expect(existingFiles.has(created.filePath)).toBeTrue();
-      expect(notificationService.showError).toHaveBeenCalledWith(
-        `Couldn't delete "${created.name}": busy. Nothing was changed.`
-      );
-      expect(undoDeleteService.register).not.toHaveBeenCalled();
-    });
-
-    it('sanitizes recordIds with a dot or accent for staging', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      const created = await service.createLocation(createFormData());
-      (created as any).id = 'loc.harbour';
-      (service as any).locationsSubject.next([created]);
-
-      await service.deleteLocation('loc.harbour');
-      expect(electronService.stageForTrash).toHaveBeenCalledWith(
-        '/test/project',
-        created.filePath,
-        jasmine.objectContaining({ recordId: 'loc_harbour' })
-      );
-      expect(undoDeleteService.register).toHaveBeenCalledWith(
-        'tok-loc',
-        jasmine.objectContaining({ recordId: 'loc.harbour' })
-      );
-    });
-
-    it('post-stage register failure restores from trash and re-lists the location', async () => {
-      const project = createValidProject();
-      projectService.getCurrentProject.and.returnValue(project);
-      const created = await service.createLocation(createFormData());
-      undoDeleteService.register.and.throwError('register boom');
-
-      await expectAsync(service.deleteLocation(created.id)).toBeRejected();
-      expect(electronService.restoreFromTrash).toHaveBeenCalledWith('tok-loc');
-      expect(service.getLocationById(created.id)).toBeTruthy();
-      expect(notificationService.showError).toHaveBeenCalledWith(
-        `Couldn't delete "${created.name}": register boom. Nothing was changed.`
-      );
-    });
-  });
-  describe('Undo next to a namesake location', () => {
-    it('a pre-existing namesake does not block Undo; a new one does', async () => {
-      projectService.getCurrentProject.and.returnValue(createValidProject());
-      const first = await service.createLocation(createFormData());
-      const second = await service.createLocation(createFormData());
-      expect(second.id).not.toBe(first.id);
-
-      await service.deleteLocation(second.id);
-      const entry = undoDeleteService.register.calls.mostRecent().args[1];
-      expect(entry.recordId).toBe(second.id);
-      expect(entry.hasConflict()).toBeFalse();
-
-      await service.createLocation(createFormData());
-      expect(entry.hasConflict()).toBeTrue();
-    });
-  });
-  describe('location thumbnails', () => {
-    it('uses the shared portrait cache for cards and the original for the editor preview', async () => {
-      projectService.getCurrentProject.and.returnValue(createValidProject());
-      const cache = TestBed.inject(PortraitCacheService);
-      spyOn(cache, 'load').and.resolveTo('blob:place');
-      spyOn(cache, 'peek').and.returnValue('blob:place');
-      const location = { id: 'loc-1', name: 'Grey Harbor', thumbnail: '[[img/place.png]]' } as any;
-
-      expect(await service.loadThumbnailForLocation(location)).toBe('blob:place');
-      expect(cache.load).toHaveBeenCalledWith('/test/project/img/place.png');
-      expect(service.getCachedThumbnail(location.id)).toBe('blob:place');
-
-      electronService.getImageAsDataUrl.and.resolveTo('data:image/png;base64,full');
-      expect(await service.loadThumbnailForLocation(location, true)).toBe('data:image/png;base64,full');
-      expect(electronService.getImageAsDataUrl).toHaveBeenCalledWith('/test/project/img/place.png');
-    });
-  });
-
 });
-

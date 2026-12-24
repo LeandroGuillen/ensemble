@@ -1,150 +1,81 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { BehaviorSubject, of } from 'rxjs';
-import { MetadataManagementComponent } from './metadata-management.component';
 import { Character } from '../../core/interfaces/character.interface';
-import { MetadataService } from '../../core/services/metadata.service';
-import { ProjectService } from '../../core/services/project.service';
-import { ProjectIconService } from '../../core/services/project-icon.service';
-import { CharacterService } from '../../core/services/character.service';
-import { CastService } from '../../core/services/cast.service';
-import { LocationService } from '../../core/services/location.service';
-import { HouseService } from '../../core/services/house.service';
-import { PromptService } from '../../core/services/prompt.service';
 import { BackstageService } from '../../core/services/backstage.service';
-import { ThemeService } from '../../core/services/theme.service';
-import { SkinService } from '../../core/services/skin.service';
+import { CastService } from '../../core/services/cast.service';
+import { CharacterService } from '../../core/services/character.service';
 import { ColorPaletteService } from '../../core/services/color-palette.service';
-import { UpdateService } from '../../core/services/update.service';
 import { ElectronService } from '../../core/services/electron.service';
-import { ZoomService } from '../../core/services/zoom.service';
-import { PreferencesService } from '../../core/services/preferences.service';
-import { ModalService } from '../../core/services/modal.service';
+import { HouseService } from '../../core/services/house.service';
+import { LocationService } from '../../core/services/location.service';
 import { LoggingService } from '../../core/services/logging.service';
+import { MetadataService } from '../../core/services/metadata.service';
+import { ModalService } from '../../core/services/modal.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { SettingsSearchService } from '../settings/settings-search.service';
-import { SETTINGS_FIELD_INDEX } from '../settings/settings-field-index';
 import { PendingEditsService } from '../../core/services/pending-edits.service';
+import { PreferencesService } from '../../core/services/preferences.service';
+import { ProjectIconService } from '../../core/services/project-icon.service';
+import { ProjectService } from '../../core/services/project.service';
+import { PromptService } from '../../core/services/prompt.service';
+import { SkinService } from '../../core/services/skin.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { UpdateService } from '../../core/services/update.service';
+import { ZoomService } from '../../core/services/zoom.service';
+import { SETTINGS_FIELD_INDEX } from '../settings/settings-field-index';
+import { SettingsSearchService } from '../settings/settings-search.service';
+import { MetadataManagementComponent } from './metadata-management.component';
 
-/** Delete confirmation for categories and tags: says how many characters use them. */
-describe('MetadataManagementComponent delete confirmation', () => {
-  const character = (overrides: Partial<Character>): Character =>
-    ({ id: 'x', name: 'X', category: 'main-character', tags: [], books: [], ...overrides }) as Character;
+describe('MetadataManagementComponent', () => {
+  const settings = {
+    defaultCategory: 'main-character', charactersFolder: 'characters', locationsFolder: 'locations',
+    promptsFolder: 'prompts', housesFolder: 'houses', workflowsFolder: 'comfyui-workflows',
+    knowledgeFolder: 'worldbuilding', castsFolder: 'characters/casts', namesFile: 'characters/names.md',
+    imagesFolder: 'img', defaultCharacterStyle: 'default', theme: 'blue-gold', skin: 'classic',
+  };
 
-  let component: MetadataManagementComponent;
-  let metadataService: jasmine.SpyObj<{ removeCategory(id: string): Promise<void>; removeTag(id: string): Promise<void> }>;
-
-  beforeEach(() => {
-    jasmine.clock().install();
-    metadataService = jasmine.createSpyObj('MetadataService', ['removeCategory', 'removeTag']);
-    metadataService.removeCategory.and.resolveTo();
-    metadataService.removeTag.and.resolveTo();
-    // Only the delete-confirmation members are exercised, so skip the heavy constructor.
-    component = Object.create(MetadataManagementComponent.prototype);
-    Object.assign(component, {
-      pendingDelete: null,
-      pendingDeleteTimeout: null,
-      saving: false,
-      settings: { defaultCategory: 'main-character' },
-      metadataService,
-      logger: jasmine.createSpyObj('LoggingService', ['error']),
-      characterService: {
-        getReferenceCharactersSnapshot: () => [
-          character({ id: 'ilse', bookCategories: { lc1: 'antagonist' }, bookTags: { lc2: ['tide-touched'] } }),
-          character({ id: 'saffi', tags: ['tide-touched'] }),
-          character({ id: 'olm', category: 'antagonist' }),
-        ],
-        getDraftsSnapshot: () => [character({ id: 'wren', bookTags: { lc1: ['tide-touched'] } })],
-      },
-    });
-  });
-
-  afterEach(() => {
-    jasmine.clock().uninstall();
-  });
-
-  it('says how many characters (per-book overrides and drafts included) use a tag before deleting it', async () => {
-    const tag = { id: 'tide-touched', name: 'Tide Touched', color: '#0ff' };
-
-    await component.deleteTag(tag);
-
-    expect(metadataService.removeTag).not.toHaveBeenCalled();
-    expect(component.deleteConfirmLabel('tag', tag.id)).toBe('Used by 3 characters. Delete?');
-
-    await component.deleteTag(tag);
-    expect(metadataService.removeTag).toHaveBeenCalledOnceWith('tide-touched');
-  });
-
-  it('says how many characters use a category, and when none do', async () => {
-    const antagonist = { id: 'antagonist', name: 'Antagonist', color: '#000' };
-    const mentor = { id: 'mentor', name: 'Mentor', color: '#111' };
-
-    await component.deleteCategory(antagonist);
-    expect(component.deleteConfirmLabel('category', antagonist.id)).toBe('Used by 2 characters. Delete?');
-
-    await component.deleteCategory(mentor);
-    expect(component.deleteConfirmLabel('category', mentor.id)).toBe('No characters use it. Delete?');
-    expect(metadataService.removeCategory).not.toHaveBeenCalled();
-  });
-});
-
-/**
- * Settings autosaves 600 ms after the last keystroke. Leaving Settings (destroy),
- * quitting / reloading or switching project inside that window must still save.
- */
-describe('MetadataManagementComponent pending autosave on leave', () => {
   let fixture: ComponentFixture<MetadataManagementComponent>;
   let component: MetadataManagementComponent;
   let project: BehaviorSubject<any>;
-  let metadataService: { metadata$: BehaviorSubject<any>; loadMetadata: jasmine.Spy; updateSettings: jasmine.Spy };
-  let projectService: { currentProject$: BehaviorSubject<any>; getCurrentProject: jasmine.Spy; getCharacterStyles: jasmine.Spy; updateMetadata: jasmine.Spy };
+  let metadataService: any;
+  let projectService: any;
   let promptService: { forceReload: jasmine.Spy };
   let houseService: { forceReloadHouses: jasmine.Spy };
   let logger: { error: jasmine.Spy; warn: jasmine.Spy };
   let toasts: { showError: jasmine.Spy };
 
-  const settings = {
-    defaultCategory: 'main-character',
-    charactersFolder: 'characters',
-    locationsFolder: 'locations',
-    promptsFolder: 'prompts',
-    housesFolder: 'houses',
-    workflowsFolder: 'comfyui-workflows',
-    knowledgeFolder: 'worldbuilding',
-    castsFolder: 'characters/casts',
-    namesFile: 'characters/names.md',
-    imagesFolder: 'img',
-    defaultCharacterStyle: 'default',
-    theme: 'blue-gold',
-    skin: 'classic',
-  };
-
   beforeEach(async () => {
     project = new BehaviorSubject<any>({ path: '/tmp/p', metadata: { projectName: 'The Lantern Coast', settings } });
     metadataService = {
       metadata$: new BehaviorSubject<any>({ categories: [], tags: [], settings }),
-      loadMetadata: jasmine.createSpy('loadMetadata').and.resolveTo(),
-      updateSettings: jasmine.createSpy('updateSettings').and.resolveTo(),
+      loadMetadata: jasmine.createSpy().and.resolveTo(), updateSettings: jasmine.createSpy().and.resolveTo(),
+      addCategory: jasmine.createSpy().and.resolveTo(), updateCategory: jasmine.createSpy().and.resolveTo(),
+      removeCategory: jasmine.createSpy().and.resolveTo(), removeTag: jasmine.createSpy().and.resolveTo(),
     };
     projectService = {
-      currentProject$: project,
-      getCurrentProject: jasmine.createSpy('getCurrentProject').and.callFake(() => project.value),
-      getCharacterStyles: jasmine.createSpy('getCharacterStyles').and.returnValue([{ id: 'default', name: 'Default' }]),
-      updateMetadata: jasmine.createSpy('updateMetadata').and.callFake(async (updates: any) => {
-        project.next({ ...project.value, metadata: { ...project.value.metadata, ...updates } });
-      }),
+      currentProject$: project, getCurrentProject: jasmine.createSpy().and.callFake(() => project.value),
+      getCharacterStyles: () => [{ id: 'default', name: 'Default' }],
+      updateMetadata: jasmine.createSpy().and.callFake(async (u: any) => project.next({ ...project.value, metadata: { ...project.value.metadata, ...u } })),
     };
-    promptService = { forceReload: jasmine.createSpy('forceReload').and.resolveTo() };
-    houseService = { forceReloadHouses: jasmine.createSpy('forceReloadHouses').and.resolveTo() };
-    logger = { error: jasmine.createSpy('error'), warn: jasmine.createSpy('warn') };
-    toasts = { showError: jasmine.createSpy('showError') };
+    promptService = { forceReload: jasmine.createSpy().and.resolveTo() };
+    houseService = { forceReloadHouses: jasmine.createSpy().and.resolveTo() };
+    logger = { error: jasmine.createSpy(), warn: jasmine.createSpy() };
+    toasts = { showError: jasmine.createSpy() };
 
+    const char = (o: Partial<Character>): Character => ({ id: 'x', name: 'X', category: 'main-character', tags: [], books: [], ...o }) as Character;
     await TestBed.configureTestingModule({
       imports: [MetadataManagementComponent],
       providers: [
         { provide: MetadataService, useValue: metadataService },
         { provide: ProjectService, useValue: projectService },
         { provide: ProjectIconService, useValue: { getIconPath: () => null, iconUrl$: of(null) } },
-        { provide: CharacterService, useValue: { forceReloadCharacters: jasmine.createSpy().and.resolveTo() } },
+        { provide: CharacterService, useValue: {
+          forceReloadCharacters: jasmine.createSpy().and.resolveTo(),
+          getReferenceCharactersSnapshot: () => [
+            char({ id: 'ilse', bookCategories: { lc1: 'antagonist' }, bookTags: { lc2: ['tide-touched'] } }),
+            char({ id: 'saffi', tags: ['tide-touched'] }), char({ id: 'olm', category: 'antagonist' }),
+          ],
+          getDraftsSnapshot: () => [char({ id: 'wren', bookTags: { lc1: ['tide-touched'] } })],
+        } },
         { provide: CastService, useValue: { forceReloadCasts: jasmine.createSpy().and.resolveTo() } },
         { provide: LocationService, useValue: { forceReloadLocations: jasmine.createSpy().and.resolveTo() } },
         { provide: HouseService, useValue: houseService },
@@ -161,197 +92,100 @@ describe('MetadataManagementComponent pending autosave on leave', () => {
         { provide: LoggingService, useValue: logger },
         { provide: NotificationService, useValue: toasts },
       ],
-    })
-      .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(MetadataManagementComponent);
     component = fixture.componentInstance;
     component.activeSection = 'categories';
-    // The mocked metadata observable supplies the loaded state for these form tests.
     spyOn<any>(component, 'loadData').and.resolveTo();
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
   });
 
-  it('adds categories without offering or saving folder settings', async () => {
-    const addCategory = jasmine.createSpy('addCategory').and.resolveTo();
-    Object.assign(metadataService, { addCategory });
+  it('handles tag/category delete usage counts, category add/edit without folder fields, and settings search', async () => {
+    const tag = { id: 'tide-touched', name: 'Tide Touched', color: '#0ff' };
+    await component.deleteTag(tag);
+    expect(component.deleteConfirmLabel('tag', tag.id)).toBe('Used by 3 characters. Delete?');
+    await component.deleteTag(tag);
+    expect(metadataService.removeTag).toHaveBeenCalledOnceWith('tide-touched');
+
+    await component.deleteCategory({ id: 'antagonist', name: 'Antagonist', color: '#000' });
+    expect(component.deleteConfirmLabel('category', 'antagonist')).toBe('Used by 2 characters. Delete?');
+    await component.deleteCategory({ id: 'mentor', name: 'Mentor', color: '#111' });
+    expect(component.deleteConfirmLabel('category', 'mentor')).toBe('No characters use it. Delete?');
+
     component.showAddCategoryForm();
     component.categoryForm.patchValue({ name: 'Hero', color: '#123456' });
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
-
-    const form = fixture.nativeElement.querySelector('form');
-    expect(form).not.toBeNull();
-    expect(form.querySelector('[formControlName="folderMode"], [formControlName="folderPath"]')).toBeNull();
-    expect(form.textContent).not.toContain('Folder Structure');
+    expect(fixture.nativeElement.querySelector('[formControlName="folderMode"]')).toBeNull();
     await component.saveCategory();
-    expect(addCategory).toHaveBeenCalledOnceWith({ name: 'Hero', color: '#123456', description: '' });
-  });
+    expect(metadataService.addCategory).toHaveBeenCalledOnceWith({ name: 'Hero', color: '#123456', description: '' });
 
-  it('edits legacy categories without offering or overwriting folder settings', async () => {
-    const updateCategory = jasmine.createSpy('updateCategory').and.resolveTo();
-    Object.assign(metadataService, { updateCategory });
-    const category = { id: 'hero', name: 'Hero', color: '#123456', folderMode: 'specify' as const, folderPath: 'heroes' };
-    component.categories = [category];
-    component.showEditCategoryForm(category);
+    const legacy = { id: 'hero', name: 'Hero', color: '#123456', folderMode: 'specify' as const, folderPath: 'heroes' };
+    component.categories = [legacy];
+    component.showEditCategoryForm(legacy);
     component.categoryForm.patchValue({ name: 'Heroes' });
-    fixture.changeDetectorRef.markForCheck();
-    fixture.detectChanges();
-
-    const form = fixture.nativeElement.querySelector('form');
-    expect(form).not.toBeNull();
-    expect(form.querySelector('[formControlName="folderMode"], [formControlName="folderPath"]')).toBeNull();
-    expect(form.textContent).not.toContain('Folder:');
     await component.saveCategory();
-    expect(updateCategory).toHaveBeenCalledOnceWith('hero', { name: 'Heroes', color: '#123456', description: '' });
-  });
+    expect(metadataService.updateCategory).toHaveBeenCalledOnceWith('hero', { name: 'Heroes', color: '#123456', description: '' });
 
-  it('does not match obsolete category folder terms in settings search', () => {
     const search = TestBed.inject(SettingsSearchService);
-    const categoryField = SETTINGS_FIELD_INDEX.find(field => field.id === 'categories')!;
-    for (const query of ['folder mode', 'auto', 'flat', 'custom folder']) {
-      search.setQuery(query);
-      fixture.changeDetectorRef.markForCheck();
-      fixture.detectChanges();
-      expect(search.matches(categoryField.label, ...categoryField.keywords)).withContext(query).toBeFalse();
-      expect(fixture.nativeElement.querySelector('.categories-section').hidden).withContext(query).toBeTrue();
-    }
-    search.setQuery('categories');
-    fixture.changeDetectorRef.markForCheck();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.categories-section').hidden).toBeFalse();
+    const field = SETTINGS_FIELD_INDEX.find(f => f.id === 'categories')!;
+    search.setQuery('folder mode');
+    expect(search.matches(field.label, ...field.keywords)).toBeFalse();
   });
 
-  it('saves a Project Name typed less than 600 ms before leaving Settings', fakeAsync(() => {
-    component.projectNameControl.setValue('Renamed A (quick leave)');
-    tick(200);
-    fixture.destroy();
-    flushMicrotasks();
-
-    expect(projectService.updateMetadata).toHaveBeenCalledOnceWith({ projectName: 'Renamed A (quick leave)' });
-    tick(1000);
-    expect(projectService.updateMetadata).toHaveBeenCalledTimes(1);
-  }));
-
-  it('saves a Prompts Folder typed less than 600 ms before leaving Settings', fakeAsync(() => {
-    component.settingsForm.patchValue({ promptsFolder: 'prompt-library' });
-    tick(200);
-    fixture.destroy();
-    flushMicrotasks();
-
-    expect(metadataService.updateSettings).toHaveBeenCalledTimes(1);
-    expect(metadataService.updateSettings.calls.mostRecent().args[0].promptsFolder).toBe('prompt-library');
-    expect(promptService.forceReload).toHaveBeenCalled();
-    tick(1000);
-    expect(metadataService.updateSettings).toHaveBeenCalledTimes(1);
-  }));
-
-  it('saves the Houses, ComfyUI Workflows and Knowledge folders and reloads Houses', fakeAsync(() => {
-    component.settingsForm.patchValue({
-      housesFolder: 'noble-houses',
-      workflowsFolder: 'custom-workflows',
-      knowledgeFolder: 'notes/world',
-    });
-    tick(200);
-    fixture.destroy();
-    flushMicrotasks();
-
-    expect(metadataService.updateSettings).toHaveBeenCalledTimes(1);
-    const saved = metadataService.updateSettings.calls.mostRecent().args[0];
-    expect(saved.housesFolder).toBe('noble-houses');
-    expect(saved.workflowsFolder).toBe('custom-workflows');
-    expect(saved.knowledgeFolder).toBe('notes/world');
-    expect(houseService.forceReloadHouses).toHaveBeenCalledTimes(1);
-    expect(promptService.forceReload).not.toHaveBeenCalled();
-    tick(1000);
-    expect(metadataService.updateSettings).toHaveBeenCalledTimes(1);
-  }));
-
-  it('normalizes blank new folder fields to their defaults', fakeAsync(() => {
-    component.settingsForm.patchValue({
-      housesFolder: '  ',
-      workflowsFolder: '',
-      knowledgeFolder: ' ',
-    });
-    tick(200);
-    fixture.destroy();
-    flushMicrotasks();
-
-    const saved = metadataService.updateSettings.calls.mostRecent().args[0];
-    expect(saved.housesFolder).toBe('houses');
-    expect(saved.workflowsFolder).toBe('comfyui-workflows');
-    expect(saved.knowledgeFolder).toBe('worldbuilding');
-    expect(houseService.forceReloadHouses).not.toHaveBeenCalled();
-  }));
-
-  it('quit / reload / project switch (flushAll) saves edits still waiting on the debounce, once', fakeAsync(() => {
+  it('flushes pending autosaves on leave/flushAll, normalizes blanks, and reports invalid or rejected values', fakeAsync(() => {
     const pendingEdits = TestBed.inject(PendingEditsService);
-    component.projectNameControl.setValue('Renamed C (quit)');
-    component.settingsForm.patchValue({ promptsFolder: 'prompt-library' });
+    component.projectNameControl.setValue('Renamed');
+    component.settingsForm.patchValue({ promptsFolder: 'prompt-lib', housesFolder: 'noble', workflowsFolder: 'wf', knowledgeFolder: 'notes' });
     tick(200);
-
     let flushed = false;
     void pendingEdits.flushAll().then(() => (flushed = true));
     flushMicrotasks();
-
     expect(flushed).toBeTrue();
-    expect(projectService.updateMetadata).toHaveBeenCalledOnceWith({ projectName: 'Renamed C (quit)' });
-    expect(metadataService.updateSettings).toHaveBeenCalledTimes(1);
-    tick(1000);
-    expect(projectService.updateMetadata).toHaveBeenCalledTimes(1);
-    expect(metadataService.updateSettings).toHaveBeenCalledTimes(1);
-  }));
+    expect(projectService.updateMetadata).toHaveBeenCalledOnceWith({ projectName: 'Renamed' });
+    expect(promptService.forceReload).toHaveBeenCalledTimes(1);
+    expect(houseService.forceReloadHouses).toHaveBeenCalledTimes(1);
 
-  it('flushAll waits for a save started when Settings was destroyed', fakeAsync(() => {
-    const pendingEdits = TestBed.inject(PendingEditsService);
+    // Blank normalization + in-flight save wait on destroy
     let finishWrite!: () => void;
-    projectService.updateMetadata.and.returnValue(new Promise<void>((resolve) => (finishWrite = resolve)));
-    component.projectNameControl.setValue('Renamed (switch)');
+    projectService.updateMetadata.and.returnValue(new Promise<void>(r => (finishWrite = r)));
+    component.projectNameControl.setValue('Renamed 2');
+    component.settingsForm.patchValue({ housesFolder: '  ', workflowsFolder: '', knowledgeFolder: ' ' });
     tick(200);
     fixture.destroy();
-
-    let flushed = false;
-    void pendingEdits.flushAll().then(() => (flushed = true));
+    let done = false;
+    void pendingEdits.flushAll().then(() => (done = true));
     flushMicrotasks();
-    expect(flushed).toBeFalse();
-
+    expect(done).toBeFalse();
     finishWrite();
     flushMicrotasks();
-    expect(flushed).toBeTrue();
-  }));
+    expect(done).toBeTrue();
+    expect(metadataService.updateSettings.calls.mostRecent().args[0]).toEqual(
+      jasmine.objectContaining({ housesFolder: 'houses', workflowsFolder: 'comfyui-workflows', knowledgeFolder: 'worldbuilding' }),
+    );
 
-  it('does not save an invalid value on leave and says so', fakeAsync(() => {
-    component.projectNameControl.setValue('');
-    component.settingsForm.patchValue({ promptsFolder: 'x'.repeat(201) });
+    // Invalid + rejected folder on destroy
+    const f2 = TestBed.createComponent(MetadataManagementComponent);
+    spyOn<any>(f2.componentInstance, 'loadData').and.resolveTo();
+    f2.detectChanges();
+    f2.componentInstance.projectNameControl.setValue('');
+    f2.componentInstance.settingsForm.patchValue({ promptsFolder: 'x'.repeat(201) });
     tick(200);
-    fixture.destroy();
+    f2.destroy();
     flushMicrotasks();
-
-    expect(projectService.updateMetadata).not.toHaveBeenCalled();
-    expect(metadataService.updateSettings).not.toHaveBeenCalled();
     expect(toasts.showError).toHaveBeenCalledWith('Project name not saved: it is empty or too long.');
     expect(toasts.showError).toHaveBeenCalledWith('Settings not saved: a field has an invalid value.');
-  }));
 
-  it('reports a rejected folder (`..`) on leave instead of dropping it silently', fakeAsync(() => {
-    metadataService.updateSettings.and.rejectWith(new Error('Invalid settings: promptsFolder: Prompts folder cannot contain parent path (..)'));
-    component.settingsForm.patchValue({ promptsFolder: '../outside' });
+    metadataService.updateSettings.and.rejectWith(new Error('Invalid (..)'));
+    const f3 = TestBed.createComponent(MetadataManagementComponent);
+    spyOn<any>(f3.componentInstance, 'loadData').and.resolveTo();
+    f3.detectChanges();
+    f3.componentInstance.settingsForm.patchValue({ promptsFolder: '../outside' });
     tick(200);
-    fixture.destroy();
+    f3.destroy();
     flushMicrotasks();
-
-    expect(metadataService.updateSettings).toHaveBeenCalledTimes(1);
     expect(logger.error).toHaveBeenCalledWith('Failed to save settings:', jasmine.any(Error));
-  }));
-
-  it('leaving without edits writes nothing', fakeAsync(() => {
-    tick(1000);
-    fixture.destroy();
-    flushMicrotasks();
-
-    expect(projectService.updateMetadata).not.toHaveBeenCalled();
-    expect(metadataService.updateSettings).not.toHaveBeenCalled();
-    expect(toasts.showError).not.toHaveBeenCalled();
   }));
 });

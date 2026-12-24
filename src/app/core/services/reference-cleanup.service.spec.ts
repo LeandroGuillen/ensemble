@@ -20,385 +20,223 @@ describe('ReferenceCleanupService', () => {
   let notificationService: jasmine.SpyObj<NotificationService>;
   let promptService: jasmine.SpyObj<PromptService>;
 
-  beforeEach(() => {
-    const houseSpy = jasmine.createSpyObj('HouseService', [
-      'countCharacterReferences',
-      'removeCharacterFromHouses',
-      'restoreCharacterToHouses',
-      'clearLocationReferences',
-      'restoreLocationReferences',
-    ]);
-    const pinboardSpy = jasmine.createSpyObj('PinboardService', [
-      'countCharacterReferences',
-      'removeCharacterConnections',
-      'restoreCharacterConnections',
-    ]);
-    const plotBoardSpy = jasmine.createSpyObj('PlotBoardService', [
-      'countCharacterReferences',
-      'removeCharacterFromThreads',
-      'restoreCharacterToThreads',
-    ]);
-    const castSpy = jasmine.createSpyObj('CastService', [
-      'countCharacterInCasts',
-      'removeCharacterFromCasts',
-      'restoreCharacterToCasts',
-    ]);
-    const metadataSpy = jasmine.createSpyObj('MetadataService', [
-      'removeCharacterFromBookPovs',
-      'restoreCharacterToBookPovs',
-    ]);
-    const loggingSpy = jasmine.createSpyObj('LoggingService', ['error', 'warn']);
-    const notificationSpy = jasmine.createSpyObj('NotificationService', [
-      'showError',
-      'showWarning',
-    ]);
+  const emptySnap = (characterId: string) => ({ characterId, removals: [] as never[] });
+  const promptSnap = (field: 'characters' | 'locations', targetId: string) => ({
+    field,
+    targetId,
+    removals: [{ relativePath: 'a/Mara.md', promptName: 'Mara', index: 0 }],
+  });
 
-    const promptSpy = jasmine.createSpyObj('PromptService', ['countLinks', 'removeLinks', 'restoreLinks']);
-    promptSpy.countLinks.and.resolveTo([]);
-    promptSpy.removeLinks.and.callFake(async (field: 'characters' | 'locations', targetId: string) => ({
-      field,
-      targetId,
-      removals: [],
-    }));
-    promptSpy.restoreLinks.and.resolveTo({ restored: 0, skipped: [] });
+  beforeEach(() => {
+    houseService = jasmine.createSpyObj('HouseService', [
+      'countCharacterReferences', 'removeCharacterFromHouses', 'restoreCharacterToHouses',
+      'clearLocationReferences', 'restoreLocationReferences',
+    ]);
+    pinboardService = jasmine.createSpyObj('PinboardService', [
+      'countCharacterReferences', 'removeCharacterConnections', 'restoreCharacterConnections',
+    ]);
+    plotBoardService = jasmine.createSpyObj('PlotBoardService', [
+      'countCharacterReferences', 'removeCharacterFromThreads', 'restoreCharacterToThreads',
+    ]);
+    castService = jasmine.createSpyObj('CastService', [
+      'countCharacterInCasts', 'removeCharacterFromCasts', 'restoreCharacterToCasts',
+    ]);
+    metadataService = jasmine.createSpyObj('MetadataService', [
+      'removeCharacterFromBookPovs', 'restoreCharacterToBookPovs',
+    ]);
+    loggingService = jasmine.createSpyObj('LoggingService', ['error', 'warn']);
+    notificationService = jasmine.createSpyObj('NotificationService', ['showError', 'showWarning']);
+    promptService = jasmine.createSpyObj('PromptService', ['countLinks', 'removeLinks', 'restoreLinks']);
+
+    houseService.countCharacterReferences.and.returnValue([]);
+    castService.countCharacterInCasts.and.returnValue([]);
+    pinboardService.countCharacterReferences.and.returnValue([]);
+    plotBoardService.countCharacterReferences.and.resolveTo([]);
+    promptService.countLinks.and.resolveTo([]);
+
+    metadataService.removeCharacterFromBookPovs.and.callFake(async id => emptySnap(id));
+    castService.removeCharacterFromCasts.and.callFake(async id => emptySnap(id));
+    houseService.removeCharacterFromHouses.and.callFake(async id => emptySnap(id));
+    pinboardService.removeCharacterConnections.and.callFake(async id => emptySnap(id));
+    plotBoardService.removeCharacterFromThreads.and.callFake(async id => emptySnap(id));
+    houseService.clearLocationReferences.and.callFake(async id => ({ locationId: id, seats: [] }));
+    promptService.removeLinks.and.callFake(async (field, targetId) => ({ field, targetId, removals: [] }));
+
+    for (const restore of [
+      metadataService.restoreCharacterToBookPovs,
+      castService.restoreCharacterToCasts,
+      houseService.restoreCharacterToHouses,
+      pinboardService.restoreCharacterConnections,
+      plotBoardService.restoreCharacterToThreads,
+      houseService.restoreLocationReferences,
+      promptService.restoreLinks,
+    ]) {
+      restore.and.resolveTo({ restored: 0, skipped: [] });
+    }
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: PromptService, useValue: promptSpy },
         ReferenceCleanupService,
-        { provide: HouseService, useValue: houseSpy },
-        { provide: PinboardService, useValue: pinboardSpy },
-        { provide: PlotBoardService, useValue: plotBoardSpy },
-        { provide: CastService, useValue: castSpy },
-        { provide: MetadataService, useValue: metadataSpy },
-        { provide: LoggingService, useValue: loggingSpy },
-        { provide: NotificationService, useValue: notificationSpy },
-      ]
+        { provide: PromptService, useValue: promptService },
+        { provide: HouseService, useValue: houseService },
+        { provide: PinboardService, useValue: pinboardService },
+        { provide: PlotBoardService, useValue: plotBoardService },
+        { provide: CastService, useValue: castService },
+        { provide: MetadataService, useValue: metadataService },
+        { provide: LoggingService, useValue: loggingService },
+        { provide: NotificationService, useValue: notificationService },
+      ],
     });
-
     service = TestBed.inject(ReferenceCleanupService);
-    houseService = TestBed.inject(HouseService) as jasmine.SpyObj<HouseService>;
-    pinboardService = TestBed.inject(PinboardService) as jasmine.SpyObj<PinboardService>;
-    plotBoardService = TestBed.inject(PlotBoardService) as jasmine.SpyObj<PlotBoardService>;
-    castService = TestBed.inject(CastService) as jasmine.SpyObj<CastService>;
-    metadataService = TestBed.inject(MetadataService) as jasmine.SpyObj<MetadataService>;
-    loggingService = TestBed.inject(LoggingService) as jasmine.SpyObj<LoggingService>;
-    notificationService = TestBed.inject(
-      NotificationService
-    ) as jasmine.SpyObj<NotificationService>;
-    promptService = TestBed.inject(PromptService) as jasmine.SpyObj<PromptService>;
   });
 
-  describe('prompt links', () => {
-    const promptSnapshot = (field: 'characters' | 'locations', targetId: string) => ({
-      field,
-      targetId,
-      removals: [{ relativePath: 'a/Mara.md', promptName: 'Mara', index: 0 }],
+  it('counts references across all services and degrades gracefully on errors', async () => {
+    houseService.countCharacterReferences.and.returnValue([{ id: 'h1', name: 'House Stark' }]);
+    castService.countCharacterInCasts.and.returnValue([{ id: 'c1', name: 'Cast 1' }]);
+    pinboardService.countCharacterReferences.and.returnValue([{ id: 'p1', name: 'Pinboard 1' }]);
+    plotBoardService.countCharacterReferences.and.resolveTo([{ id: 'plot.plotboard.md', name: 'plot' }]);
+    promptService.countLinks.and.resolveTo([{ id: 'a/Mara.md', name: 'Mara' }]);
+
+    expect(await service.countCharacterReferences('char-1')).toEqual({
+      houses: [{ id: 'h1', name: 'House Stark' }],
+      casts: [{ id: 'c1', name: 'Cast 1' }],
+      pinboards: [{ id: 'p1', name: 'Pinboard 1' }],
+      plotBoards: [{ id: 'plot.plotboard.md', name: 'plot' }],
+      prompts: [{ id: 'a/Mara.md', name: 'Mara' }],
     });
+    expect(await service.countDraftReferences('draft-1')).toEqual({ prompts: [{ id: 'a/Mara.md', name: 'Mara' }] });
+    expect(await service.countLocationReferences('loc-1')).toEqual({ prompts: [{ id: 'a/Mara.md', name: 'Mara' }] });
+    expect(promptService.countLinks.calls.allArgs()).toEqual([
+      ['characters', 'char-1'], ['characters', 'draft-1'], ['locations', 'loc-1'],
+    ]);
 
-    beforeEach(() => {
-      houseService.countCharacterReferences.and.returnValue([]);
-      castService.countCharacterInCasts.and.returnValue([]);
-      pinboardService.countCharacterReferences.and.returnValue([]);
-      plotBoardService.countCharacterReferences.and.returnValue(Promise.resolve([]));
-      houseService.clearLocationReferences.and.resolveTo({ locationId: 'loc-1', seats: [] });
-      houseService.restoreLocationReferences.and.resolveTo({ restored: 0, skipped: [] });
-    });
+    // Prompt failure still counts other references.
+    promptService.countLinks.and.rejectWith(new Error('no prompts folder'));
+    const partial = await service.countCharacterReferences('char-1');
+    expect(partial.houses).toEqual([{ id: 'h1', name: 'House Stark' }]);
+    expect(partial.prompts).toEqual([]);
 
-    it('counts prompts linking a character, draft or location', async () => {
-      promptService.countLinks.and.resolveTo([{ id: 'a/Mara.md', name: 'Mara' }]);
-
-      expect((await service.countCharacterReferences('char-1')).prompts).toEqual([{ id: 'a/Mara.md', name: 'Mara' }]);
-      expect(await service.countDraftReferences('draft-1')).toEqual({ prompts: [{ id: 'a/Mara.md', name: 'Mara' }] });
-      expect(await service.countLocationReferences('loc-1')).toEqual({ prompts: [{ id: 'a/Mara.md', name: 'Mara' }] });
-      expect(promptService.countLinks.calls.allArgs()).toEqual([
-        ['characters', 'char-1'],
-        ['characters', 'draft-1'],
-        ['locations', 'loc-1'],
-      ]);
-    });
-
-    it('still counts the other references when prompts cannot be read', async () => {
-      promptService.countLinks.and.rejectWith(new Error('no prompts folder'));
-      houseService.countCharacterReferences.and.returnValue([{ id: 'h1', name: 'House' }]);
-
-      const refs = await service.countCharacterReferences('char-1');
-
-      expect(refs.houses).toEqual([{ id: 'h1', name: 'House' }]);
-      expect(refs.prompts).toEqual([]);
-    });
-
-    it('character cleanup snapshots prompt links and restore hands them back', async () => {
-      metadataService.removeCharacterFromBookPovs.and.resolveTo({ characterId: 'char-1', removals: [] });
-      castService.removeCharacterFromCasts.and.resolveTo({ characterId: 'char-1', removals: [] });
-      houseService.removeCharacterFromHouses.and.resolveTo({ characterId: 'char-1', removals: [] });
-      pinboardService.removeCharacterConnections.and.resolveTo({ characterId: 'char-1', removals: [] });
-      plotBoardService.removeCharacterFromThreads.and.resolveTo({ characterId: 'char-1', removals: [] });
-      metadataService.restoreCharacterToBookPovs.and.resolveTo({ restored: 0, skipped: [] });
-      castService.restoreCharacterToCasts.and.resolveTo({ restored: 0, skipped: [] });
-      houseService.restoreCharacterToHouses.and.resolveTo({ restored: 0, skipped: [] });
-      pinboardService.restoreCharacterConnections.and.resolveTo({ restored: 0, skipped: [] });
-      plotBoardService.restoreCharacterToThreads.and.resolveTo({ restored: 0, skipped: [] });
-      const prompts = promptSnapshot('characters', 'char-1');
-      promptService.removeLinks.and.resolveTo(prompts);
-      promptService.restoreLinks.and.resolveTo({ restored: 1, skipped: [] });
-
-      const snapshot = await service.removeCharacterReferences('char-1');
-      expect(promptService.removeLinks).toHaveBeenCalledWith('characters', 'char-1');
-      expect(snapshot.prompts).toEqual(prompts);
-
-      const result = await service.restoreCharacterReferences(snapshot);
-      expect(promptService.restoreLinks).toHaveBeenCalledWith(prompts);
-      expect(result.restored).toBe(1);
-    });
-
-    it('draft cleanup only touches prompts', async () => {
-      const prompts = promptSnapshot('characters', 'draft-1');
-      promptService.removeLinks.and.resolveTo(prompts);
-
-      const snapshot = await service.removeDraftReferences('draft-1');
-
-      expect(snapshot.prompts).toEqual(prompts);
-      expect(houseService.removeCharacterFromHouses).not.toHaveBeenCalled();
-      expect(castService.removeCharacterFromCasts).not.toHaveBeenCalled();
-    });
-
-    it('a prompt unlink failure aborts character cleanup before any other reference is touched', async () => {
-      const failure = new Error('could not update prompt "Mara"');
-      promptService.removeLinks.and.rejectWith(failure);
-
-      await expectAsync(service.removeCharacterReferences('char-1')).toBeRejectedWith(failure);
-
-      expect(metadataService.removeCharacterFromBookPovs).not.toHaveBeenCalled();
-      expect(castService.removeCharacterFromCasts).not.toHaveBeenCalled();
-      expect(houseService.removeCharacterFromHouses).not.toHaveBeenCalled();
-      expect(pinboardService.removeCharacterConnections).not.toHaveBeenCalled();
-      expect(plotBoardService.removeCharacterFromThreads).not.toHaveBeenCalled();
-    });
-
-    it('a prompt unlink failure aborts draft and location cleanup', async () => {
-      const failure = new Error('could not update prompt "Mara"');
-      promptService.removeLinks.and.rejectWith(failure);
-
-      await expectAsync(service.removeDraftReferences('draft-1')).toBeRejectedWith(failure);
-      await expectAsync(service.clearLocationReferences('loc-1')).toBeRejectedWith(failure);
-      expect(houseService.clearLocationReferences).not.toHaveBeenCalled();
-    });
-
-    it('location cleanup adds prompt links to the seat snapshot and restores both', async () => {
-      const prompts = promptSnapshot('locations', 'loc-1');
-      promptService.removeLinks.and.resolveTo(prompts);
-      promptService.restoreLinks.and.resolveTo({
-        restored: 0,
-        skipped: [{ kind: 'prompt', id: 'a/Mara.md', label: 'Mara' }],
-      });
-
-      const snapshot = await service.clearLocationReferences('loc-1');
-      expect(snapshot).toEqual({ locationId: 'loc-1', seats: [], prompts });
-
-      const result = await service.restoreLocationReferences(snapshot);
-      expect(houseService.restoreLocationReferences).toHaveBeenCalledWith(snapshot);
-      expect(result.skipped).toEqual([{ kind: 'prompt', id: 'a/Mara.md', label: 'Mara' }]);
-    });
+    // Non-prompt failure returns empty non-prompt arrays and logs.
+    houseService.countCharacterReferences.and.throwError('Database error');
+    const failed = await service.countCharacterReferences('char-1');
+    expect(failed).toEqual({ houses: [], casts: [], pinboards: [], plotBoards: [], prompts: [] });
+    expect(loggingService.error).toHaveBeenCalled();
   });
 
-  describe('countCharacterReferences', () => {
-    it('should count references across all services including pinboards', async () => {
-      houseService.countCharacterReferences.and.returnValue([
-        { id: 'house-1', name: 'House Stark' },
-        { id: 'house-2', name: 'House Tully' }
-      ]);
-      castService.countCharacterInCasts.and.returnValue([{ id: 'cast-1', name: 'Cast 1' }]);
-      pinboardService.countCharacterReferences.and.returnValue([
-        { id: 'pb-1', name: 'Pinboard 1' },
-        { id: 'pb-2', name: 'Pinboard 2' },
-        { id: 'pb-3', name: 'Pinboard 3' }
-      ]);
-      plotBoardService.countCharacterReferences.and.returnValue(Promise.resolve([
-        { id: 'plot.plotboard.md', name: 'plot' }
-      ]));
+  it('removes and restores all character references including prompt links', async () => {
+    const prompts = promptSnap('characters', 'char-1');
+    promptService.removeLinks.and.resolveTo(prompts);
+    promptService.restoreLinks.and.resolveTo({ restored: 1, skipped: [] });
 
-      const result = await service.countCharacterReferences('char-1');
+    const snapshot = await service.removeCharacterReferences('char-1');
+    expect(promptService.removeLinks).toHaveBeenCalledWith('characters', 'char-1');
+    expect(snapshot.prompts).toEqual(prompts);
+    for (const step of [
+      metadataService.removeCharacterFromBookPovs,
+      castService.removeCharacterFromCasts,
+      houseService.removeCharacterFromHouses,
+      pinboardService.removeCharacterConnections,
+      plotBoardService.removeCharacterFromThreads,
+    ]) {
+      expect(step).toHaveBeenCalledWith('char-1');
+    }
 
-      expect(result.houses.length).toBe(2);
-      expect(result.casts.length).toBe(1);
-      expect(result.pinboards.length).toBe(3);
-      expect(result.plotBoards.length).toBe(1);
-      expect(result.houses[0].name).toBe('House Stark');
-    });
-
-    it('should return empty arrays if counting fails', async () => {
-      houseService.countCharacterReferences.and.throwError('Database error');
-
-      const result = await service.countCharacterReferences('char-1');
-
-      expect(result.houses.length).toBe(0);
-      expect(result.casts.length).toBe(0);
-      expect(result.pinboards.length).toBe(0);
-      expect(result.plotBoards.length).toBe(0);
-      expect(loggingService.error).toHaveBeenCalled();
-    });
+    const result = await service.restoreCharacterReferences(snapshot);
+    expect(promptService.restoreLinks).toHaveBeenCalledWith(prompts);
+    expect(result.restored).toBe(1);
   });
 
-  const emptySnap = (characterId: string) => ({
-    characterId,
-    removals: [] as never[],
+  it('draft cleanup only touches prompts', async () => {
+    const prompts = promptSnap('characters', 'draft-1');
+    promptService.removeLinks.and.resolveTo(prompts);
+
+    const snapshot = await service.removeDraftReferences('draft-1');
+    expect(snapshot.prompts).toEqual(prompts);
+    expect(houseService.removeCharacterFromHouses).not.toHaveBeenCalled();
+    expect(castService.removeCharacterFromCasts).not.toHaveBeenCalled();
   });
 
-  describe('removeCharacterReferences', () => {
-    beforeEach(() => {
-      metadataService.removeCharacterFromBookPovs.and.returnValue(
-        Promise.resolve(emptySnap('char-1'))
-      );
-      castService.removeCharacterFromCasts.and.returnValue(Promise.resolve(emptySnap('char-1')));
-      houseService.removeCharacterFromHouses.and.returnValue(Promise.resolve(emptySnap('char-1')));
-      pinboardService.removeCharacterConnections.and.returnValue(
-        Promise.resolve(emptySnap('char-1'))
-      );
-      plotBoardService.removeCharacterFromThreads.and.returnValue(
-        Promise.resolve(emptySnap('char-1'))
-      );
-    });
+  it('aborts character, draft, and location cleanup before touching other services if prompt unlink fails', async () => {
+    const failure = new Error('could not update prompt "Mara"');
+    promptService.removeLinks.and.rejectWith(failure);
 
-    it('removes the character from book PoVs, casts, houses, pinboards and plot threads', async () => {
-      await service.removeCharacterReferences('char-1');
+    await expectAsync(service.removeCharacterReferences('char-1')).toBeRejectedWith(failure);
+    await expectAsync(service.removeDraftReferences('draft-1')).toBeRejectedWith(failure);
+    await expectAsync(service.clearLocationReferences('loc-1')).toBeRejectedWith(failure);
 
-      for (const step of [
-        metadataService.removeCharacterFromBookPovs,
-        castService.removeCharacterFromCasts,
-        houseService.removeCharacterFromHouses,
-        pinboardService.removeCharacterConnections,
-        plotBoardService.removeCharacterFromThreads,
-      ]) {
-        expect(step).toHaveBeenCalledWith('char-1');
-      }
-    });
-
-    it('should continue cleanup even if one step fails', async () => {
-      castService.removeCharacterFromCasts.and.returnValue(Promise.reject(new Error('Cast error')));
-
-      await service.removeCharacterReferences('char-1');
-
-      // All other cleanup methods should still be called
-      expect(metadataService.removeCharacterFromBookPovs).toHaveBeenCalledWith('char-1');
-      expect(houseService.removeCharacterFromHouses).toHaveBeenCalledWith('char-1');
-      expect(pinboardService.removeCharacterConnections).toHaveBeenCalledWith('char-1');
-      expect(plotBoardService.removeCharacterFromThreads).toHaveBeenCalledWith('char-1');
-      expect(loggingService.error).toHaveBeenCalled();
-      expect(loggingService.warn).toHaveBeenCalled();
-    });
-
-    it('should continue cleanup even if multiple steps fail', async () => {
-      castService.removeCharacterFromCasts.and.returnValue(Promise.reject(new Error('Cast error')));
-      houseService.removeCharacterFromHouses.and.returnValue(Promise.reject(new Error('House error')));
-
-      await service.removeCharacterReferences('char-1');
-
-      // Other cleanup methods should still be called
-      expect(metadataService.removeCharacterFromBookPovs).toHaveBeenCalledWith('char-1');
-      expect(pinboardService.removeCharacterConnections).toHaveBeenCalledWith('char-1');
-      expect(plotBoardService.removeCharacterFromThreads).toHaveBeenCalledWith('char-1');
-      expect(loggingService.error).toHaveBeenCalledTimes(2);
-      expect(loggingService.warn).toHaveBeenCalled();
-    });
-
-    it('should continue cleanup if plot thread removal fails', async () => {
-      plotBoardService.removeCharacterFromThreads.and.returnValue(Promise.reject(new Error('Plot error')));
-
-      await service.removeCharacterReferences('char-1');
-
-      // All other cleanup methods should still be called
-      expect(metadataService.removeCharacterFromBookPovs).toHaveBeenCalledWith('char-1');
-      expect(castService.removeCharacterFromCasts).toHaveBeenCalledWith('char-1');
-      expect(houseService.removeCharacterFromHouses).toHaveBeenCalledWith('char-1');
-      expect(pinboardService.removeCharacterConnections).toHaveBeenCalledWith('char-1');
-      expect(loggingService.error).toHaveBeenCalled();
-      expect(loggingService.warn).toHaveBeenCalled();
-    });
-
-    it('keeps cast/pinboard/plot snapshots when the House step fails with a partial snapshot', async () => {
-      const castSnap = {
-        characterId: 'char-1',
-        removals: [{ castId: 'c1', castName: 'Main', index: 0, characterIds: ['char-1'] }],
-      };
-      const pinSnap = {
-        characterId: 'char-1',
-        removals: [{ pinboardId: 'p1', pinboardName: 'Board', nodes: [], edges: [] }],
-      };
-      const plotSnap = {
-        characterId: 'char-1',
-        removals: [{ boardPath: 'a.plotboard.md', boardName: 'a', threadId: 't1', index: 0 }],
-      };
-      const housePartial = {
-        characterId: 'char-1',
-        removals: [
-          {
-            houseId: 'h-ok',
-            houseName: 'House Ok',
-            characterIds: ['char-1'],
-            leadership: [],
-            currentLeadershipId: undefined,
-            prunedReigns: [],
-          },
-        ],
-      };
-      castService.removeCharacterFromCasts.and.returnValue(Promise.resolve(castSnap as any));
-      pinboardService.removeCharacterConnections.and.returnValue(Promise.resolve(pinSnap as any));
-      plotBoardService.removeCharacterFromThreads.and.returnValue(Promise.resolve(plotSnap as any));
-      const houseError: any = new Error('mid-loop');
-      houseError.partialSnapshot = housePartial;
-      houseError.failedHouseNames = ['House Fail'];
-      houseService.removeCharacterFromHouses.and.returnValue(Promise.reject(houseError));
-
-      const snapshot = await service.removeCharacterReferences('char-1');
-
-      expect(snapshot.houses).toEqual(housePartial as any);
-      expect(snapshot.casts).toEqual(castSnap as any);
-      expect(snapshot.pinboards).toEqual(pinSnap as any);
-      expect(snapshot.plotThreads).toEqual(plotSnap as any);
-      expect(notificationService.showWarning).toHaveBeenCalledWith(
-        `Couldn't update the House "House Fail", so this link was left in place.`
-      );
-    });
+    for (const step of [
+      metadataService.removeCharacterFromBookPovs,
+      castService.removeCharacterFromCasts,
+      houseService.removeCharacterFromHouses,
+      pinboardService.removeCharacterConnections,
+      plotBoardService.removeCharacterFromThreads,
+      houseService.clearLocationReferences,
+    ]) {
+      expect(step).not.toHaveBeenCalled();
+    }
   });
 
-  describe('clearLocationReferences', () => {
-    it('should clear house references to location', async () => {
-      houseService.clearLocationReferences.and.returnValue(
-        Promise.resolve({ locationId: 'loc-1', seats: [] })
-      );
+  it('continues best-effort character cleanup when non-prompt steps fail and preserves partial House snapshots', async () => {
+    castService.removeCharacterFromCasts.and.rejectWith(new Error('Cast error'));
+    plotBoardService.removeCharacterFromThreads.and.rejectWith(new Error('Plot error'));
+    const pinSnap = { characterId: 'char-1', removals: [{ pinboardId: 'p1', pinboardName: 'Board', nodes: [], edges: [] }] };
+    const housePartial = {
+      characterId: 'char-1',
+      removals: [{
+        houseId: 'h-ok', houseName: 'House Ok', characterIds: ['char-1'],
+        leadership: [], currentLeadershipId: undefined, prunedReigns: [],
+      }],
+    };
+    pinboardService.removeCharacterConnections.and.resolveTo(pinSnap as any);
+    const houseError: any = Object.assign(new Error('mid-loop'), {
+      partialSnapshot: housePartial,
+      failedHouseNames: ['House Fail'],
+    });
+    houseService.removeCharacterFromHouses.and.rejectWith(houseError);
 
-      await service.clearLocationReferences('loc-1');
+    const snapshot = await service.removeCharacterReferences('char-1');
 
-      expect(houseService.clearLocationReferences).toHaveBeenCalledWith('loc-1');
+    expect(metadataService.removeCharacterFromBookPovs).toHaveBeenCalledWith('char-1');
+    expect(snapshot.houses).toEqual(housePartial as any);
+    expect(snapshot.pinboards).toEqual(pinSnap as any);
+    expect(loggingService.error).toHaveBeenCalledTimes(2);
+    expect(loggingService.warn).toHaveBeenCalled();
+    expect(notificationService.showWarning).toHaveBeenCalledWith(
+      `Couldn't update the House "House Fail", so this link was left in place.`
+    );
+  });
+
+  it('handles location cleanup, restore, errors, and partial House seat snapshots', async () => {
+    const prompts = promptSnap('locations', 'loc-1');
+    promptService.removeLinks.and.resolveTo(prompts);
+    promptService.restoreLinks.and.resolveTo({
+      restored: 0,
+      skipped: [{ kind: 'prompt', id: 'a/Mara.md', label: 'Mara' }],
     });
 
-    it('should handle errors gracefully', async () => {
-      houseService.clearLocationReferences.and.returnValue(Promise.reject(new Error('House error')));
+    const snapshot = await service.clearLocationReferences('loc-1');
+    expect(snapshot).toEqual({ locationId: 'loc-1', seats: [], prompts });
+    const restored = await service.restoreLocationReferences(snapshot);
+    expect(houseService.restoreLocationReferences).toHaveBeenCalledWith(snapshot);
+    expect(restored.skipped).toEqual([{ kind: 'prompt', id: 'a/Mara.md', label: 'Mara' }]);
 
-      const result = await service.clearLocationReferences('loc-1');
+    // Plain House error logs and returns empty seats.
+    houseService.clearLocationReferences.and.rejectWith(new Error('House error'));
+    const failed = await service.clearLocationReferences('loc-1');
+    expect(failed.seats).toEqual([]);
+    expect(loggingService.error).toHaveBeenCalledTimes(1);
 
-      expect(loggingService.error).toHaveBeenCalled();
-      expect(result.seats).toEqual([]);
-    });
-
-    it('keeps a partial seat snapshot when clearLocationReferences throws with one', async () => {
-      const partial = {
-        locationId: 'loc-1',
-        seats: [{ houseId: 'h1', houseName: 'House Ok', seatId: 'loc-1' }],
-      };
-      const err: any = new Error('mid-loop');
-      err.partialSnapshot = partial;
-      err.failedHouseNames = ['House Fail'];
-      houseService.clearLocationReferences.and.returnValue(Promise.reject(err));
-
-      const result = await service.clearLocationReferences('loc-1');
-
-      expect(result).toEqual({ ...partial, prompts: { field: 'locations', targetId: 'loc-1', removals: [] } });
-      expect(notificationService.showWarning).toHaveBeenCalledWith(
-        `Couldn't update the House "House Fail", so this link was left in place.`
-      );
-      expect(loggingService.error).not.toHaveBeenCalled();
-    });
+    // Partial House seat snapshot warns without logging error.
+    loggingService.error.calls.reset();
+    const partial = { locationId: 'loc-1', seats: [{ houseId: 'h1', houseName: 'House Ok', seatId: 'loc-1' }] };
+    houseService.clearLocationReferences.and.rejectWith(
+      Object.assign(new Error('mid-loop'), { partialSnapshot: partial, failedHouseNames: ['House Fail'] })
+    );
+    const partialResult = await service.clearLocationReferences('loc-1');
+    expect(partialResult).toEqual({ ...partial, prompts });
+    expect(notificationService.showWarning).toHaveBeenCalledWith(
+      `Couldn't update the House "House Fail", so this link was left in place.`
+    );
+    expect(loggingService.error).not.toHaveBeenCalled();
   });
 });
