@@ -1,6 +1,7 @@
 import { CharacterListComponent } from './character-list.component';
 import { CharacterService } from '../../core/services/character.service';
 import { Character } from '../../core/interfaces';
+import { BehaviorSubject } from 'rxjs';
 
 describe('Character list book pictures', () => {
   let component: any;
@@ -16,10 +17,28 @@ describe('Character list book pictures', () => {
   beforeEach(() => {
     readImage = jasmine.createSpy().and.callFake(async (path: string) => `data:${path}`);
     service = Object.create(CharacterService.prototype);
+    const portraitEntries = new Map<string, string>();
     Object.assign(service, {
-      thumbnailDataUrls: new Map(), thumbnailModificationTimes: new Map(),
+      thumbnailDataUrls: new Map(), thumbnailModificationTimes: new Map(), thumbnailPaths: new Map(),
+      thumbnailEpoch: 0, thumbnailVersionSeq: 0,
+      thumbnailCharacterVersions: new Map(), thumbnailPathVersions: new Map(),
+      charactersSubject: new BehaviorSubject([character]),
+      loreSubject: new BehaviorSubject([]),
+      draftsSubject: new BehaviorSubject([]),
       projectService: { getCurrentProject: () => ({ path: '/project' }), getDefaultCharacterStyle: () => 'realistic' },
       electronService: { getImageAsDataUrl: readImage }, logger: { error: jasmine.createSpy() },
+      portraitCache: {
+        load: (path: string) => {
+          if (portraitEntries.has(path)) return Promise.resolve(portraitEntries.get(path));
+          return Promise.resolve(readImage(path)).then((url: string) => {
+            if (url) portraitEntries.set(path, url);
+            return url;
+          });
+        },
+        peek: (path: string) => portraitEntries.get(path) ?? null,
+        invalidate: (path: string) => { portraitEntries.delete(path); },
+        prioritize: () => undefined,
+      },
     });
     component = Object.create(CharacterListComponent.prototype);
     Object.assign(component, {

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
 import { LocationService } from './location.service';
+import { PortraitCacheService } from './portrait-cache.service';
 import { ElectronService } from './electron.service';
 import { ProjectService } from './project.service';
 import { FileWatcherService } from './file-watcher.service';
@@ -598,5 +599,23 @@ A foggy port.`,
       expect(entry.hasConflict()).toBeTrue();
     });
   });
+  describe('location thumbnails', () => {
+    it('uses the shared portrait cache for cards and the original for the editor preview', async () => {
+      projectService.getCurrentProject.and.returnValue(createValidProject());
+      const cache = TestBed.inject(PortraitCacheService);
+      spyOn(cache, 'load').and.resolveTo('blob:place');
+      spyOn(cache, 'peek').and.returnValue('blob:place');
+      const location = { id: 'loc-1', name: 'Grey Harbor', thumbnail: '[[img/place.png]]' } as any;
+
+      expect(await service.loadThumbnailForLocation(location)).toBe('blob:place');
+      expect(cache.load).toHaveBeenCalledWith('/test/project/img/place.png');
+      expect(service.getCachedThumbnail(location.id)).toBe('blob:place');
+
+      electronService.getImageAsDataUrl.and.resolveTo('data:image/png;base64,full');
+      expect(await service.loadThumbnailForLocation(location, true)).toBe('data:image/png;base64,full');
+      expect(electronService.getImageAsDataUrl).toHaveBeenCalledWith('/test/project/img/place.png');
+    });
+  });
+
 });
 

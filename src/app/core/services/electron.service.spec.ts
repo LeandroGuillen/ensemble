@@ -119,4 +119,15 @@ describe('ElectronService trash wrappers', () => {
     service.onTrashCommitFailed(cb);
     expect(ipcRenderer.on).toHaveBeenCalledWith(IpcChannels.trashCommitFailed, cb);
   });
+  it('getImageBytes invokes get-image-bytes and returns raw bytes', async () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    ipcRenderer.invoke.and.returnValue(Promise.resolve({ success: true, bytes }));
+
+    expect(await service.getImageBytes('/p/img/portrait.png')).toBe(bytes);
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith(IpcChannels.getImageBytes, '/p/img/portrait.png');
+
+    ipcRenderer.invoke.and.returnValue(Promise.resolve({ success: false, error: 'missing' }));
+    expect(await service.getImageBytes('/p/img/portrait.png')).toBeNull();
+  });
+
 });

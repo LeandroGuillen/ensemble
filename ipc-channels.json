@@ -34,6 +34,7 @@
   "moveFile": "move-file",
   "getFileStats": "get-file-stats",
   "getImageDataUrl": "get-image-data-url",
+  "getImageBytes": "get-image-bytes",
   "moveDirectory": "move-directory",
   "deleteDirectoryRecursive": "delete-directory-recursive",
   "copyDirectoryRecursive": "copy-directory-recursive",
