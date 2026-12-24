@@ -100,6 +100,7 @@ export class SidebarComponent implements OnInit {
       label: 'World',
       items: [
         { icon: 'shield', label: 'Houses', route: '/houses', title: 'Houses' },
+        { icon: 'sparkles', label: 'Knowledge', route: '/knowledge', title: 'Knowledge' },
         { icon: 'map', label: 'Map', route: '/locations', title: 'Map' },
         { icon: 'timeline', label: 'Timeline', route: '/timeline', title: 'Timeline' },
         { icon: 'hierarchy', label: 'Hierarchies', route: '/hierarchies', title: 'Hierarchies' }

@@ -13,7 +13,7 @@ export const NAVIGATION_SCOPE_PARAM = 'book';
 export const WORLD_SCOPE: NavigationScope = { kind: 'world' };
 
 /** Collections that exist both for the world and for a book: no `?book=` means the world. */
-const SCOPED_COLLECTIONS = new Set(['characters', 'locations', 'houses']);
+const SCOPED_COLLECTIONS = new Set(['characters', 'locations', 'houses', 'knowledge']);
 /** Pages that only make sense for the whole world. */
 const WORLD_PAGES = new Set(['timeline', 'hierarchies', 'world-map', 'library']);
 

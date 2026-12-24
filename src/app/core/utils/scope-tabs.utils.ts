@@ -4,6 +4,7 @@ const COLLECTIONS = [
   { id: 'people', label: 'People', path: '/characters', segments: ['characters', 'character', 'character-draft'] },
   { id: 'places', label: 'Places', path: '/locations', segments: ['locations', 'location', 'world-map'] },
   { id: 'houses', label: 'Houses', path: '/houses', segments: ['houses', 'house', 'hierarchies'] },
+  { id: 'knowledge', label: 'Knowledge', path: '/knowledge', segments: ['knowledge'] },
 ] as const;
 
 export type ScopeTabId = 'plan' | 'timeline' | (typeof COLLECTIONS)[number]['id'] | 'history';

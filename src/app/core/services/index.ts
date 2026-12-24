@@ -27,3 +27,5 @@ export { NavigationScopeService } from "./navigation-scope.service";
 export { CharacterFilterService } from "./character-filter.service";
 export { ChapterMentionsService } from "./chapter-mentions.service";
 export { RecordSelectionService } from "./record-selection.service";
+export { KnowledgeService } from "./knowledge.service";
+export { KnowledgeCommandService } from "./knowledge-command.service";

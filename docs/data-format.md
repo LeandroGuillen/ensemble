@@ -39,6 +39,31 @@ and other files in its folder.
 Reigns may also have `from` and `to` world dates (for example `from: 318`,
 `to: 322-03`). They place the reign on the Timeline; they never reorder the list.
 
+## Knowledge
+
+Knowledge notes are plain Markdown files (`*.md`) at any depth inside the
+Knowledge folder (`settings.knowledgeFolder`, default `worldbuilding/`). A
+note's ID is its path relative to that folder with `/` separators. Dot-files,
+dot-folders, plot boards (`*.pinboard.md`, `*.plotboard.md`), and files owned
+by other features whose folder or file lies inside the Knowledge folder
+(chronicle, locations, Houses, prompts, characters, and casts) are skipped.
+
+- **Type**: the first folder level, shown with its first letter capitalised
+  (`magic/wick-binding.md` → `Magic`). Files at the root have type `Other`.
+  Deeper subfolders are displayed as a path (`magic / rituals`).
+- **Name**: frontmatter `name` if present, otherwise the first `# heading` if
+  it is the first text in the file, otherwise the filename without `.md`.
+- **Frontmatter**: optional. Opening, listing or editing text never adds
+  frontmatter, IDs or timestamps, never changes line endings (LF/CRLF), and
+  preserves unknown frontmatter byte-for-byte. Linking books writes only
+  `books: [id1, id2]` (creating frontmatter if needed and touching no other
+  line); unlinking the last book removes `books` and deletes the frontmatter
+  block when nothing else remains in it.
+- **External edits & deletes**: saves are atomic. Clean open notes reload
+  automatically on external changes; dirty notes ask to reload or keep local
+  changes instead of overwriting silently. Deleting stages only the `.md` file
+  into `.ensemble-trash/` with a 15-second Undo window and keeps the folder.
+
 ## Lore figures
 
 Lore uses the same character files and editor as Characters. Set `lore: true` in

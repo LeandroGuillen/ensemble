@@ -181,4 +181,10 @@ describe('SidebarComponent update control', () => {
     expect(button.querySelector('use')?.getAttribute('href')).toBe('#icon-power');
     expect(button.getAttribute('aria-label')).toBe('Restart to apply update v9.9.9');
   });
+
+  it('includes Knowledge in the classic sidebar World section', () => {
+    const world = fixture.componentInstance.sections.find((section) => section.id === 'world');
+    expect(world?.items.some((item) => item.label === 'Knowledge' && item.route === '/knowledge')).toBeTrue();
+    expect(fixture.nativeElement.querySelector('button.nav-item[aria-label="Knowledge"]')).not.toBeNull();
+  });
 });

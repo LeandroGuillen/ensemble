@@ -1,4 +1,5 @@
 import { houseEditorGuard } from "./core/guards/house-editor.guard";
+import { knowledgeEditorGuard } from "./core/guards/knowledge-editor.guard";
 import { locationEditorGuard } from "./core/guards/location-editor.guard";
 import { bookPlanEditorGuard } from "./core/guards/book-plan-editor.guard";
 import { Routes } from "@angular/router";
@@ -249,6 +250,18 @@ export const routes: Routes = [
     loadComponent: () => import("./features/house-detail/house-detail.component").then(m => m.HouseDetailComponent),
     canActivate: [projectGuard],
     canDeactivate: [houseEditorGuard],
+  },
+  {
+    path: "knowledge",
+    loadComponent: () => import("./features/knowledge-list/knowledge-list.component").then(m => m.KnowledgeListComponent),
+    canActivate: [projectGuard],
+  },
+  {
+    path: "knowledge/note",
+    loadComponent: () => import("./features/knowledge-detail/knowledge-detail.component").then(m => m.KnowledgeDetailComponent),
+    canActivate: [projectGuard],
+    canDeactivate: [knowledgeEditorGuard],
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
   },
   {
     path: "project-health/pinboard/:pinboardId",
