@@ -27,13 +27,17 @@ export interface PlanCharacterLinkScan {
   ambiguous: PlanLinkAmbiguity[];
 }
 // Ordinary English/Spanish words cannot stand alone as character mentions.
-const COMMON_WORDS = new Set(('will may can rose hope grace faith joy summer autumn winter spring dawn ' +
+export const COMMON_WORDS = new Set(('will may can rose hope grace faith joy summer autumn winter spring dawn ' +
   'mark bill pat robin ash reed clay brook river sky rain snow storm stone amber pearl jade ruby ' +
   'chase hunter grant drew rob art frank earnest august chance destiny harmony ' +
   'a an the in on at to of for and or is as no yes he she it we you they ' +
   'el la los las un una de del en con por para y o si sí sol luz mar paz flor alma blanca rosa abril mayo julio').split(' '));
 const parser = unified().use(remarkParse);
 const word = /[\p{L}\p{N}\p{M}_]/u;
+
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 /** Scan source offsets without serializing Markdown, so everything except inserted links stays byte-for-byte intact. */
 export function scanPlanCharacterLinks(text: string, characters: PlanLinkCharacter[], otherNames: string[] = []): PlanCharacterLinkScan {
@@ -70,8 +74,7 @@ export function scanPlanCharacterLinks(text: string, characters: PlanLinkCharact
   }
   const labels = [...terms.keys()].sort((a, b) => b.length - a.length);
   if (!labels.length) return { text, count: 0, changes: [], ambiguous: [] };
-  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp(labels.map(escape).join('|'), 'gu');
+  const pattern = new RegExp(labels.map(escapeRegExp).join('|'), 'gu');
   const collisions = new Set(otherNames.map(name => name.trim().toLowerCase()));
   const ambiguous: PlanLinkAmbiguity[] = [];
   const edits: { from: number; to: number; insert: string }[] = [];
