@@ -26,3 +26,4 @@ export { ImageGenerationService } from "./image-generation/image-generation.serv
 export { NavigationScopeService } from "./navigation-scope.service";
 export { CharacterFilterService } from "./character-filter.service";
 export { ChapterMentionsService } from "./chapter-mentions.service";
+export { RecordSelectionService } from "./record-selection.service";

@@ -12,7 +12,9 @@
     }
     @if (showScopeTabs) { <app-scope-tabs></app-scope-tabs> }
     <router-outlet></router-outlet>
+    @if (showScopeTabs) { <app-saga-strip></app-saga-strip> }
   </main>
+  @if (showScopeTabs) { <app-record-panel></app-record-panel> }
 
   <app-text-search></app-text-search>
   <app-command-palette></app-command-palette>

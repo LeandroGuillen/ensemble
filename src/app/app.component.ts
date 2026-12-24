@@ -1,3 +1,5 @@
+import { RecordPanelComponent } from './shared/record-panel/record-panel.component';
+import { SagaStripComponent } from './shared/saga-strip/saga-strip.component';
 import { ScopeTabsComponent } from './shared/scope-tabs/scope-tabs.component';
 import { NavigationLayoutService } from './core/services/navigation-layout.service';
 import { DestroyRef, ElementRef, Injector, NgZone, inject, Component, OnInit, HostListener, ViewChild } from "@angular/core";
@@ -34,7 +36,7 @@ import { PendingEditsService } from "./core/services/pending-edits.service";
 
 @Component({
     selector: "app-root",
-    imports: [ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
+    imports: [RecordPanelComponent, SagaStripComponent, ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
     templateUrl: "./app.component.html",
     styleUrls: ["./app.component.scss"]
 })
