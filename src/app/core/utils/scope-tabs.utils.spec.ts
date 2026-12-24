@@ -31,6 +31,16 @@ describe('scope tabs', () => {
     expect(targetBookTab('book with spaces', '/prompts').commands).toEqual(['/book', 'book with spaces']);
   });
 
+  it('keeps the sub-tab while changing scope', () => {
+    expect(targetBookTab('b2', '/characters?lore=true&book=b1').queryParams).toEqual({ book: 'b2', lore: 'true' });
+    expect(targetBookTab('b2', '/characters?drawer=true').queryParams).toEqual({ book: 'b2', drawer: 'true' });
+    expect(targetBookTab('b2', '/character-draft/a').queryParams).toEqual({ book: 'b2', drawer: 'true' });
+    expect(targetBookTab('b2', '/hierarchies?book=b1&id=h1')).toEqual(jasmine.objectContaining({ path: '/hierarchies', queryParams: { book: 'b2' } }));
+    expect(targetWorldTab('/characters?book=b1&lore=true', null).queryParams).toEqual({ lore: 'true' });
+    expect(targetWorldTab('/hierarchies?book=b1', null).path).toBe('/hierarchies');
+    expect(targetBookTab('b2', '/characters?book=b1').queryParams).toEqual({ book: 'b2' });
+  });
+
   it('opens The World on the same kind of page, or the last one used', () => {
     expect(targetWorldTab('/house/a?book=b1', 'people').path).toBe('/houses');
     expect(targetWorldTab('/knowledge?book=b1', 'people').path).toBe('/knowledge');

@@ -37,11 +37,22 @@ export function activeScopeTab(url: string): ScopeTabId | null {
   return null;
 }
 
-/** Selecting a book retains a compatible tab; other pages open the plan. */
+/** Keep the page's sub-tab (Lore, Drawer, Hierarchies) when only the scope changes. */
+function keepSubTab(link: ScopeLink, currentUrl: string): ScopeLink {
+  const [path, query = ''] = currentUrl.split('#')[0].split('?');
+  const page = path.split('/')[1];
+  if (page === 'hierarchies') return { ...link, path: '/hierarchies' };
+  const params = new URLSearchParams(query);
+  const subTab = page === 'character-draft' ? 'drawer'
+    : page === 'characters' ? ['drawer', 'lore'].find(name => params.get(name) === 'true') : undefined;
+  return subTab ? { ...link, queryParams: { ...link.queryParams, [subTab]: 'true' } } : link;
+}
+
+/** Selecting a book retains a compatible tab and its sub-tab; other pages open the plan. */
 export function targetBookTab(bookId: string, currentUrl: string): ScopeLink {
   const active = activeScopeTab(currentUrl);
   const id = active ?? 'plan';
-  return scopeTabs({ kind: 'book', bookId }).find(tab => tab.id === id)!;
+  return keepSubTab(scopeTabs({ kind: 'book', bookId }).find(tab => tab.id === id)!, currentUrl);
 }
 
 export function isWorldTab(id: ScopeTabId | null): boolean {
@@ -53,5 +64,5 @@ export function targetWorldTab(currentUrl: string, lastTab: ScopeTabId | null): 
   const active = activeScopeTab(currentUrl);
   const id = isWorldTab(active) ? active : lastTab;
   const tabs = scopeTabs({ kind: 'world' });
-  return tabs.find(tab => tab.id === id) ?? tabs[0];
+  return keepSubTab(tabs.find(tab => tab.id === id) ?? tabs[0], currentUrl);
 }

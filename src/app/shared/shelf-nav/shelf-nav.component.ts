@@ -56,6 +56,7 @@ export class ShelfNavComponent {
   activeBook: Book | null = null;
   readonly bookDetails = new Map<string, BookDetails>();
   bookLinks = new Map<string, ScopeLink>();
+  worldLink: ScopeLink = targetWorldTab('', null);
   visibleGroups: (ShelfGroup & { visible: ShelfBook[] })[] = [];
   url = this.router.url;
   moreOpen = this.isMoreActive();
@@ -89,7 +90,7 @@ export class ShelfNavComponent {
         this.activeBook = scope.kind === 'book' ? this.books.find(book => book.id === scope.bookId) ?? null : null;
         if (this.activeBook?.seriesId) this.visitedSeries.add(this.activeBook.seriesId);
         this.updateVisibleGroups();
-        this.updateBookLinks();
+        this.updateLinks();
         this.cdr.markForCheck();
         if (changedProject || this.activeBook?.id !== previousBookId) {
           this.scrollRequest?.destroy();
@@ -111,14 +112,15 @@ export class ShelfNavComponent {
     this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))
       .subscribe(event => {
         this.url = event.urlAfterRedirects;
-        this.updateBookLinks();
         const tab = activeScopeTab(this.url);
         if (this.scopeService.scope.kind === 'world' && tab && isWorldTab(tab)) this.lastWorldTab = tab;
+        this.updateLinks();
         if (this.isMoreActive()) this.moreOpen = true;
         this.cdr.markForCheck();
       });
     const initialTab = activeScopeTab(this.url);
     if (this.scopeService.scope.kind === 'world' && initialTab && isWorldTab(initialTab)) this.lastWorldTab = initialTab;
+    this.updateLinks();
     this.watcher.fileChanges$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
       if (!this.activeBook || !this.project || !this.pinnedBooks.affectsProgress(this.project, this.activeBook, event)) return;
       clearTimeout(this.refreshTimer);
@@ -131,7 +133,6 @@ export class ShelfNavComponent {
   }
 
   @HostListener('window:focus') refresh(): void { void this.loadProgress(); }
-  get worldLink() { return targetWorldTab(this.url, this.lastWorldTab); }
   bookLink(book: Book) { return targetBookTab(book.id, this.url); }
   bookName(book: Book): string { return getBookDisplayName(book); }
   readonly bookTitle = getBookLabel;
@@ -169,7 +170,8 @@ export class ShelfNavComponent {
     }));
   }
 
-  private updateBookLinks(): void {
+  private updateLinks(): void {
+    this.worldLink = targetWorldTab(this.url, this.lastWorldTab);
     this.bookLinks = new Map(this.books.map(book => [book.id, this.bookLink(book)]));
   }
 
