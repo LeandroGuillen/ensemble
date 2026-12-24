@@ -12,6 +12,7 @@ import { ProjectService } from '../../core/services/project.service';
 import { RecordSelectionService } from '../../core/services/record-selection.service';
 import { WikiLinkTargetsService } from '../../core/services/wiki-link-targets.service';
 import { WorldMapService } from '../../core/services/world-map.service';
+import { ListMotionRender } from '../list-motion/list-motion.directive';
 import { RecordPanelComponent } from './record-panel.component';
 
 @Component({ template: '' })
@@ -143,6 +144,32 @@ describe('RecordPanelComponent', () => {
     host.querySelector<HTMLButtonElement>('[aria-label="Close record panel"]')!.click();
     await render();
     expect(host.querySelector('aside')).toBeNull();
+  });
+
+  it('announces that the page makes room, and changes only the sheet for another record', async () => {
+    const reflow = spyOn(TestBed.inject(ListMotionRender), 'reflow');
+    await render();
+    expect(reflow).not.toHaveBeenCalled();
+    selection.setList([{ kind: 'house', id: 'heron' }, { kind: 'character', id: 'ari' }]);
+    selection.select({ kind: 'house', id: 'heron' });
+    await render();
+    const next = host.querySelector('[aria-label="Next record"]');
+    const sheet = host.querySelector('.record-scroll');
+    expect(host.classList).toContain('open');
+    expect(fixture.componentInstance.swapped()).toBeFalse();
+    selection.step(1);
+    await render();
+    expect(fixture.componentInstance.swapped()).toBeTrue();
+    expect(host.querySelector('[aria-label="Next record"]')).toBe(next);
+    expect(host.querySelector('.record-scroll')).not.toBe(sheet);
+    expect(reflow).toHaveBeenCalledTimes(1);
+    selection.clear();
+    await render();
+    expect(host.classList).not.toContain('open');
+    expect(reflow).toHaveBeenCalledTimes(2);
+    selection.select({ kind: 'house', id: 'heron' });
+    await render();
+    expect(fixture.componentInstance.swapped()).toBeFalse();
   });
 
   it('leaves handled or editable Escape alone and closes on an unhandled Escape', async () => {

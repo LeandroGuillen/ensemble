@@ -11,69 +11,73 @@
       }
       <button type="button" class="btn btn-secondary btn-sm" aria-label="Close record panel" (click)="selection.clear()">×</button>
     </div>
-    <div class="record-scroll">
-      <div class="record-image" [class.crest]="vm.ref.kind === 'house'">
-        @if (vm.image) {
-          <img [src]="vm.image" alt="">
-        } @else {
-          <svg class="ui-icon" aria-hidden="true"><use [attr.href]="vm.icon" /></svg>
-        }
-      </div>
-      @if (vm.canSwitchStyle) {
-        <div class="record-styles" role="group" aria-label="Portrait style">
-          @for (style of vm.styles; track style.id) {
-            <button type="button" class="record-style" [attr.aria-pressed]="style.id === vm.pressedStyleId"
-              (click)="selectStyle(style.id)">{{ style.name }}</button>
-          }
-        </div>
-      }
-      <div class="record-body">
-        <h2>{{ vm.selected.record.name }}</h2>
-        @if (vm.subheading) { <p class="record-subheading">{{ vm.subheading }}</p> }
-        @if (vm.labels.length) {
-          <div class="record-labels">
-            @for (label of vm.labels; track $index) { <span>{{ label }}</span> }
+    <div class="record-sheets">
+      @for (sheet of [vm]; track keyOf(sheet.ref)) {
+        <div class="record-scroll" [animate.enter]="swapped() ? 'sheet-entering' : ''" [animate.leave]="swapped() ? 'sheet-leaving' : ''">
+          <div class="record-image" [class.crest]="vm.ref.kind === 'house'">
+            @if (vm.image) {
+              <img [src]="vm.image" alt="">
+            } @else {
+              <svg class="ui-icon" aria-hidden="true"><use [attr.href]="vm.icon" /></svg>
+            }
           </div>
-        }
-        @if (vm.facts.length) {
-          <dl class="record-facts">
-            @for (fact of vm.facts; track fact.label) {
-              <div class="record-fact">
-                <dt>{{ fact.label }}</dt>
-                <dd>
-                  @if (fact.text) { <span>{{ fact.text }}</span> }
-                  @if (fact.links) {
-                    @for (link of fact.links; track link.kind + ':' + link.id) {
-                      <button type="button" class="record-fact-link" (click)="selection.select(link)">{{ link.name }}</button>
-                    }
-                  }
-                  @if (fact.residences) {
-                    @for (stay of fact.residences; track stay.ref.id + ':' + $index) {
-                      <span class="record-residence">
-                        <button type="button" class="record-fact-link" (click)="selection.select(stay.ref)">{{ stay.name }}</button>
-                        <span class="record-residence-detail">{{ stay.from }}@if (stay.note) { · {{ stay.note }} }</span>
-                      </span>
-                    }
-                  }
-                </dd>
+          @if (vm.canSwitchStyle) {
+            <div class="record-styles" role="group" aria-label="Portrait style">
+              @for (style of vm.styles; track style.id) {
+                <button type="button" class="record-style" [attr.aria-pressed]="style.id === vm.pressedStyleId"
+                  (click)="selectStyle(style.id)">{{ style.name }}</button>
+              }
+            </div>
+          }
+          <div class="record-body">
+            <h2>{{ vm.selected.record.name }}</h2>
+            @if (vm.subheading) { <p class="record-subheading">{{ vm.subheading }}</p> }
+            @if (vm.labels.length) {
+              <div class="record-labels">
+                @for (label of vm.labels; track $index) { <span>{{ label }}</span> }
               </div>
             }
-          </dl>
-        }
-        @if (vm.books.length) {
-          <h3>Books</h3>
-          <ul class="record-books">
-            @for (book of vm.books; track book.id) {
-              <li class="record-book-row" [class.current]="book.current">
-                <span class="record-book-dot" [style.background]="book.color || 'var(--color-accent-primary)'" aria-hidden="true"></span>
-                <a class="record-book-name" [routerLink]="['/book', book.id]"
-                  [attr.aria-current]="book.current ? 'page' : null">{{ book.name }}</a>
-              </li>
+            @if (vm.facts.length) {
+              <dl class="record-facts">
+                @for (fact of vm.facts; track fact.label) {
+                  <div class="record-fact">
+                    <dt>{{ fact.label }}</dt>
+                    <dd>
+                      @if (fact.text) { <span>{{ fact.text }}</span> }
+                      @if (fact.links) {
+                        @for (link of fact.links; track link.kind + ':' + link.id) {
+                          <button type="button" class="record-fact-link" (click)="selection.select(link)">{{ link.name }}</button>
+                        }
+                      }
+                      @if (fact.residences) {
+                        @for (stay of fact.residences; track stay.ref.id + ':' + $index) {
+                          <span class="record-residence">
+                            <button type="button" class="record-fact-link" (click)="selection.select(stay.ref)">{{ stay.name }}</button>
+                            <span class="record-residence-detail">{{ stay.from }}@if (stay.note) { · {{ stay.note }} }</span>
+                          </span>
+                        }
+                      }
+                    </dd>
+                  </div>
+                }
+              </dl>
             }
-          </ul>
-        }
-        @if (vm.selected.record.content | excerpt:240; as excerpt) { <p class="record-excerpt">{{ excerpt }}</p> }
-      </div>
+            @if (vm.books.length) {
+              <h3>Books</h3>
+              <ul class="record-books">
+                @for (book of vm.books; track book.id) {
+                  <li class="record-book-row" [class.current]="book.current">
+                    <span class="record-book-dot" [style.background]="book.color || 'var(--color-accent-primary)'" aria-hidden="true"></span>
+                    <a class="record-book-name" [routerLink]="['/book', book.id]"
+                      [attr.aria-current]="book.current ? 'page' : null">{{ book.name }}</a>
+                  </li>
+                }
+              </ul>
+            }
+            @if (vm.selected.record.content | excerpt:240; as excerpt) { <p class="record-excerpt">{{ excerpt }}</p> }
+          </div>
+        </div>
+      }
     </div>
   </aside>
 }

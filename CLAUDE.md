@@ -62,7 +62,7 @@ Located in `src/app/core/services/`:
 
 ### List motion
 
-`appListMotion` (`src/app/shared/list-motion/`) animates cards that enter, leave or move when the list or its order changes. Put it on the element that holds the cards and give each card `data-list-motion-key`.
+`appListMotion` (`src/app/shared/list-motion/`) animates cards that enter, leave or move when the list or its order changes. Put it on the element that holds the cards and give each card `data-list-motion-key`. A change that makes the page wider or narrower cancels the motion unless `ListMotionRender.reflow()` is called before it renders, as the record panel does when it opens or closes.
 
 ### Core Utilities
 

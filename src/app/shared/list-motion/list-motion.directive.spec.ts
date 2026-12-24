@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ListMotionDirective } from './list-motion.directive';
+import { ListMotionDirective, ListMotionRender } from './list-motion.directive';
 
 @Component({
   selector: 'app-motion-picture',
@@ -183,6 +183,24 @@ describe(ListMotionDirective.name, () => {
     host.style.width = `${host.getBoundingClientRect().width - 12}px`;
     await new Promise(resolve => setTimeout(resolve, 60));
     expect(item('c').getAnimations().length).toBe(1);
+  });
+
+  it('moves its cards when an announced change makes the page narrower', async () => {
+    host.style.overflow = 'auto';
+    const last = item('c').getBoundingClientRect();
+    TestBed.inject(ListMotionRender).reflow();
+    host.style.width = '170px';
+    host.style.gridTemplateColumns = 'repeat(2, 80px)';
+    TestBed.tick();
+    await fixture.whenStable();
+    expect(item('a').getAnimations()).toEqual([]);
+    const [motion] = item('c').getAnimations();
+    motion.pause();
+    motion.currentTime = 0;
+    expect(item('c').getBoundingClientRect().left).toBeCloseTo(last.left, 0);
+    expect(host.style.overflowX).toBe('hidden');
+    for (const call of animate.calls.all()) finish(call.returnValue);
+    expect(host.style.overflowX).toBe('auto');
   });
 
   it('cleans up motion when destroyed', async () => {

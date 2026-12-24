@@ -96,6 +96,8 @@
   position: relative;
   min-width: 0;
   min-height: 0;
+  // The side panel slides in from beyond the edge.
+  overflow: clip;
 }
 
 .with-scope-tabs .page-stack {

@@ -1,58 +1,90 @@
 :host {
+  --record-width: min(300px, 100vw);
+  position: relative;
+  // Above the page's sticky toolbar, which it crosses as it slides.
+  z-index: 120;
   display: block;
   flex: none;
+  width: 0;
   min-height: 0;
 }
 
+// The page gets its room back at once; the closing panel slides away over it.
+:host(.open) { width: var(--record-width); }
+
 .record-panel {
+  position: absolute;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: min(300px, 100vw);
-  height: 100%;
+  width: var(--record-width);
   border-inline-start: 1px solid var(--color-border);
   color: var(--color-text-primary);
   background: var(--color-bg-secondary);
 }
 
-// Over the pinned filter: it slides in from the window's edge and leaves a strip of the filter in the shade.
+.record-entering { animation: record-slide 320ms cubic-bezier(.2, .8, .2, 1); }
+.record-leaving { animation: record-slide 240ms cubic-bezier(.5, 0, .8, .3) reverse forwards; pointer-events: none; }
+
+@keyframes record-slide {
+  from { transform: translateX(calc(100% + 45px)); box-shadow: 0 0 28px rgb(0 0 0 / 55%); }
+}
+
+// Over the pinned filter: it leaves a strip of the filter in the shade.
 :host(.over-filter) {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  width: auto;
   pointer-events: none;
 
   .record-panel {
-    position: absolute;
     inset: 0 auto 0 0;
-    box-sizing: border-box;
     border-inline-end: 1px solid var(--color-border);
     box-shadow: 10px 0 28px rgb(0 0 0 / 55%);
     pointer-events: auto;
   }
-  .record-entering { animation: record-over-filter 320ms cubic-bezier(.2, .8, .2, 1); }
-  .record-leaving { animation: record-over-filter 240ms cubic-bezier(.5, 0, .8, .3) reverse forwards; pointer-events: none; }
+  .record-leaving { pointer-events: none; }
 }
 
-@keyframes record-over-filter {
-  from { transform: translateX(345px); }
+// Another record's sheet slides over the last one. The toolbar stays put, so its arrows can be clicked again.
+.record-sheets {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+}
+
+.record-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow-y: auto;
+  background: var(--color-bg-secondary);
+}
+
+.sheet-entering { animation: sheet-over 320ms cubic-bezier(.2, .8, .2, 1); }
+.sheet-leaving { z-index: 0; pointer-events: none; animation: sheet-under 320ms cubic-bezier(.2, .8, .2, 1) forwards; }
+
+@keyframes sheet-over {
+  from { transform: translateX(calc(100% + 30px)); box-shadow: 0 0 28px rgb(0 0 0 / 55%); }
+}
+
+@keyframes sheet-under {
+  to { transform: translateX(-36px); filter: brightness(.5); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :host(.over-filter) .record-entering, :host(.over-filter) .record-leaving { animation: none; }
+  .record-entering, .record-leaving, .sheet-entering, .sheet-leaving { animation: none; }
 }
 
 @media (width < 1000px) {
   :host {
     position: absolute;
     inset: 0 0 0 auto;
-    max-width: 100%;
-    z-index: 120;
   }
 
-  .record-panel {
-    max-width: 100%;
-    box-shadow: var(--shadow-lg);
-  }
+  .record-panel { box-shadow: var(--shadow-lg); }
 }
 
 .record-toolbar, .record-labels {
@@ -69,7 +101,6 @@
 .toolbar-spacer { flex: 1; }
 .record-position, .record-subheading { color: var(--color-text-secondary); }
 .record-position { font-size: 0.8rem; }
-.record-scroll { min-height: 0; overflow-y: auto; }
 
 .record-image {
   display: grid;

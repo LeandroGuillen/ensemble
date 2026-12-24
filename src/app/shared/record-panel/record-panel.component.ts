@@ -1,5 +1,5 @@
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
-import { Component, DestroyRef, HostListener, computed, effect, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, combineLatest, distinctUntilChanged, filter, from, map, of, switchMap, tap } from 'rxjs';
@@ -24,6 +24,7 @@ import { resolveThumbnailForBookStyle } from '../../core/utils/thumbnail.utils';
 import { formatWorldDate, parseWorldDate, resolveCalendar } from '../../core/utils/world-date.utils';
 import { mapMembership } from '../../core/utils/world-map.utils';
 import { FilterDockService } from '../scope-filter/filter-dock.service';
+import { ListMotionRender } from '../list-motion/list-motion.directive';
 import { ExcerptPipe } from '../pipes/excerpt.pipe';
 
 interface NamedRef extends RecordRef { name: string; }
@@ -79,7 +80,7 @@ interface PanelDetails {
   imports: [ExcerptPipe, RouterLink],
   templateUrl: './record-panel.component.html',
   styleUrl: './record-panel.component.scss',
-  host: { '[class.over-filter]': 'filterDock.docked()' },
+  host: { '[class.over-filter]': 'filterDock.docked()', '[class.open]': '!!shown()' },
 })
 export class RecordPanelComponent {
   readonly filterDock = inject(FilterDockService);
@@ -152,10 +153,33 @@ export class RecordPanelComponent {
     return vm && !this.isOwnPage(vm.ref) ? vm : null;
   });
 
+  private readonly recordKey = computed(() => {
+    const ref = this.shown()?.ref;
+    return ref ? this.keyOf(ref) : null;
+  });
+  /** One record gave way to another. Opening and closing move the whole panel instead. */
+  readonly swapped = linkedSignal<string | null, boolean>({
+    source: this.recordKey,
+    computation: (key, previous) => !!key && !!previous?.source,
+  });
+
   constructor() {
-    effect(() => this.filterDock.covered.set(!!this.shown()));
+    const motion = inject(ListMotionRender);
+    // Runs before the panel takes or gives back its room beside the page.
+    let open = false;
+    effect(() => {
+      const shown = !!this.shown();
+      this.filterDock.covered.set(shown);
+      // Read on every change, or the signal would miss a close between two records.
+      this.swapped();
+      if (shown === open) return;
+      open = shown;
+      if (!untracked(this.filterDock.docked)) motion.reflow();
+    });
     inject(DestroyRef).onDestroy(() => this.filterDock.covered.set(false));
   }
+
+  keyOf(ref: RecordRef): string { return `${ref.kind}:${ref.id}`; }
 
   private buildDetails(
     ref: RecordRef, kind: RecordKind, preferredStyleId: string | null,

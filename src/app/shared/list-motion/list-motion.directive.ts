@@ -88,9 +88,27 @@ function copyCard(node: HTMLElement): HTMLElement {
 
 /** Prepare incremental views first. Then read every destination before writing any effects. */
 @Injectable({ providedIn: 'root' })
-class ListMotionRender {
+export class ListMotionRender {
   private readonly injector = inject(Injector);
   private readonly pending = new Set<ListMotionDirective>();
+  readonly mounted = new Set<ListMotionDirective>();
+
+  /**
+   * Call before a render that makes the page wider or narrower, as when the side
+   * panel opens: the cards and the page's own buttons glide to their new places.
+   */
+  reflow(): void {
+    for (const list of this.mounted) list.beforeReflow();
+    const actions = document.querySelector<HTMLElement>('.page-header .header-right');
+    if (!actions || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const before = actions.getBoundingClientRect().right;
+    afterNextRender(() => {
+      const distance = actions.isConnected ? before - actions.getBoundingClientRect().right : 0;
+      if (Math.abs(distance) > 1) {
+        actions.animate([{ transform: `translateX(${distance}px)` }, { transform: 'none' }], { duration: DURATION, easing: 'ease-out' });
+      }
+    }, { injector: this.injector });
+  }
 
   queue(list: ListMotionDirective): void {
     if (!this.pending.size) {
@@ -157,12 +175,14 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
   private readonly running = new Map<HTMLElement, Animation>();
   private readonly leaving = new Map<string, HTMLElement>();
   private layer?: { element: HTMLElement; bounds: Bounds };
+  private scroller?: { element: HTMLElement; overflowX: string };
   private isolation = '';
   private hadStyle = false;
   private observer?: ResizeObserver;
   private styleObserver?: MutationObserver;
   /** The list shows something else altogether: place its cards without moving them. */
   private replaced = false;
+  private reflowing = false;
   private readonly stopMotion = () => this.stop();
   private readonly stopOnScroll = ({ target }: Event) => {
     if (target instanceof Node && target.contains(this.host)) this.stop();
@@ -173,6 +193,7 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
 
   constructor() {
     this.parent?.children.add(this);
+    this.render.mounted.add(this);
   }
 
   get scope(): ListMotionDirective {
@@ -215,15 +236,24 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
     if (!changed && !(previous === undefined && this.parent?.needsVisibleCards)) return;
 
     this.preparing = true;
-    if (changed && !this.scopeReplaced && !this.reduced.matches && this.host.isConnected) {
-      const next = new Set(keys);
-      this.before = this.measure(next);
-      // The old visual positions include any in-flight effects. Clear them before measuring layout.
-      for (const node of this.running.keys()) {
-        if (node.parentElement !== this.layer?.element) this.cancel(node);
-      }
-    }
+    if (changed && !this.scopeReplaced && !this.reduced.matches && this.host.isConnected) this.snapshot(keys);
     this.render.queue(this);
+  }
+
+  /** The page is about to change width: its cards move to their new places. */
+  beforeReflow(): void {
+    if (!this.keys || this.before || this.disabled || this.reduced.matches || !this.host.isConnected) return;
+    this.snapshot(this.keys);
+    this.reflowing = true;
+    this.render.queue(this);
+  }
+
+  private snapshot(keys: string[]): void {
+    this.before = this.measure(new Set(keys));
+    // The old visual positions include any in-flight effects. Clear them before measuring layout.
+    for (const node of this.running.keys()) {
+      if (node.parentElement !== this.layer?.element) this.cancel(node);
+    }
   }
 
   prepare(budget: { remaining: number }): boolean {
@@ -232,10 +262,12 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
     return ready;
   }
 
-  plan(): { effects: Effect[]; origin?: Bounds; pane?: Bounds; visible: number; styles?: HTMLStyleElement[] } {
+  plan(): { effects: Effect[]; reflowing?: boolean; origin?: Bounds; pane?: Bounds; visible: number; styles?: HTMLStyleElement[] } {
     const old = this.before;
+    const reflowing = this.reflowing;
     this.before = undefined;
     this.replaced = false;
+    this.reflowing = false;
     if (this.destroyed || this.disabled || this.reduced.matches || !this.host.isConnected) {
       return { effects: [], visible: 0 };
     }
@@ -243,9 +275,9 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
     if (!old) return { effects: [], visible: isCard ? this.measure().cards.size : 0 };
     const next = this.measure();
     // A scrollbar can appear as the list grows. Compare the pane edges so this
-    // normal reflow can animate, while opening the side panel cancels motion.
-    if (Math.abs(next.bounds.right - old.bounds.right) > 1
-      || Math.abs(next.bounds.left - old.bounds.left) > 1) return { effects: [], visible: 0 };
+    // normal reflow can animate, while a page that changes width unannounced cancels motion.
+    if (!reflowing && (Math.abs(next.bounds.right - old.bounds.right) > 1
+      || Math.abs(next.bounds.left - old.bounds.left) > 1)) return { effects: [], visible: 0 };
     const visible = isCard ? Math.max(old.cards.size, next.cards.size) : old.leavingCards;
     const effects: Effect[] = [];
     for (const [key, card] of next.cards) {
@@ -279,10 +311,10 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
           : [{ opacity: card.opacity }, { opacity: 0 }],
       });
     }
-    return { effects, origin: old.bounds, pane: next.bounds, visible, styles: old.styles };
+    return { effects, reflowing, origin: old.bounds, pane: next.bounds, visible, styles: old.styles };
   }
 
-  play({ effects, origin, pane, styles }: ReturnType<ListMotionDirective['plan']>): void {
+  play({ effects, reflowing, origin, pane, styles }: ReturnType<ListMotionDirective['plan']>): void {
     for (const effect of effects) {
       const { node, frames, delay, leaving, rect } = effect;
       if (leaving !== undefined && rect && origin) {
@@ -305,8 +337,19 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
       this.running.set(node, animation);
       animation.onfinish = () => this.cancel(node);
     }
+    if (reflowing && effects.length) this.hideSidewaysScroll();
     if (this.layer && styles) this.keepStyles(this.layer.element, styles);
     if (effects.length && pane) this.watch(pane);
+  }
+
+  /** Cards that start beyond a narrowed page would give it a scrollbar for a moment. */
+  private hideSidewaysScroll(): void {
+    if (this.scroller) return;
+    let node: HTMLElement | null = this.host;
+    while (node && !['auto', 'scroll'].includes(getComputedStyle(node).overflowX)) node = node.parentElement;
+    if (!node) return;
+    this.scroller = { element: node, overflowX: node.style.overflowX };
+    node.style.overflowX = 'hidden';
   }
 
   private measure(next?: Set<string>): Frame {
@@ -411,6 +454,8 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
       }
     }
     if (!this.running.size) {
+      if (this.scroller) this.scroller.element.style.overflowX = this.scroller.overflowX;
+      this.scroller = undefined;
       this.observer?.disconnect();
       this.observer = undefined;
       this.reduced.removeEventListener('change', this.stopMotion);
@@ -428,6 +473,7 @@ export class ListMotionDirective<T = unknown> implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.parent?.children.delete(this);
+    this.render.mounted.delete(this);
     this.destroyed = true;
     this.stop();
   }
