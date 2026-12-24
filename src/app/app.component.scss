@@ -106,6 +106,18 @@
   min-height: 0;
 }
 
+// The pinned filter keeps its width whether or not a record's panel lies over it,
+// so choosing a character never moves the page.
+.side-dock { display: contents; }
+.side-dock.docked {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 0 0 340px;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .with-scope-tabs .routed-page,
 .with-scope-tabs app-saga-map {
   grid-area: 1 / 1;

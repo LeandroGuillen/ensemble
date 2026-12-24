@@ -23,37 +23,167 @@
 
     @if (currentProject && navigationLayout.layout === 'shelf') {
       <ng-container pageHeaderSuffix>
-        <button type="button" class="view-options-btn" popovertarget="people-view-options" title="Sort, group and layout">
-          View
-          <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-down" /></svg>
-        </button>
-        <ng-container *ngTemplateOutlet="compactControls" />
+        <div class="view-controls" #fit="toolbarFit" [appToolbarFit]="viewControls.widths" role="group" aria-label="View, sort and group">
+          @for (id of viewControls.ids.slice(0, fit.count()); track id; let i = $index) {
+            <div class="view-control" [style.width.px]="viewControls.widths[i]"><ng-container *ngTemplateOutlet="viewControl; context: { $implicit: id }" /></div>
+          }
+          @if (fit.count() < viewControls.ids.length) {
+            @let rest = viewControls.ids.slice(fit.count());
+            <button type="button" class="view-options-btn" popovertarget="people-view-options" [title]="fit.count() ? 'More view options' : 'Sort, group and layout'"
+              [class.unused]="rest.length === 1 && rest[0] === 'layout' && viewMode === 'grid'">
+              {{ fit.count() ? 'More' : 'View' }}
+              <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-down" /></svg>
+            </button>
+            <div class="view-options" id="people-view-options" popover aria-label="View options">
+              @for (id of rest; track id) { <ng-container *ngTemplateOutlet="viewControl; context: { $implicit: id }" /> }
+            </div>
+          }
+        </div>
       </ng-container>
     }
 
-    <ng-template #compactControls>
-      <div class="header-display-controls header-display-controls--compact" id="people-view-options"
-        [attr.popover]="navigationLayout.layout === 'shelf' ? 'auto' : null" aria-label="Compact character display controls">
-        @if (navigationLayout.layout === 'classic') {
-          <button
-            type="button"
-            class="header-filter-toggle header-filter-toggle--compact"
-            [class.active]="filtersVisible"
-            (click)="toggleFiltersSidebar()"
-            [attr.aria-expanded]="filtersVisible"
-            aria-controls="character-filters-sidebar"
-            [attr.aria-label]="filterToggleLabel"
-            [title]="filterToggleLabel"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M7 12h10M10 19h4"/></svg>
-            <span>Filters</span>
-            @if (activeFilterCount > 0) {
-              <span class="filter-count" aria-hidden="true">{{ activeFilterCount }}</span>
-            }
-          </button>
-        }
+    <ng-template #viewModes>
+      <div class="view-toggle view-toggle-icons" aria-label="View mode">
+        <button type="button" class="toggle-option" [class.active]="viewMode === 'gallery'" (click)="setViewMode('gallery')" title="Gallery view" aria-label="Gallery view">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+        </button>
+        <button type="button" class="toggle-option" [class.active]="viewMode === 'grid'" (click)="setViewMode('grid')" title="Grid view" aria-label="Grid view">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="6" height="5" rx="1"/><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="1" y="9" width="6" height="5" rx="1"/><rect x="9" y="9" width="6" height="5" rx="1"/></svg>
+        </button>
+        <button type="button" class="toggle-option" [class.active]="viewMode === 'list'" (click)="setViewMode('list')" title="List view" aria-label="List view">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="4" height="4" rx="1"/><rect x="7" y="2" width="8" height="2" rx="1"/><rect x="7" y="5" width="6" height="1" rx=".5"/><rect x="1" y="10" width="4" height="4" rx="1"/><rect x="7" y="10" width="8" height="2" rx="1"/><rect x="7" y="13" width="6" height="1" rx=".5"/></svg>
+        </button>
+        <button type="button" class="toggle-option" [class.active]="viewMode === 'compact'" (click)="setViewMode('compact')" title="Compact view" aria-label="Compact view">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="14" height="2" rx="1"/><rect x="1" y="7" width="14" height="2" rx="1"/><rect x="1" y="12" width="14" height="2" rx="1"/></svg>
+        </button>
+        <button type="button" class="toggle-option" [class.active]="viewMode === 'prompts'" (click)="setViewMode('prompts')" title="Prompts view: each character with its linked prompts" aria-label="Prompts view">
+          <svg class="ui-icon" aria-hidden="true" width="16" height="16"><use href="assets/ui-icons.svg#sparkles" /></svg>
+        </button>
+      </div>
+    </ng-template>
 
-        @if (navigationLayout.layout === 'classic' && currentBook; as book) {
+    <ng-template #viewControl let-id>
+      @switch (id) {
+        @case ('sort') {
+          <div class="compact-select-control">
+            <span class="toolbar-label">Sort</span>
+            <select
+              class="compact-select"
+              [ngModel]="sortBy"
+              (ngModelChange)="setSortBy($event)"
+              aria-label="Sort characters"
+            >
+              <option value="name">Name</option>
+              <option value="category">Category</option>
+            </select>
+            <button
+              type="button"
+              class="compact-direction-btn"
+              (click)="setSortBy(sortBy)"
+              [attr.aria-label]="sortDirection === 'asc' ? 'Sort ascending; click for descending' : 'Sort descending; click for ascending'"
+              [title]="sortDirection === 'asc' ? 'Ascending' : 'Descending'"
+            ><svg class="ui-icon" aria-hidden="true"><use [attr.href]="sortDirection === 'asc' ? 'assets/ui-icons.svg#arrow-up' : 'assets/ui-icons.svg#arrow-down'" /></svg></button>
+          </div>
+        }
+        @case ('group') {
+          <div class="compact-select-control">
+            <span class="toolbar-label">Group</span>
+            <select
+              class="compact-select"
+              [ngModel]="groupBy"
+              (ngModelChange)="setGroupBy($event)"
+              aria-label="Group characters"
+            >
+              <option value="none">No groups</option>
+              <option value="category">Category</option>
+              <option value="tag">Tag</option>
+              <option value="cast">Cast</option>
+              <option value="book">Book</option>
+            </select>
+          </div>
+        }
+        @case ('view') {
+          @if (navigationLayout.layout === 'shelf') {
+            <span class="toolbar-label row-label">View</span>
+            <ng-container *ngTemplateOutlet="viewModes" />
+          } @else {
+            <div class="compact-select-control">
+              <span class="toolbar-label">View</span>
+              <select
+                class="compact-select"
+                [ngModel]="viewMode"
+                (ngModelChange)="setViewMode($event)"
+                aria-label="Character view"
+              >
+                <option value="grid">Grid</option>
+                <option value="list">List</option>
+                <option value="compact">Compact</option>
+                <option value="gallery">Gallery</option>
+                <option value="prompts">Prompts</option>
+              </select>
+            </div>
+          }
+        }
+        @case ('style') {
+          <span class="toolbar-label row-label">Style</span>
+          <select
+            class="filter-select compact-style-select"
+            [ngModel]="selectedCharacterStyle"
+            (ngModelChange)="setCharacterStyle($event)"
+            aria-label="Character style"
+            title="Character style"
+          >
+            @for (style of characterStyles; track style.id) {
+              <option [value]="style.id">{{ style.name }}</option>
+            }
+          </select>
+        }
+        @case ('layout') {
+          <div class="header-layout-utilities">
+            @if (viewMode === 'list' || viewMode === 'compact' || viewMode === 'prompts') {
+              <div class="column-toggle" aria-label="Column count">
+                <button type="button" class="toggle-option" [class.active]="columns === 1" (click)="setColumns(1)" title="Single column" aria-label="Single column"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1" width="12" height="14" rx="1" /></svg></button>
+                <button type="button" class="toggle-option" [class.active]="columns === 2" (click)="setColumns(2)" title="Two columns" aria-label="Two columns"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6.5" height="14" rx="1" /><rect x="8.5" y="1" width="6.5" height="14" rx="1" /></svg></button>
+              </div>
+            }
+            @if (viewMode === 'gallery') {
+              <div class="thumbnail-size-slider">
+                <button type="button" class="thumbnail-size-step" (click)="adjustGalleryThumbnailSize(-1)"
+                  [disabled]="galleryThumbnailSize === 'small'" aria-label="Decrease thumbnail size" title="Decrease thumbnail size">−</button>
+                <input #compactThumbnailSizeSlider type="range" min="0" max="2" step="1"
+                  [value]="galleryThumbnailSize === 'small' ? 0 : galleryThumbnailSize === 'medium' ? 1 : 2"
+                  (input)="setGalleryThumbnailSizeFromSlider(compactThumbnailSizeSlider.value)"
+                  [attr.aria-valuetext]="galleryThumbnailSize + ' thumbnails'"
+                  aria-label="Thumbnail size" [title]="galleryThumbnailSize + ' thumbnails'" />
+                <button type="button" class="thumbnail-size-step" (click)="adjustGalleryThumbnailSize(1)"
+                  [disabled]="galleryThumbnailSize === 'big'" aria-label="Increase thumbnail size" title="Increase thumbnail size">+</button>
+              </div>
+            }
+          </div>
+        }
+      }
+    </ng-template>
+
+    <ng-template #compactControls>
+      <div class="header-display-controls header-display-controls--compact" aria-label="Compact character display controls">
+        <button
+          type="button"
+          class="header-filter-toggle header-filter-toggle--compact"
+          [class.active]="filtersVisible"
+          (click)="toggleFiltersSidebar()"
+          [attr.aria-expanded]="filtersVisible"
+          aria-controls="character-filters-sidebar"
+          [attr.aria-label]="filterToggleLabel"
+          [title]="filterToggleLabel"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M7 12h10M10 19h4"/></svg>
+          <span>Filters</span>
+          @if (activeFilterCount > 0) {
+            <span class="filter-count" aria-hidden="true">{{ activeFilterCount }}</span>
+          }
+        </button>
+
+        @if (currentBook; as book) {
           <button
             type="button"
             class="header-filter-toggle header-book-toggle"
@@ -69,94 +199,7 @@
           </button>
         }
 
-        <div class="compact-select-control">
-          <span class="toolbar-label">Sort</span>
-          <select
-            class="compact-select"
-            [ngModel]="sortBy"
-            (ngModelChange)="setSortBy($event)"
-            aria-label="Sort characters"
-          >
-            <option value="name">Name</option>
-            <option value="category">Category</option>
-          </select>
-          <button
-            type="button"
-            class="compact-direction-btn"
-            (click)="setSortBy(sortBy)"
-            [attr.aria-label]="sortDirection === 'asc' ? 'Sort ascending; click for descending' : 'Sort descending; click for ascending'"
-            [title]="sortDirection === 'asc' ? 'Ascending' : 'Descending'"
-          ><svg class="ui-icon" aria-hidden="true"><use [attr.href]="sortDirection === 'asc' ? 'assets/ui-icons.svg#arrow-up' : 'assets/ui-icons.svg#arrow-down'" /></svg></button>
-        </div>
-
-        <div class="compact-select-control">
-          <span class="toolbar-label">Group</span>
-          <select
-            class="compact-select"
-            [ngModel]="groupBy"
-            (ngModelChange)="setGroupBy($event)"
-            aria-label="Group characters"
-          >
-            <option value="none">No groups</option>
-            <option value="category">Category</option>
-            <option value="tag">Tag</option>
-            <option value="cast">Cast</option>
-            <option value="book">Book</option>
-          </select>
-        </div>
-
-        <div class="compact-select-control">
-          <span class="toolbar-label">View</span>
-          <select
-            class="compact-select"
-            [ngModel]="viewMode"
-            (ngModelChange)="setViewMode($event)"
-            aria-label="Character view"
-          >
-            <option value="grid">Grid</option>
-            <option value="list">List</option>
-            <option value="compact">Compact</option>
-            <option value="gallery">Gallery</option>
-            <option value="prompts">Prompts</option>
-          </select>
-        </div>
-
-        @if (characterStyles.length > 1) {
-          <span class="toolbar-label style-label">Style</span>
-          <select
-            class="filter-select compact-style-select"
-            [ngModel]="selectedCharacterStyle"
-            (ngModelChange)="setCharacterStyle($event)"
-            aria-label="Character style"
-            title="Character style"
-          >
-            @for (style of characterStyles; track style.id) {
-              <option [value]="style.id">{{ style.name }}</option>
-            }
-          </select>
-        }
-
-        <div class="header-layout-utilities">
-          @if (viewMode === 'list' || viewMode === 'compact' || viewMode === 'prompts') {
-            <div class="column-toggle" aria-label="Column count">
-              <button type="button" class="toggle-option" [class.active]="columns === 1" (click)="setColumns(1)" title="Single column" aria-label="Single column"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1" width="12" height="14" rx="1" /></svg></button>
-              <button type="button" class="toggle-option" [class.active]="columns === 2" (click)="setColumns(2)" title="Two columns" aria-label="Two columns"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6.5" height="14" rx="1" /><rect x="8.5" y="1" width="6.5" height="14" rx="1" /></svg></button>
-            </div>
-          }
-          @if (viewMode === 'gallery') {
-            <div class="thumbnail-size-slider">
-              <button type="button" class="thumbnail-size-step" (click)="adjustGalleryThumbnailSize(-1)"
-                [disabled]="galleryThumbnailSize === 'small'" aria-label="Decrease thumbnail size" title="Decrease thumbnail size">−</button>
-              <input #compactThumbnailSizeSlider type="range" min="0" max="2" step="1"
-                [value]="galleryThumbnailSize === 'small' ? 0 : galleryThumbnailSize === 'medium' ? 1 : 2"
-                (input)="setGalleryThumbnailSizeFromSlider(compactThumbnailSizeSlider.value)"
-                [attr.aria-valuetext]="galleryThumbnailSize + ' thumbnails'"
-                aria-label="Thumbnail size" [title]="galleryThumbnailSize + ' thumbnails'" />
-              <button type="button" class="thumbnail-size-step" (click)="adjustGalleryThumbnailSize(1)"
-                [disabled]="galleryThumbnailSize === 'big'" aria-label="Increase thumbnail size" title="Increase thumbnail size">+</button>
-            </div>
-          }
-        </div>
+        @for (id of viewControls.ids; track id) { <ng-container *ngTemplateOutlet="viewControl; context: { $implicit: id }" /> }
       </div>
     </ng-template>
 
@@ -226,23 +269,7 @@
           </div>
         </div>
 
-        <div class="view-toggle view-toggle-icons" aria-label="View mode">
-          <button type="button" class="toggle-option" [class.active]="viewMode === 'gallery'" (click)="setViewMode('gallery')" title="Gallery view" aria-label="Gallery view">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
-          </button>
-          <button type="button" class="toggle-option" [class.active]="viewMode === 'grid'" (click)="setViewMode('grid')" title="Grid view" aria-label="Grid view">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="6" height="5" rx="1"/><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="1" y="9" width="6" height="5" rx="1"/><rect x="9" y="9" width="6" height="5" rx="1"/></svg>
-          </button>
-          <button type="button" class="toggle-option" [class.active]="viewMode === 'list'" (click)="setViewMode('list')" title="List view" aria-label="List view">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="4" height="4" rx="1"/><rect x="7" y="2" width="8" height="2" rx="1"/><rect x="7" y="5" width="6" height="1" rx=".5"/><rect x="1" y="10" width="4" height="4" rx="1"/><rect x="7" y="10" width="8" height="2" rx="1"/><rect x="7" y="13" width="6" height="1" rx=".5"/></svg>
-          </button>
-          <button type="button" class="toggle-option" [class.active]="viewMode === 'compact'" (click)="setViewMode('compact')" title="Compact view" aria-label="Compact view">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="14" height="2" rx="1"/><rect x="1" y="7" width="14" height="2" rx="1"/><rect x="1" y="12" width="14" height="2" rx="1"/></svg>
-          </button>
-          <button type="button" class="toggle-option" [class.active]="viewMode === 'prompts'" (click)="setViewMode('prompts')" title="Prompts view: each character with its linked prompts" aria-label="Prompts view">
-            <svg class="ui-icon" aria-hidden="true" width="16" height="16"><use href="assets/ui-icons.svg#sparkles" /></svg>
-          </button>
-        </div>
+        <ng-container *ngTemplateOutlet="viewModes" />
 
         @if (characterStyles.length > 1) {
           <select

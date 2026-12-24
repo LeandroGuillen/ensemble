@@ -1,87 +1,44 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
-import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
-import { distinctUntilChanged, filter, map, startWith, switchMap } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { CharacterFilters } from '../../core/interfaces/project.interface';
-import { CharacterFilterService } from '../../core/services/character-filter.service';
-import { EMPTY_CHARACTER_FILTERS } from '../../core/utils/character-filter.utils';
-import { CharacterFilterComponent } from '../character-filter/character-filter.component';
-import { SavedFiltersComponent } from '../saved-filters/saved-filters.component';
-import { scopeFilterCollection } from './filter-collection';
-import { filterPage } from './filter-page';
-import { PlaceFilterService } from './place-filter.service';
-import { LOCATION_TYPES } from '../../core/interfaces/location.interface';
-import { CategoryToggleComponent } from '../category-toggle/category-toggle.component';
-import { countScopeFilters } from './scope-filter-matches.service';
+import { Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
+import { RecordSelectionService } from '../../core/services/record-selection.service';
+import { FilterDockService } from './filter-dock.service';
+import { FilterPanelComponent } from './filter-panel.component';
+import { ScopeFilterStateService } from './scope-filter-state.service';
 
+/** The top bar's Filter button and the panel it opens, unless the panel is pinned at the side. */
 @Component({
   selector: 'app-scope-filter',
-  imports: [CategoryToggleComponent, CharacterFilterComponent, SavedFiltersComponent, CdkTrapFocus, OverlayModule],
+  imports: [FilterPanelComponent, CdkTrapFocus, OverlayModule],
   templateUrl: './scope-filter.component.html',
   styleUrl: './scope-filter.component.scss',
 })
 export class ScopeFilterComponent {
-  readonly bookId = input<string | null>(null);
-  private readonly router = inject(Router);
-  private readonly service = inject(CharacterFilterService);
+  private readonly state = inject(ScopeFilterStateService);
+  private readonly selection = inject(RecordSelectionService);
+  readonly dock = inject(FilterDockService);
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
-  private readonly url$ = this.router.events.pipe(
-    filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-    map(event => event.urlAfterRedirects),
-    startWith(this.router.url),
-  );
-  private readonly collection$ = this.url$.pipe(map(scopeFilterCollection), distinctUntilChanged());
-  /** What the text box searches on the open page. */
-  readonly page = toSignal(this.url$.pipe(map(filterPage), distinctUntilChanged()), { requireSync: true });
-  readonly collection = toSignal(this.collection$, { requireSync: true });
-  readonly filters = toSignal(this.collection$.pipe(
-    switchMap(collection => this.service.filters$(collection)),
-  ), { initialValue: EMPTY_CHARACTER_FILTERS });
-  readonly filterLabel = computed(() => ({
-    characters: 'Character filters',
-    lore: 'Lore filters',
-    drawer: 'Drawer filters',
-  })[this.collection()]);
-  readonly options = toSignal(this.service.options$);
-  readonly saved = viewChild(SavedFiltersComponent);
-  readonly places = inject(PlaceFilterService);
-  readonly placeFilters = toSignal(this.places.filters$, { requireSync: true });
-  readonly locationTypes = LOCATION_TYPES;
-  readonly pictureOptions = [{ id: 'with', name: 'With image' }, { id: 'without', name: 'Without' }];
-  readonly count = computed(() => {
-    if (this.page().textOnly) return Number(!!this.filters().searchTerm.trim());
-    const { type, picture } = this.placeFilters();
-    return countScopeFilters(this.filters(), this.bookId())
-      + (this.page().places ? Number(!!type) + Number(!!picture) : 0);
-  });
-  readonly enabledCategories = computed(() => this.options()?.categories
-    .filter(category => !this.filters().disabledCategoryIds.includes(category.id)).map(category => category.id) ?? []);
+  readonly count = this.state.count;
   readonly open = signal(false);
   readonly positions: ConnectedPosition[] = [
     { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
     { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
   ];
 
-  patch(changes: Partial<CharacterFilters>): void {
-    this.service.patch(this.collection(), changes);
+  constructor() {
+    effect(() => { if (this.dock.docked()) this.open.set(false); });
   }
 
-  setCategories(enabled: string[]): void {
-    this.patch({ disabledCategoryIds: this.options()?.categories.filter(category => !enabled.includes(category.id))
-      .map(category => category.id) ?? [] });
+  toggle(): void {
+    if (!this.dock.docked()) {
+      this.open.set(!this.open());
+      return;
+    }
+    if (this.dock.covered()) this.selection.clear();
+    this.dock.focus();
   }
 
-  clear(): void {
-    if (this.page().textOnly) this.patch({ searchTerm: '' });
-    else this.service.clear(this.collection());
-    if (this.page().places) this.places.clear();
-  }
-
-  setPlacePicture(value: string): void {
-    this.places.patch({ picture: value === 'with' || value === 'without' ? value : '' });
-  }
+  clear(): void { this.state.clear(); }
 
   dismiss(event?: KeyboardEvent): void {
     const owner = event?.target instanceof Element ? event.target.closest('[role="dialog"], [role="menu"]') : null;

@@ -1,0 +1,50 @@
+<header class="filter-head">
+  <h2 class="filter-title">Filter</h2>
+  <button type="button" class="filter-pin" [class.pinned]="dock.pinned()" (click)="dock.togglePin()"
+    [title]="dock.pinned() ? 'Stop keeping the filter open at the side' : 'Keep the filter open at the side'">
+    <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#pin" /></svg>
+    {{ dock.pinned() ? 'Unpin' : 'Pin' }}
+  </button>
+</header>
+@if (options(); as choices) {
+  <div class="filter-scroll">
+  @if (!state.page().textOnly) {
+    <app-saved-filters [saveInRow]="false" [collection]="state.collection()" [bookId]="state.bookId()" [options]="choices" />
+  }
+  <app-character-filter [sidebar]="true" [showClear]="false" [searchLabel]="state.page().searchLabel" [textOnly]="state.page().textOnly" [categories]="choices.categories" [tags]="choices.tags"
+    [houses]="choices.houses" [casts]="choices.casts" [books]="state.bookId() && state.collection() === 'drawer' ? [] : choices.books" [bookIsScope]="!!state.bookId()" [showBookPicker]="!state.bookId()"
+    [searchTerm]="state.filters().searchTerm" [enabledCategoryIds]="enabledCategories()" [selectedTags]="state.filters().selectedTags"
+    [selectedBook]="state.bookId() || state.filters().selectedBook" [selectedCast]="state.filters().selectedCast"
+    [selectedHouse]="state.filters().selectedHouse" [selectedPictureFilter]="state.filters().selectedPictureFilter"
+    [selectedPromptFilter]="state.filters().selectedPromptFilter" [povOnly]="state.filters().povOnly" [allowPov]="state.collection() !== 'drawer'"
+    (searchTermChange)="state.patch({searchTerm: $event})" (categoriesChange)="setCategories($event)"
+    (tagsChange)="state.patch({selectedTags: $event})" (bookChange)="state.patch({selectedBook: $event})"
+    (castChange)="state.patch({selectedCast: $event})" (houseChange)="state.patch({selectedHouse: $event})"
+    (pictureFilterChange)="state.patch({selectedPictureFilter: $event})" (promptFilterChange)="state.patch({selectedPromptFilter: $event})"
+    (povOnlyChange)="state.patch({povOnly: $event})" (clearFilters)="state.clear()">
+    @if (state.page().places) {
+      <div class="place-filters">
+        <h3 class="place-label" id="place-filter-type">Place type</h3>
+        <div class="place-types" role="group" aria-labelledby="place-filter-type">
+          @for (type of locationTypes; track type.value) {
+            <button type="button" class="place-type" [attr.aria-pressed]="state.placeFilters().type === type.value" [title]="type.description"
+              (click)="places.patch({ type: state.placeFilters().type === type.value ? '' : type.value })">
+              <svg class="ui-icon" aria-hidden="true"><use [attr.href]="'assets/ui-icons.svg#' + type.icon" /></svg>{{ type.label }}</button>
+          }
+        </div>
+        <h3 class="place-label" id="place-filter-image">Place image</h3>
+        <app-category-toggle aria-labelledby="place-filter-image" [options]="pictureOptions" [selectedValue]="state.placeFilters().picture"
+          emptyLabel="All" (valueChange)="setPlacePicture($event)" />
+        <h3 class="place-label people-label">People in these places</h3>
+      </div>
+    }
+  </app-character-filter>
+  </div>
+  @if (!state.page().textOnly) {
+    <footer class="filter-footer">
+      <button class="btn btn-ghost btn-sm" type="button" [disabled]="!saved()?.showSave() || saved()?.readOnly || saved()?.busy()"
+        (click)="saved()?.save()">Save this filter</button>
+      <button class="btn btn-ghost btn-sm clear-search-filter" type="button" [disabled]="!state.count()" (click)="state.clear()">Clear filters</button>
+    </footer>
+  }
+}

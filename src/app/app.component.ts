@@ -18,6 +18,8 @@ import { HierarchyService } from "./core/services/hierarchy.service";
 import { KnowledgeCommandService } from "./core/services/knowledge-command.service";
 import { KnowledgeService } from "./core/services/knowledge.service";
 import { PromptService } from "./core/services/prompt.service";
+import { FilterDockComponent } from "./shared/scope-filter/filter-dock.component";
+import { FilterDockService } from "./shared/scope-filter/filter-dock.service";
 import { BookEditDialogService } from "./core/services/book-edit-dialog.service";
 import { PlanCommandService } from "./core/services/plan-command.service";
 import { BookEditDialogComponent } from "./shared/book-edit-dialog/book-edit-dialog.component";
@@ -45,7 +47,7 @@ import { PendingEditsService } from "./core/services/pending-edits.service";
 
 @Component({
     selector: "app-root",
-    imports: [BookEditDialogComponent, SagaMapComponent, RecordPanelComponent, SagaStripComponent, ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
+    imports: [FilterDockComponent, BookEditDialogComponent, SagaMapComponent, RecordPanelComponent, SagaStripComponent, ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
     templateUrl: "./app.component.html",
     styleUrls: ["./app.component.scss"]
 })
@@ -77,6 +79,7 @@ export class AppComponent implements OnInit {
   private hierarchyCommandService?: HierarchyCommandService;
   private knowledgeCommandService?: KnowledgeCommandService;
   private planCommandService?: PlanCommandService;
+  readonly filterDock = inject(FilterDockService);
   readonly bookEditDialog = inject(BookEditDialogService);
   private readonly destroyRef = inject(DestroyRef);
   @ViewChild('routedPage') private routedPage?: ElementRef<HTMLElement>;

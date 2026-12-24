@@ -5,6 +5,7 @@
       <input
         type="text"
         class="search-input"
+        [attr.cdkFocusInitial]="sidebar ? '' : null"
         [placeholder]="searchLabel || 'Filter by name or a.k.a.'"
         [attr.aria-label]="searchLabel || 'Filter characters by name or a.k.a.'"
         [(ngModel)]="searchTerm"

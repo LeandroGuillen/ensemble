@@ -1,54 +1,13 @@
 <button #trigger cdkOverlayOrigin #origin="cdkOverlayOrigin" type="button" class="filter-trigger" [class.active]="count()"
-  aria-haspopup="dialog" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+  [attr.aria-haspopup]="dock.docked() ? null : 'dialog'" [attr.aria-expanded]="open() || (dock.docked() && !dock.covered())" (click)="toggle()">
   <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#filter" /></svg>
   Filter <span class="filter-count">@if (count()) { ({{ count() }}) }</span>
 </button>
-  <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open()"
-    [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayViewportMargin]="8"
-    [cdkConnectedOverlayHasBackdrop]="true" [cdkConnectedOverlayDisableClose]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
-    (backdropClick)="dismiss()" (overlayKeydown)="$event.key === 'Escape' && dismiss($event)" (detach)="open.set(false)">
-    @if (options(); as choices) {
-      <section class="filter-popover" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" [attr.aria-label]="filterLabel()">
-        <div class="filter-scroll">
-        @if (!page().textOnly) {
-          <app-saved-filters [saveInRow]="false" [collection]="collection()" [bookId]="bookId()" [options]="choices" />
-        }
-        <app-character-filter [sidebar]="true" [showClear]="false" [searchLabel]="page().searchLabel" [textOnly]="page().textOnly" [categories]="choices.categories" [tags]="choices.tags"
-          [houses]="choices.houses" [casts]="choices.casts" [books]="bookId() && collection() === 'drawer' ? [] : choices.books" [bookIsScope]="!!bookId()" [showBookPicker]="!bookId()"
-          [searchTerm]="filters().searchTerm" [enabledCategoryIds]="enabledCategories()" [selectedTags]="filters().selectedTags"
-          [selectedBook]="bookId() || filters().selectedBook" [selectedCast]="filters().selectedCast"
-          [selectedHouse]="filters().selectedHouse" [selectedPictureFilter]="filters().selectedPictureFilter"
-          [selectedPromptFilter]="filters().selectedPromptFilter" [povOnly]="filters().povOnly" [allowPov]="collection() !== 'drawer'"
-          (searchTermChange)="patch({searchTerm: $event})" (categoriesChange)="setCategories($event)"
-          (tagsChange)="patch({selectedTags: $event})" (bookChange)="patch({selectedBook: $event})"
-          (castChange)="patch({selectedCast: $event})" (houseChange)="patch({selectedHouse: $event})"
-          (pictureFilterChange)="patch({selectedPictureFilter: $event})" (promptFilterChange)="patch({selectedPromptFilter: $event})"
-          (povOnlyChange)="patch({povOnly: $event})" (clearFilters)="clear()">
-          @if (page().places) {
-            <div class="place-filters">
-              <h3 class="place-label" id="place-filter-type">Place type</h3>
-              <div class="place-types" role="group" aria-labelledby="place-filter-type">
-                @for (type of locationTypes; track type.value) {
-                  <button type="button" class="place-type" [attr.aria-pressed]="placeFilters().type === type.value" [title]="type.description"
-                    (click)="places.patch({ type: placeFilters().type === type.value ? '' : type.value })">
-                    <svg class="ui-icon" aria-hidden="true"><use [attr.href]="'assets/ui-icons.svg#' + type.icon" /></svg>{{ type.label }}</button>
-                }
-              </div>
-              <h3 class="place-label" id="place-filter-image">Place image</h3>
-              <app-category-toggle aria-labelledby="place-filter-image" [options]="pictureOptions" [selectedValue]="placeFilters().picture"
-                emptyLabel="All" (valueChange)="setPlacePicture($event)" />
-              <h3 class="place-label people-label">People in these places</h3>
-            </div>
-          }
-        </app-character-filter>
-        </div>
-        @if (!page().textOnly) {
-          <footer class="filter-footer">
-            <button class="btn btn-ghost btn-sm" type="button" [disabled]="!saved()?.showSave() || saved()?.readOnly || saved()?.busy()"
-              (click)="saved()?.save()">Save this filter</button>
-            <button class="btn btn-ghost btn-sm clear-search-filter" type="button" [disabled]="!count()" (click)="clear()">Clear filters</button>
-          </footer>
-        }
-      </section>
-    }
-  </ng-template>
+<ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayViewportMargin]="8"
+  [cdkConnectedOverlayHasBackdrop]="true" [cdkConnectedOverlayDisableClose]="true" cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="dismiss()" (overlayKeydown)="$event.key === 'Escape' && dismiss($event)" (detach)="open.set(false)">
+  <section class="filter-popover" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-label="Filter">
+    <app-filter-panel />
+  </section>
+</ng-template>

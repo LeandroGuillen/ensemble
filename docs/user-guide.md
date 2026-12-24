@@ -65,6 +65,12 @@ On Places, it also filters the map by place type and image.
 Houses show matches only: a House matches by its own text or through a member. Plan chapters, timeline entries and map pins that
 fall outside the filter are dimmed and can still be opened.
 
+**Pin** (in the filter's corner) keeps the filter open at the right of the lists,
+the world map and the Timeline. A selected record then slides over it and leaves a
+shaded strip: click the strip, or press Escape, to get back to the filter.
+**Unpin** folds it into its button again. A book's plan, the edit pages and windows
+narrower than 1100 pixels have no room for it, so there it opens from the button.
+
 Click a person or House card to open its side panel. The panel stays open as
 you switch tabs and books. Use the arrows to step through the current list or
 **Full page** to open the record for editing. Double-click a card or use its keyboard edit action to open the edit page. Press Escape to close the panel when
@@ -74,6 +80,10 @@ On a book plan, click a name beneath the open chapter’s heading to see that
 person’s details. Use **+n** to reveal additional names.
 
 ## People: Characters, Lore and drafts
+
+The row above the cards holds the view (gallery, grid, details, list, prompts), the
+sort order, grouping, character style and card size. Those that do not fit the window
+are under **More**.
 
 - **Characters** are your main cast: full profiles with a category, tags,
   books, portraits and a Markdown description.

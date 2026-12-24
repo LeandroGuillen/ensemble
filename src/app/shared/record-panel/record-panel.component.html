@@ -1,6 +1,5 @@
-@let vm = vm$ | async;
-@if (vm && !isOwnPage(vm.ref)) {
-  <aside class="record-panel" [class.in-saga]="sagaZoomed()" aria-label="Record details">
+@if (shown(); as vm) {
+  <aside class="record-panel" animate.enter="record-entering" animate.leave="record-leaving" [class.in-saga]="sagaZoomed()" aria-label="Record details">
     <div class="record-toolbar">
       <a class="btn btn-secondary btn-sm" [routerLink]="['/', vm.ref.kind, vm.ref.id]"
         [queryParams]="vm.bookId && vm.ref.kind === 'house' ? { book: vm.bookId } : {}">Full page</a>

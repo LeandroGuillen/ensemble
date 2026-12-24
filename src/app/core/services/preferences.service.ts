@@ -32,6 +32,15 @@ export class PreferencesService {
     localStorage.setItem('sagaStripCollapsed', String(collapsed));
   }
 
+  /** Shelf layout: whether the filter stays open at the right side. */
+  getFilterPinned(): boolean {
+    return localStorage.getItem('filterPinned') === 'true';
+  }
+
+  setFilterPinned(pinned: boolean): void {
+    localStorage.setItem('filterPinned', String(pinned));
+  }
+
   // Character list view preferences
   getViewMode(): CharacterViewMode {
     return (localStorage.getItem('characterViewMode') as any) || 'grid';

@@ -1,0 +1,59 @@
+:host { display: block; min-width: 0; min-height: 0; }
+
+.filter-dock {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+  border-inline-start: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.dock-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  // It steps back a little as the record slides over it.
+  transform-origin: right center;
+  transition: transform 280ms cubic-bezier(.2, .8, .2, 1);
+}
+.dock-panel.covered { transform: scale(.97); }
+
+.dock-shade {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, black 50%, transparent);
+  color: white;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 280ms ease-out, background-color 150ms ease-out;
+}
+.dock-shade:not(.covered) { pointer-events: none; }
+.dock-shade.covered { opacity: 1; }
+.dock-shade:hover { background: color-mix(in srgb, black 25%, transparent); }
+.dock-shade:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -3px; }
+
+.dock-tab {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  width: 28px;
+  padding: 6px 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.dock-tab svg { width: 16px; height: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-panel, .dock-shade { transition: none; }
+  .dock-panel.covered { transform: none; }
+}

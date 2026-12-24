@@ -14,6 +14,33 @@
   background: var(--color-bg-secondary);
 }
 
+// Over the pinned filter: it slides in from the window's edge and leaves a strip of the filter in the shade.
+:host(.over-filter) {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+
+  .record-panel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    box-sizing: border-box;
+    border-inline-end: 1px solid var(--color-border);
+    box-shadow: 10px 0 28px rgb(0 0 0 / 55%);
+    pointer-events: auto;
+  }
+  .record-entering { animation: record-over-filter 320ms cubic-bezier(.2, .8, .2, 1); }
+  .record-leaving { animation: record-over-filter 240ms cubic-bezier(.5, 0, .8, .3) reverse forwards; pointer-events: none; }
+}
+
+@keyframes record-over-filter {
+  from { transform: translateX(345px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.over-filter) .record-entering, :host(.over-filter) .record-leaving { animation: none; }
+}
+
 @media (width < 1000px) {
   :host {
     position: absolute;

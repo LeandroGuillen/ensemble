@@ -44,6 +44,7 @@ import {
 } from '../../core/utils/list-keyboard.utils';
 import { getBookDisplayName, getBookSpineLabel } from '../../core/utils/book-display.utils';
 import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
+import { ToolbarFitDirective } from './toolbar-fit.directive';
 import { CurrentBookService } from '../../core/services/current-book.service';
 import { deleteFailureMessage } from '../../core/trash/trash-record-id';
 import { buildCharacterDeleteMessage } from '../character-detail/character-delete-message.utils';
@@ -57,9 +58,13 @@ import {
     CharacterGridViewComponent,
     CharacterListViewComponent,
 } from './views';
+interface ViewControls { ids: string[]; widths: number[]; }
+const VIEW_CONTROLS: ViewControls = { ids: ['view', 'sort', 'group', 'style', 'layout'], widths: [182, 158, 146, 120, 124] };
+const VIEW_CONTROLS_ONE_STYLE: ViewControls = { ids: ['view', 'sort', 'group', 'layout'], widths: [182, 158, 146, 124] };
+
 @Component({
     selector: 'app-character-list',
-    imports: [ListMotionDirective, ProjectReadOnlyDirective,
+    imports: [ToolbarFitDirective, ListMotionDirective, ProjectReadOnlyDirective,
     DragDropModule,
     FormsModule,
     AsyncPipe,
@@ -131,6 +136,11 @@ export class CharacterListComponent implements OnInit {
   private readonly injector = inject(Injector);
   private recordSelection?: RecordSelectionService;
   selectedRecordId: string | null = null;
+
+  /** The toolbar's view controls in order, with the width each takes in the shelf's row. */
+  get viewControls(): ViewControls {
+    return this.characterStyles.length > 1 ? VIEW_CONTROLS : VIEW_CONTROLS_ONE_STYLE;
+  }
 
   get recordPanel(): boolean {
     return this.collection === 'characters' && this.navigationLayout.layout === 'shelf';

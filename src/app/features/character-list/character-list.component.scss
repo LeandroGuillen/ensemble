@@ -791,29 +791,36 @@
   }
 }
 
-.style-label { display: none; }
+.row-label { display: none; }
 
-.shelf-people {
-  .header-display-controls--compact {
-    position: static;
-    display: flex;
-    width: auto;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    overflow: visible;
-    background: none;
-    color: inherit;
-  }
+.shelf-people .new-character-btn {
+  min-inline-size: 11rem;
+  justify-content: center;
+}
 
-  .new-character-btn {
-    min-inline-size: 11rem;
-    justify-content: center;
-  }
+// The shelf's row holds as many view controls as fit (ToolbarFitDirective); the rest open from a button.
+.view-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  .toolbar-label { display: block; }
+  .row-label { display: none; }
+}
+
+.view-control {
+  flex: none;
+  display: flex;
+
+  .compact-select-control, .filter-select, .view-toggle { width: 100%; max-width: none; }
+  .compact-select { flex: 1; min-width: 0; max-width: none; padding-left: 6px; }
+  .view-toggle .toggle-option { flex: 1; padding: 0; }
+  .header-layout-utilities { margin: 0; }
 }
 
 .view-options-btn {
-  display: none;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 36px;
@@ -828,6 +835,66 @@
   anchor-name: --people-view;
 
   &:hover { border-color: var(--color-accent); }
+  // The Grid view has no layout option: the button keeps its place for the views that do.
+  &.unused { visibility: hidden; }
+}
+
+.view-options:popover-open {
+  position: fixed;
+  inset: auto;
+  top: calc(anchor(--people-view bottom) + 4px);
+  left: anchor(--people-view left);
+  display: grid;
+  grid-template-columns: auto minmax(9rem, 1fr);
+  align-items: center;
+  gap: var(--spacing-sm) var(--spacing-md);
+  margin: 0;
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-lg);
+
+  .compact-select-control { display: contents; }
+
+  .toolbar-label {
+    display: block;
+    padding: 0;
+  }
+
+  .compact-select,
+  .filter-select {
+    width: 100%;
+    max-width: none;
+    height: 36px;
+    padding-left: 9px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-bg-tertiary);
+  }
+
+  .compact-select-control:has(.compact-direction-btn) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    height: auto;
+    border: 0;
+    overflow: visible;
+    background: none;
+    position: relative;
+
+    .compact-select { padding-right: 40px; }
+    .compact-direction-btn { position: absolute; inset: 1px 1px 1px auto; }
+  }
+
+  .header-layout-utilities {
+    grid-column: 2;
+    margin: 0;
+
+    &:not(:has(*)) { display: none; }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -836,77 +903,10 @@
   }
 }
 
-// The controls only fit beside the open side panel in a wide window. Below that they
-// live behind one View button, so opening the panel never wraps the row.
-@media (width < 1840px) {
+// The tab already says what is new; the room goes to the view controls.
+@media (width < 1900px) {
   .shelf-people {
-    .view-options-btn { display: inline-flex; }
-
-    .header-display-controls--compact:not(:popover-open) { display: none; }
-
-    .header-display-controls--compact:popover-open {
-      position: fixed;
-      inset: auto;
-      top: calc(anchor(--people-view bottom) + 4px);
-      left: anchor(--people-view left);
-      display: grid;
-      grid-template-columns: auto minmax(9rem, 1fr);
-      align-items: center;
-      gap: var(--spacing-sm) var(--spacing-md);
-      padding: var(--spacing-md);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg);
-      background: var(--color-bg-secondary);
-      box-shadow: var(--shadow-lg);
-
-      .compact-select-control {
-        display: contents;
-      }
-
-      .toolbar-label {
-        display: block;
-        padding: 0;
-      }
-
-      .compact-select,
-      .filter-select {
-        width: 100%;
-        max-width: none;
-        height: 36px;
-        padding-left: 9px;
-        border: 1px solid var(--color-border);
-        border-radius: var(--radius-md);
-        background-color: var(--color-bg-tertiary);
-      }
-
-      .compact-select-control:has(.compact-direction-btn) {
-        display: grid;
-        grid-column: 1 / -1;
-        grid-template-columns: subgrid;
-        align-items: center;
-        height: auto;
-        border: 0;
-        overflow: visible;
-        background: none;
-        position: relative;
-
-        .compact-select { padding-right: 40px; }
-        .compact-direction-btn { position: absolute; inset: 1px 1px 1px auto; }
-      }
-
-      .header-layout-utilities {
-        grid-column: 2;
-        margin: 0;
-
-        &:not(:has(*)) { display: none; }
-      }
-    }
-  }
-}
-
-@media (width < 1280px) {
-  .shelf-people {
-    .new-noun { display: none; }
-    .new-character-btn { min-inline-size: 0; }
+    .new-noun, .new-character-btn .shortcut-hint { display: none; }
+    .new-character-btn { min-inline-size: 4.75rem; }
   }
 }

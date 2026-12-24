@@ -1,3 +1,4 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -48,7 +49,7 @@ describe('BookEditDialogComponent', () => {
       { provide: NavigationScopeService, useValue: scope },
       { provide: Router, useValue: router },
     ] });
-    TestBed.overrideComponent(BookEditDialogComponent, { set: { imports: [StubEditorComponent] } });
+    TestBed.overrideComponent(BookEditDialogComponent, { set: { imports: [CdkTrapFocus, StubEditorComponent] } });
     dialog = TestBed.inject(BookEditDialogService);
     dialog.open('a');
     fixture = TestBed.createComponent(BookEditDialogComponent);

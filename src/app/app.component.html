@@ -19,7 +19,12 @@
         </div>
         @if (sagaZoom.zoomed() && showScopeTabs) { <app-saga-map></app-saga-map> }
       </div>
-      @if (showScopeTabs) { <app-record-panel></app-record-panel> }
+      @if (showScopeTabs) {
+        <div class="side-dock" [class.docked]="filterDock.docked()">
+          @if (filterDock.docked()) { <app-filter-dock /> }
+          <app-record-panel></app-record-panel>
+        </div>
+      }
     </div>
     @if (showScopeTabs) { <app-saga-strip (zoomToggle)="toggleSagaZoom()"></app-saga-strip> }
   </main>

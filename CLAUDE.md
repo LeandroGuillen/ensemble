@@ -51,6 +51,7 @@ Located in `src/app/core/services/`:
 - **PendingEditsService**: Debounced autosaves that must survive leaving. Pages `register()` a flusher while open and `track()` the save they start on destroy; `AppComponent` (quit/reload/close) and `ProjectService` (project switch) call `flushAll()` first. Used by Settings (Project Name and the settings form)
 - **TimelineService**: Data for the Timeline page and the book page's story time: loads and watches the chronicle file (`settings.chronicleFile`, default `chronicle.md`) and every book's plan (the open plan comes live from `BookPlanService`), exposes the project calendar (`settings.calendar`) and a combined `context$`. Chronicle edits rewrite only the touched entry and refuse when the file changed on disk; `setChapterWhen()` writes a chapter's `When:` line
 - **SagaZoomService**: Holds the shelf’s whole-saga view state and records which Escape presses belong to open controls.
+- **ScopeFilterStateService** / **FilterDockService** (`src/app/shared/scope-filter/`): The one filter's state, and whether it is pinned as a panel at the right (`filterPinned` in localStorage; `canDockFilter()` lists the pages). `FilterPanelComponent` is the filter itself, shown by the top bar's popover or by the dock; the record panel slides over the dock and leaves a shaded strip
 - **UndoDeleteService**: 15 s Undo toast after staging a delete; restores files via `restoreFromTrash` and reapplies snapshots. Subscribes once to sticky `trash-commit-failed` errors.
 
 ### OS trash (deletes)

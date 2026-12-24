@@ -5,12 +5,26 @@ import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of } from 'rxjs';
 import { CharacterCollection, CharacterFilterService } from '../../core/services/character-filter.service';
 import { EMPTY_CHARACTER_FILTERS } from '../../core/utils/character-filter.utils';
+import { NavigationScopeService } from '../../core/services/navigation-scope.service';
+import { NavigationScope } from '../../core/utils/navigation-scope.utils';
+import { RecordSelectionService } from '../../core/services/record-selection.service';
+import { FilterDockComponent } from './filter-dock.component';
+import { FilterDockService, canDockFilter } from './filter-dock.service';
 import { ScopeFilterComponent } from './scope-filter.component';
 
 @Component({ template: '' })
 class BlankPageComponent {}
 
 describe('ScopeFilterComponent', () => {
+  let scope$: BehaviorSubject<NavigationScope>;
+  beforeEach(() => {
+    localStorage.removeItem('filterPinned');
+    localStorage.removeItem('navigationLayout');
+    scope$ = new BehaviorSubject<NavigationScope>({ kind: 'world' });
+    TestBed.configureTestingModule({ providers: [{ provide: NavigationScopeService, useValue: { scope$ } }] });
+  });
+  afterEach(() => localStorage.removeItem('filterPinned'));
+
   it('reserves the trigger width and clears the Characters collection from inside the popover', async () => {
     const state = new BehaviorSubject({ ...EMPTY_CHARACTER_FILTERS, searchTerm: 'Ari', selectedBook: 'b' });
     const clear = jasmine.createSpy('clear').and.callFake(() => state.next(EMPTY_CHARACTER_FILTERS));
@@ -29,7 +43,7 @@ describe('ScopeFilterComponent', () => {
     const trigger = host.querySelector('button')!;
     const initialWidth = trigger.getBoundingClientRect().width;
     expect(host.textContent).toContain('(2)');
-    fixture.componentRef.setInput('bookId', 'other');
+    scope$.next({ kind: 'book', bookId: 'other' });
     fixture.detectChanges();
     expect(host.textContent).toContain('(1)');
     expect(host.querySelectorAll('button').length).toBe(1);
@@ -59,7 +73,7 @@ describe('ScopeFilterComponent', () => {
       },
     }] });
     const fixture = TestBed.createComponent(ScopeFilterComponent);
-    fixture.componentRef.setInput('bookId', 'current-book');
+    scope$.next({ kind: 'book', bookId: 'current-book' });
     fixture.detectChanges();
     fixture.nativeElement.querySelector('button').click();
     fixture.detectChanges();
@@ -123,5 +137,70 @@ describe('ScopeFilterComponent', () => {
     await fixture.whenStable();
     expect(search.value).toBe('sailor');
     expect(overlay.querySelector('.pov-filter-row')).not.toBeNull();
+  });
+
+  it('pins the panel to the side, and brings it back from under a record', async () => {
+    const wide = { matches: true, addEventListener: () => undefined, removeEventListener: () => undefined };
+    spyOn(window, 'matchMedia').and.returnValue(wide as unknown as MediaQueryList);
+    TestBed.configureTestingModule({ imports: [ScopeFilterComponent, FilterDockComponent], providers: [
+      provideRouter([{ path: 'characters', component: BlankPageComponent }, { path: 'character/:id', component: BlankPageComponent }]),
+      { provide: CharacterFilterService, useValue: {
+        filters$: () => of({ ...EMPTY_CHARACTER_FILTERS, searchTerm: 'Ari' }),
+        options$: of({ categories: [], tags: [], houses: [], casts: [], books: [] }), presets$: of([]),
+      } },
+    ] });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/characters');
+    const dock = TestBed.inject(FilterDockService);
+    const selection = TestBed.inject(RecordSelectionService);
+    const fixture = TestBed.createComponent(ScopeFilterComponent);
+    fixture.detectChanges();
+    const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    overlay.querySelector<HTMLButtonElement>('.filter-pin')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(overlay.querySelector('.filter-popover')).toBeNull();
+    expect(dock.docked()).toBeTrue();
+    expect(localStorage.getItem('filterPinned')).toBe('true');
+
+    const side = TestBed.createComponent(FilterDockComponent);
+    side.detectChanges();
+    const shade = side.nativeElement.querySelector('.dock-shade') as HTMLButtonElement;
+    const panel = side.nativeElement.querySelector('.dock-panel') as HTMLElement;
+    expect(shade.inert).toBeTrue();
+    selection.select({ kind: 'character', id: 'ari' });
+    dock.covered.set(true);
+    side.detectChanges();
+    expect(panel.inert).toBeTrue();
+    expect(shade.inert).toBeFalse();
+    expect(shade.getAttribute('aria-label')).toContain('1 active');
+    shade.click();
+    expect(selection.selected).toBeNull();
+
+    // The top bar's button also uncovers it instead of opening a second panel.
+    selection.select({ kind: 'character', id: 'ari' });
+    trigger.click();
+    fixture.detectChanges();
+    expect(selection.selected).toBeNull();
+    expect(fixture.componentInstance.open()).toBeFalse();
+
+    // Editing pages keep their width, and the button opens the panel over them.
+    await router.navigateByUrl('/character/ari');
+    expect(dock.docked()).toBeFalse();
+    trigger.click();
+    expect(fixture.componentInstance.open()).toBeTrue();
+  });
+
+  it('docks on pages that show filtered records only', () => {
+    for (const url of ['/characters?lore=true', '/locations', '/houses?book=b', '/timeline', '/book/b?view=timeline', '/knowledge']) {
+      expect(canDockFilter(url)).withContext(url).toBeTrue();
+    }
+    for (const url of ['/character/a', '/house/a', '/book/b', '/knowledge/note?path=a', '/settings', '/library']) {
+      expect(canDockFilter(url)).withContext(url).toBeFalse();
+    }
   });
 });

@@ -1,6 +1,5 @@
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
-import { AsyncPipe } from '@angular/common';
-import { Component, HostListener, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, combineLatest, distinctUntilChanged, filter, from, map, of, switchMap, tap } from 'rxjs';
@@ -24,6 +23,7 @@ import { groupShelfBooks } from '../../core/utils/shelf-nav.utils';
 import { resolveThumbnailForBookStyle } from '../../core/utils/thumbnail.utils';
 import { formatWorldDate, parseWorldDate, resolveCalendar } from '../../core/utils/world-date.utils';
 import { mapMembership } from '../../core/utils/world-map.utils';
+import { FilterDockService } from '../scope-filter/filter-dock.service';
 import { ExcerptPipe } from '../pipes/excerpt.pipe';
 
 interface NamedRef extends RecordRef { name: string; }
@@ -76,11 +76,13 @@ interface PanelDetails {
 
 @Component({
   selector: 'app-record-panel',
-  imports: [AsyncPipe, ExcerptPipe, RouterLink],
+  imports: [ExcerptPipe, RouterLink],
   templateUrl: './record-panel.component.html',
   styleUrl: './record-panel.component.scss',
+  host: { '[class.over-filter]': 'filterDock.docked()' },
 })
 export class RecordPanelComponent {
+  readonly filterDock = inject(FilterDockService);
   private readonly sagaZoom = inject(SagaZoomService);
   readonly sagaZoomed = this.sagaZoom.zoomed;
   readonly selection = inject(RecordSelectionService);
@@ -142,6 +144,18 @@ export class RecordPanelComponent {
       );
     }),
   );
+
+  private readonly vm = toSignal(this.vm$, { initialValue: null });
+  /** What the panel shows; null while nothing is selected or the record's own page is open. */
+  readonly shown = computed(() => {
+    const vm = this.vm();
+    return vm && !this.isOwnPage(vm.ref) ? vm : null;
+  });
+
+  constructor() {
+    effect(() => this.filterDock.covered.set(!!this.shown()));
+    inject(DestroyRef).onDestroy(() => this.filterDock.covered.set(false));
+  }
 
   private buildDetails(
     ref: RecordRef, kind: RecordKind, preferredStyleId: string | null,

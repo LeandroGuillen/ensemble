@@ -33,7 +33,7 @@
     <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#search" /></svg>
     <span>Search</span>
   </button>
-  <app-scope-filter #scopeFilter [bookId]="scope.kind === 'book' ? scope.bookId : null" />
+  <app-scope-filter #scopeFilter />
 </nav>
 
 <div #whatMenu id="scope-what-menu" popover="manual" class="scope-menu" role="menu" aria-label="Change page"
