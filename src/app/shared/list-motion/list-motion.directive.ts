@@ -95,19 +95,10 @@ export class ListMotionRender {
 
   /**
    * Call before a render that makes the page wider or narrower, as when the side
-   * panel opens: the cards and the page's own buttons glide to their new places.
+   * panel opens: the cards glide to their new places.
    */
   reflow(): void {
     for (const list of this.mounted) list.beforeReflow();
-    const actions = document.querySelector<HTMLElement>('.page-header .header-right');
-    if (!actions || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const before = actions.getBoundingClientRect().right;
-    afterNextRender(() => {
-      const distance = actions.isConnected ? before - actions.getBoundingClientRect().right : 0;
-      if (Math.abs(distance) > 1) {
-        actions.animate([{ transform: `translateX(${distance}px)` }, { transform: 'none' }], { duration: DURATION, easing: 'ease-out' });
-      }
-    }, { injector: this.injector });
   }
 
   queue(list: ListMotionDirective): void {

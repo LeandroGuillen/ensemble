@@ -11,7 +11,8 @@
       </div>
     }
     @if (showScopeTabs) { <app-scope-tabs></app-scope-tabs> }
-    <div class="app-page">
+    <div class="app-page" [class.side-filter]="showScopeTabs && filterDock.docked()" [class.side-record]="showScopeTabs && filterDock.covered()"
+      [style.--page-top.px]="sagaZoom.zoomed() ? 0 : pageTop.height()">
       <div class="page-stack">
         <div #routedPage class="routed-page" [class.saga-covered]="sagaZoom.zoomed()" [inert]="sagaZoom.zoomed()"
           [attr.aria-hidden]="sagaZoom.zoomed() ? 'true' : null">

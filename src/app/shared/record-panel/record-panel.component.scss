@@ -1,16 +1,8 @@
 :host {
   --record-width: min(300px, 100vw);
-  position: relative;
-  // Above the page's sticky toolbar, which it crosses as it slides.
-  z-index: 120;
   display: block;
-  flex: none;
-  width: 0;
   min-height: 0;
 }
-
-// The page gets its room back at once; the closing panel slides away over it.
-:host(.open) { width: var(--record-width); }
 
 .record-panel {
   position: absolute;
@@ -35,7 +27,6 @@
 :host(.over-filter) {
   position: absolute;
   inset: 0;
-  width: auto;
   pointer-events: none;
 
   .record-panel {
@@ -47,13 +38,16 @@
   .record-leaving { pointer-events: none; }
 }
 
-// Another record's sheet slides over the last one. The toolbar stays put, so its arrows can be clicked again.
+// Another record's sheet slides over the last one: from the right for a later record in the list,
+// from the left (.from-start) for an earlier one. The toolbar stays put, so its arrows can be clicked again.
 .record-sheets {
   position: relative;
   flex: 1;
   min-height: 0;
   overflow: clip;
 }
+
+.record-sheets.from-start { --sheet-side: -1; }
 
 .record-scroll {
   position: absolute;
@@ -67,11 +61,11 @@
 .sheet-leaving { z-index: 0; pointer-events: none; animation: sheet-under 320ms cubic-bezier(.2, .8, .2, 1) forwards; }
 
 @keyframes sheet-over {
-  from { transform: translateX(calc(100% + 30px)); box-shadow: 0 0 28px rgb(0 0 0 / 55%); }
+  from { transform: translateX(calc(var(--sheet-side, 1) * (100% + 30px))); box-shadow: 0 0 28px rgb(0 0 0 / 55%); }
 }
 
 @keyframes sheet-under {
-  to { transform: translateX(-36px); filter: brightness(.5); }
+  to { transform: translateX(calc(var(--sheet-side, 1) * -36px)); filter: brightness(.5); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -79,11 +73,6 @@
 }
 
 @media (width < 1000px) {
-  :host {
-    position: absolute;
-    inset: 0 0 0 auto;
-  }
-
   .record-panel { box-shadow: var(--shadow-lg); }
 }
 

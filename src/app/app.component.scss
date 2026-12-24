@@ -108,16 +108,39 @@
   min-height: 0;
 }
 
-// The pinned filter keeps its width whether or not a record's panel lies over it,
-// so choosing a character never moves the page.
-.side-dock { display: contents; }
+// The side panels start below the page's toolbar, which keeps the full width: opening one
+// moves no control. The rest of the page makes room. The pinned filter keeps its width
+// whether or not a record's panel lies over it.
+.side-record { --side-room: 300px; }
+.side-filter { --side-room: 340px; }
+
+.side-dock {
+  position: absolute;
+  inset: var(--page-top, 0) 0 0 auto;
+  z-index: 100;
+  width: 0;
+}
 .side-dock.docked {
-  position: relative;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  flex: 0 0 340px;
-  min-height: 0;
+  width: 340px;
   overflow: hidden;
+}
+
+.side-record, .side-filter {
+  app-saga-map { margin-inline-end: var(--side-room); }
+
+  ::ng-deep .routed-page > router-outlet + * > :has(> app-page-header, > .page-top),
+  ::ng-deep .routed-page > router-outlet + *:not(:has(.page-top)) {
+    box-sizing: border-box;
+    padding-inline-end: var(--side-room);
+  }
+  ::ng-deep .routed-page > router-outlet + * > * > :is(app-page-header, .page-top) { margin-inline-end: calc(-1 * var(--side-room)); }
+}
+
+// The record lies over the page.
+@media (width < 1000px) {
+  .side-record { --side-room: 0px; }
 }
 
 .with-scope-tabs .routed-page,

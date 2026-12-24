@@ -80,7 +80,7 @@ interface PanelDetails {
   imports: [ExcerptPipe, RouterLink],
   templateUrl: './record-panel.component.html',
   styleUrl: './record-panel.component.scss',
-  host: { '[class.over-filter]': 'filterDock.docked()', '[class.open]': '!!shown()' },
+  host: { '[class.over-filter]': 'filterDock.docked()' },
 })
 export class RecordPanelComponent {
   readonly filterDock = inject(FilterDockService);
@@ -153,14 +153,18 @@ export class RecordPanelComponent {
     return vm && !this.isOwnPage(vm.ref) ? vm : null;
   });
 
-  private readonly recordKey = computed(() => {
-    const ref = this.shown()?.ref;
-    return ref ? this.keyOf(ref) : null;
-  });
-  /** One record gave way to another. Opening and closing move the whole panel instead. */
-  readonly swapped = linkedSignal<string | null, boolean>({
-    source: this.recordKey,
-    computation: (key, previous) => !!key && !!previous?.source,
+  private readonly shownRef = computed(() => this.shown()?.ref ?? null, { equal: sameRecord });
+  /**
+   * One record gave way to another, later ('on') or earlier ('back') in the list.
+   * Opening and closing move the whole panel instead.
+   */
+  readonly swapped = linkedSignal<RecordRef | null, 'on' | 'back' | null>({
+    source: this.shownRef,
+    computation: (ref, previous) => {
+      if (!ref || !previous?.source) return null;
+      const from = this.selection.indexOf(previous.source), to = this.selection.indexOf(ref);
+      return to >= 0 && to < from ? 'back' : 'on';
+    },
   });
 
   constructor() {

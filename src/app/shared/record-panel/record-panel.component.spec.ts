@@ -155,21 +155,24 @@ describe('RecordPanelComponent', () => {
     await render();
     const next = host.querySelector('[aria-label="Next record"]');
     const sheet = host.querySelector('.record-scroll');
-    expect(host.classList).toContain('open');
-    expect(fixture.componentInstance.swapped()).toBeFalse();
+    expect(fixture.componentInstance.swapped()).toBeNull();
     selection.step(1);
     await render();
-    expect(fixture.componentInstance.swapped()).toBeTrue();
+    expect(fixture.componentInstance.swapped()).toBe('on');
+    expect(host.querySelector('.from-start')).toBeNull();
     expect(host.querySelector('[aria-label="Next record"]')).toBe(next);
     expect(host.querySelector('.record-scroll')).not.toBe(sheet);
+    selection.step(-1);
+    await render();
+    expect(fixture.componentInstance.swapped()).toBe('back');
+    expect(host.querySelector('.from-start')).not.toBeNull();
     expect(reflow).toHaveBeenCalledTimes(1);
     selection.clear();
     await render();
-    expect(host.classList).not.toContain('open');
     expect(reflow).toHaveBeenCalledTimes(2);
     selection.select({ kind: 'house', id: 'heron' });
     await render();
-    expect(fixture.componentInstance.swapped()).toBeFalse();
+    expect(fixture.componentInstance.swapped()).toBeNull();
   });
 
   it('leaves handled or editable Escape alone and closes on an unhandled Escape', async () => {

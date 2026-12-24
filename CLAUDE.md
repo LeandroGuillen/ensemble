@@ -52,6 +52,7 @@ Located in `src/app/core/services/`:
 - **TimelineService**: Data for the Timeline page and the book page's story time: loads and watches the chronicle file (`settings.chronicleFile`, default `chronicle.md`) and every book's plan (the open plan comes live from `BookPlanService`), exposes the project calendar (`settings.calendar`) and a combined `context$`. Chronicle edits rewrite only the touched entry and refuse when the file changed on disk; `setChapterWhen()` writes a chapter's `When:` line
 - **SagaZoomService**: Holds the shelf’s whole-saga view state and records which Escape presses belong to open controls.
 - **ScopeFilterStateService** / **FilterDockService** (`src/app/shared/scope-filter/`): The one filter's state, and whether it is pinned as a panel at the right (`filterPinned` in localStorage; `canDockFilter()` lists the pages). `FilterPanelComponent` is the filter itself, shown by the top bar's popover or by the dock; the record panel slides over the dock and leaves a shaded strip
+- **PageTopService** (`src/app/shared/page-header/page-top.directive.ts`): Height of the open page's toolbar (`appPageTop`, on the page header and the map toolbar). The side panels start below it, so the toolbar keeps the full width and none of its controls move when one opens; `app.component.scss` pads the rest of the page
 - **UndoDeleteService**: 15 s Undo toast after staging a delete; restores files via `restoreFromTrash` and reapplies snapshots. Subscribes once to sticky `trash-commit-failed` errors.
 
 ### OS trash (deletes)

@@ -1,3 +1,4 @@
+import { PageTopDirective } from '../../shared/page-header/page-top.directive';
 import { PlaceFilterService } from '../../shared/scope-filter/place-filter.service';
 import { ListMotionDirective } from '../../shared/list-motion/list-motion.directive';
 import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
@@ -87,7 +88,7 @@ const KEY_STEP = 10;
 
 @Component({
   selector: 'app-world-map',
-  imports: [ListMotionDirective, AsyncPipe, LocationDetailComponent, ProjectReadOnlyDirective, FormsModule, ModalFrameComponent, CdkMenuModule, OverlayModule],
+  imports: [PageTopDirective, ListMotionDirective, AsyncPipe, LocationDetailComponent, ProjectReadOnlyDirective, FormsModule, ModalFrameComponent, CdkMenuModule, OverlayModule],
   templateUrl: './world-map.component.html',
   styleUrls: ['./world-map.component.scss'],
 })

@@ -47,10 +47,13 @@ export class RecordSelectionService {
   /** Pages publish their visible records, and an empty list when they are left. */
   setList(records: readonly RecordRef[]): void { this.listSubject.next(records); }
 
+  /** The record's place in the list, or -1. */
+  indexOf(ref: RecordRef): number { return this.listSubject.value.findIndex(record => sameRecord(record, ref)); }
+
   /** Selects the next (1) or previous (-1) listed record; stops at both ends. */
   step(delta: 1 | -1): void {
     const list = this.listSubject.value;
-    const index = list.findIndex(record => sameRecord(record, this.selected));
+    const index = this.selected ? this.indexOf(this.selected) : -1;
     const next = index < 0 ? list[0] : list[index + delta];
     if (next) this.select(next);
   }

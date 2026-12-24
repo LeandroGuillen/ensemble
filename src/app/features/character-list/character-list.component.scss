@@ -904,7 +904,7 @@
 }
 
 // The tab already says what is new; the room goes to the view controls.
-@media (width < 1900px) {
+@media (width < 1600px) {
   .shelf-people {
     .new-noun, .new-character-btn .shortcut-hint { display: none; }
     .new-character-btn { min-inline-size: 4.75rem; }

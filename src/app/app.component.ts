@@ -2,6 +2,7 @@ import { activeScopeTab, ScopeTabId } from './core/utils/scope-tabs.utils';
 import { SagaMapComponent } from './shared/saga-map/saga-map.component';
 import { SagaZoomService } from './core/services/saga-zoom.service';
 import { RecordSelectionService } from './core/services/record-selection.service';
+import { PageTopService } from './shared/page-header/page-top.directive';
 import { RecordPanelComponent } from './shared/record-panel/record-panel.component';
 import { SagaStripComponent } from './shared/saga-strip/saga-strip.component';
 import { ScopeTabsComponent } from './shared/scope-tabs/scope-tabs.component';
@@ -80,6 +81,7 @@ export class AppComponent implements OnInit {
   private knowledgeCommandService?: KnowledgeCommandService;
   private planCommandService?: PlanCommandService;
   readonly filterDock = inject(FilterDockService);
+  readonly pageTop = inject(PageTopService);
   readonly bookEditDialog = inject(BookEditDialogService);
   private readonly destroyRef = inject(DestroyRef);
   @ViewChild('routedPage') private routedPage?: ElementRef<HTMLElement>;

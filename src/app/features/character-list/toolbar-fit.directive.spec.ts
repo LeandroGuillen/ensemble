@@ -5,12 +5,9 @@ import { ToolbarFitDirective, controlsThatFit } from './toolbar-fit.directive';
 @Component({
   imports: [ToolbarFitDirective],
   template: `
-    <div class="app-page" style="display: flex; width: 1000px">
-      <div class="page-header" style="flex: 1; min-width: 0; display: flex; column-gap: 10px; padding: 0">
-        <div #fit="toolbarFit" [appToolbarFit]="[200, 200, 200]"></div>
-        <div class="header-right" style="flex: none; width: 90px"></div>
-      </div>
-      <div class="side" style="flex: none; width: 0"></div>
+    <div class="page-header" style="width: 1000px; display: flex; column-gap: 10px; padding: 0">
+      <div #fit="toolbarFit" [appToolbarFit]="[200, 200, 200]"></div>
+      <div class="header-right" style="flex: none; width: 90px"></div>
     </div>`,
 })
 class ToolbarHostComponent { readonly fit = viewChild.required<ToolbarFitDirective>('fit'); }
@@ -24,14 +21,13 @@ describe('toolbar fit', () => {
     expect(controlsThatFit(100, [200, 200, 200])).toBe(0);
   });
 
-  it('gives the same answer with the side panel open or closed', async () => {
-    spyOnProperty(window, 'innerWidth', 'get').and.returnValue(1200);
+  it('counts the room the other parts of the header leave', async () => {
     const fixture = TestBed.createComponent(ToolbarHostComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    // 1000 - 100 for the actions - 300 for the panel.
-    expect(fixture.componentInstance.fit().count()).toBe(2);
-    (fixture.nativeElement.querySelector('.side') as HTMLElement).style.width = '300px';
+    // 1000 - 100 for the actions.
+    expect(fixture.componentInstance.fit().count()).toBe(3);
+    (fixture.nativeElement.querySelector('.page-header') as HTMLElement).style.width = '600px';
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(fixture.componentInstance.fit().count()).toBe(2);
   });

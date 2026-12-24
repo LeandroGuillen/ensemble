@@ -1,7 +1,5 @@
 import { Directive, ElementRef, Injector, OnDestroy, afterNextRender, computed, inject, input, signal } from '@angular/core';
 
-/** Room the side panel of a selected record takes, when the page makes way for it. */
-const SIDE_PANEL_WIDTH = 300;
 const GAP = 8;
 const MORE_WIDTH = 82;
 
@@ -14,11 +12,7 @@ export function controlsThatFit(available: number, widths: readonly number[]): n
   return count;
 }
 
-/**
- * Measures a page header's free space for controls of fixed widths. It counts the
- * side panel's room as taken even while the panel is closed, so selecting a record
- * never moves a control.
- */
+/** Measures a page header's free space for controls of fixed widths. */
 @Directive({ selector: '[appToolbarFit]', exportAs: 'toolbarFit' })
 export class ToolbarFitDirective implements OnDestroy {
   readonly widths = input.required<readonly number[]>({ alias: 'appToolbarFit' });
@@ -35,9 +29,7 @@ export class ToolbarFitDirective implements OnDestroy {
       const measure = () => {
         const style = getComputedStyle(header);
         const taken = others.reduce((sum, other) => sum + other.offsetWidth + parseFloat(style.columnGap || '0'), 0);
-        const page = header.closest<HTMLElement>('.app-page');
-        const beside = page && window.innerWidth >= 1000 ? Math.max(0, SIDE_PANEL_WIDTH - (page.clientWidth - header.offsetWidth)) : 0;
-        this.available.set(Math.floor(header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - taken - beside));
+        this.available.set(Math.floor(header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - taken));
       };
       measure();
       this.observer = new ResizeObserver(measure);
