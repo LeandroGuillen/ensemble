@@ -45,6 +45,7 @@ import { CastService } from './cast.service';
 import { ReferenceCleanupService } from './reference-cleanup.service';
 import { lifeFields, lifeFrontmatter, normalizeLifeDate, normalizeResidence } from '../utils/character-life.utils';
 import { NotificationService } from './notification.service';
+import { PortraitCacheService } from './portrait-cache.service';
 import { createNamesakeConflictCheck, UndoDeleteEntry, UndoDeleteService } from './undo-delete.service';
 
 /** Coerces a raw frontmatter `prompts` value into a clean CharacterPrompt[]. */
@@ -84,6 +85,11 @@ export class CharacterService {
   // Persistent thumbnail cache (survives component destruction)
   private thumbnailDataUrls: Map<string, string> = new Map();
   private thumbnailModificationTimes: Map<string, string> = new Map();
+  private thumbnailPaths: Map<string, string> = new Map();
+  private thumbnailEpoch = 0;
+  private thumbnailVersionSeq = 0;
+  private thumbnailCharacterVersions: Map<string, number> = new Map();
+  private thumbnailPathVersions: Map<string, number> = new Map();
 
   constructor(
     private electronService: ElectronService,
@@ -94,8 +100,15 @@ export class CharacterService {
     private castService: CastService,
     private referenceCleanup: ReferenceCleanupService,
     private notificationService: NotificationService,
-    private undoDelete: UndoDeleteService
+    private undoDelete: UndoDeleteService,
+    private portraitCache: PortraitCacheService
   ) {
+    this.projectService.currentProject$?.pipe(takeUntilDestroyed()).subscribe((project) => {
+      const nextPath = project?.path ?? null;
+      if (this.currentProjectPath && nextPath !== this.currentProjectPath) {
+        this.clearThumbnailCache();
+      }
+    });
     // Subscribe to file changes to auto-reload characters
     this.fileWatcherService.fileChanges$.pipe(takeUntilDestroyed()).subscribe((event) => {
       this.handleFileChange(event);
@@ -368,8 +381,7 @@ export class CharacterService {
       this.loreSubject.next([]);
       this.draftsSubject.next([]);
       // Clear thumbnail cache when switching projects
-      this.thumbnailDataUrls.clear();
-      this.thumbnailModificationTimes.clear();
+      this.clearThumbnailCache();
     }
 
     try {
@@ -1287,12 +1299,17 @@ export class CharacterService {
       // Save updated character to file
       await this.saveCharacterToFile(finalCharacter);
 
-      // Thumbnail path changes must invalidate the persistent data URL cache.
-      if (
+      // Portrait edits must refresh cached URLs, including files overwritten under the same name.
+      const thumbnailsProvided = 'thumbnails' in data || 'bookThumbnails' in data;
+      const thumbnailsChanged =
         ('thumbnails' in data && !thumbnailsMapsEqual(data.thumbnails, existingCharacter.thumbnails)) ||
-        ('bookThumbnails' in data && !bookThumbnailsMapsEqual(data.bookThumbnails, existingCharacter.bookThumbnails))
-      ) {
+        ('bookThumbnails' in data && !bookThumbnailsMapsEqual(data.bookThumbnails, existingCharacter.bookThumbnails));
+      if (thumbnailsProvided || thumbnailsChanged) {
+        const oldPaths = this.collectCharacterThumbnailPaths(existingCharacter);
+        const newPaths = this.collectCharacterThumbnailPaths(finalCharacter);
+        const overwritten = [...oldPaths].filter((thumbnailPath) => newPaths.has(thumbnailPath));
         this.removeCachedThumbnailsForCharacter(existingCharacter.id);
+        this.invalidateThumbnailPaths(overwritten);
       }
 
       // Update in-memory list
@@ -1755,7 +1772,18 @@ export class CharacterService {
 
   getCachedThumbnail(characterId: string, styleId?: string, bookId?: string): string | null {
     const style = styleId || this.projectService.getDefaultCharacterStyle();
-    return this.thumbnailDataUrls.get(thumbnailCacheKey(characterId, style, bookId)) || null;
+    const key = thumbnailCacheKey(characterId, style, bookId);
+    const cached = this.thumbnailDataUrls.get(key);
+    if (cached && this.isThumbnailCached(key, cached)) return cached;
+    if (cached) this.removeThumbnailKey(key);
+    const character = this.findRecord(characterId);
+    if (!character) return null;
+    const absolutePath = this.resolveCharacterThumbnailPath(character, style, bookId);
+    if (!absolutePath) return null;
+    const shared = this.portraitCache.peek(absolutePath);
+    if (!shared) return null;
+    this.storeThumbnail(key, shared, character.modified?.toISOString() ?? '', absolutePath);
+    return shared;
   }
 
   /**
@@ -1778,32 +1806,31 @@ export class CharacterService {
     if (!raw) {
       return null;
     }
-    const project = this.projectService.getCurrentProject();
-    if (!project?.path) {
+    const absolutePath = this.resolveCharacterThumbnailPath(character, style, bookId);
+    if (!absolutePath) {
       return null;
     }
-    const parsed = parseThumbnailReference(raw);
-    if (!parsed) {
-      return null;
-    }
-    const absolutePath = resolveThumbnailPath(
-      project.path,
-      parsed,
-      isFolderBasedCharacterPath(character.relativePath)
-        ? pathDirname(character.filePath)
-        : undefined
-    );
+    const epoch = this.thumbnailEpoch;
+    const characterVersion = this.thumbnailCharacterVersions.get(character.id) || 0;
+    const pathVersion = this.thumbnailPathVersions.get(absolutePath) || 0;
     try {
-      const dataUrl = await this.electronService.getImageAsDataUrl(absolutePath);
-      if (dataUrl) {
-        const modTime = character.modified?.toISOString() ?? '';
-        this.setCachedThumbnail(character.id, style, dataUrl, modTime, bookId);
-        return dataUrl;
+      const dataUrl = await this.portraitCache.load(absolutePath);
+      if (!dataUrl) return null;
+      if (
+        epoch !== this.thumbnailEpoch ||
+        (this.thumbnailCharacterVersions.get(character.id) || 0) !== characterVersion ||
+        (this.thumbnailPathVersions.get(absolutePath) || 0) !== pathVersion
+      ) {
+        return null;
       }
+      const key = thumbnailCacheKey(character.id, style, bookId);
+      const modTime = character.modified?.toISOString() ?? '';
+      this.storeThumbnail(key, dataUrl, modTime, absolutePath);
+      return dataUrl;
     } catch (error) {
       this.logger.error(`Failed to load thumbnail for character ${character.name}:`, error);
+      return null;
     }
-    return null;
   }
 
   /**
@@ -1823,7 +1850,12 @@ export class CharacterService {
       const raw = resolveThumbnailForBookStyle(c.thumbnails, c.bookThumbnails, bookId, style);
       return !!raw && !this.thumbnailDataUrls.has(thumbnailCacheKey(c.id, style, bookId));
     });
-    await Promise.all(toLoad.map((char) => this.loadThumbnailForCharacter(char, style, bookId)));
+    const loads = toLoad.map((char) => this.loadThumbnailForCharacter(char, style, bookId));
+    const paths = toLoad
+      .map((char) => this.resolveCharacterThumbnailPath(char, style, bookId))
+      .filter((thumbnailPath): thumbnailPath is string => !!thumbnailPath);
+    this.portraitCache.prioritize(paths);
+    await Promise.all(loads);
   }
 
   setCachedThumbnail(
@@ -1834,8 +1866,7 @@ export class CharacterService {
     bookId?: string
   ): void {
     const key = thumbnailCacheKey(characterId, styleId, bookId);
-    this.thumbnailDataUrls.set(key, dataUrl);
-    this.thumbnailModificationTimes.set(key, modificationTime);
+    this.storeThumbnail(key, dataUrl, modificationTime);
   }
 
   getCachedThumbnailModTime(characterId: string, styleId?: string, bookId?: string): string | null {
@@ -1845,11 +1876,11 @@ export class CharacterService {
 
   /** Removes all cached style variants for a character. */
   removeCachedThumbnailsForCharacter(characterId: string): void {
+    this.thumbnailCharacterVersions.set(characterId, ++this.thumbnailVersionSeq);
     const prefix = `${characterId}:`;
     for (const key of [...this.thumbnailDataUrls.keys()]) {
       if (key.startsWith(prefix) || key === characterId) {
-        this.thumbnailDataUrls.delete(key);
-        this.thumbnailModificationTimes.delete(key);
+        this.removeThumbnailKey(key);
       }
     }
   }
@@ -1862,16 +1893,128 @@ export class CharacterService {
     const style = styleId || this.projectService.getDefaultCharacterStyle();
     const result = new Map<string, string>();
     const suffix = bookId ? `:${bookId}:${style}` : `:${style}`;
-    for (const [key, value] of this.thumbnailDataUrls) {
+    for (const [key, value] of [...this.thumbnailDataUrls]) {
       // Book-specific cache entries also end with :style; exclude them from the
       // main-context map so switching back from a book cannot show the wrong image.
       if (!bookId && key.split(':').length !== 2) continue;
+      if (!this.isThumbnailCached(key, value)) {
+        this.removeThumbnailKey(key);
+        continue;
+      }
       if (key.endsWith(suffix)) {
         const characterId = key.slice(0, -suffix.length);
         result.set(characterId, value);
       }
     }
+    const known = [
+      ...this.charactersSubject.value,
+      ...this.loreSubject.value,
+      ...this.draftsSubject.value,
+    ];
+    for (const character of known) {
+      if (result.has(character.id)) continue;
+      const key = thumbnailCacheKey(character.id, style, bookId);
+      const direct = this.thumbnailDataUrls.get(key);
+      if (direct && this.isThumbnailCached(key, direct)) {
+        result.set(character.id, direct);
+        continue;
+      }
+      if (direct) this.removeThumbnailKey(key);
+      const absolutePath = this.resolveCharacterThumbnailPath(character, style, bookId);
+      if (!absolutePath) continue;
+      const shared = this.portraitCache.peek(absolutePath);
+      if (!shared) continue;
+      this.storeThumbnail(key, shared, character.modified?.toISOString() ?? '', absolutePath);
+      result.set(character.id, shared);
+    }
     return result;
+  }
+
+  private resolveCharacterThumbnailPath(
+    character: Character,
+    style: string,
+    bookId?: string
+  ): string | null {
+    const raw = resolveThumbnailForBookStyle(
+      character.thumbnails,
+      character.bookThumbnails,
+      bookId,
+      style
+    );
+    if (!raw) return null;
+    const parsed = parseThumbnailReference(raw);
+    if (!parsed) return null;
+    const project = this.projectService.getCurrentProject();
+    if (!project?.path) return null;
+    return resolveThumbnailPath(
+      project.path,
+      parsed,
+      isFolderBasedCharacterPath(character.relativePath)
+        ? pathDirname(character.filePath)
+        : undefined
+    );
+  }
+
+  private collectCharacterThumbnailPaths(character: Character): Set<string> {
+    const paths = new Set<string>();
+    const project = this.projectService.getCurrentProject();
+    if (!project?.path) return paths;
+    const localDirectory = isFolderBasedCharacterPath(character.relativePath)
+      ? pathDirname(character.filePath)
+      : undefined;
+    const add = (raw: string | undefined): void => {
+      if (!raw) return;
+      const parsed = parseThumbnailReference(raw);
+      if (!parsed) return;
+      paths.add(resolveThumbnailPath(project.path, parsed, localDirectory));
+    };
+    for (const raw of Object.values(character.thumbnails || {})) add(raw);
+    for (const styleMap of Object.values(character.bookThumbnails || {})) {
+      for (const raw of Object.values(styleMap || {})) add(raw);
+    }
+    return paths;
+  }
+
+  private storeThumbnail(
+    key: string,
+    url: string,
+    modificationTime: string,
+    absolutePath?: string
+  ): void {
+    this.thumbnailDataUrls.set(key, url);
+    this.thumbnailModificationTimes.set(key, modificationTime);
+    if (absolutePath) this.thumbnailPaths.set(key, absolutePath);
+    else this.thumbnailPaths.delete(key);
+  }
+
+  private removeThumbnailKey(key: string): void {
+    this.thumbnailDataUrls.delete(key);
+    this.thumbnailModificationTimes.delete(key);
+    this.thumbnailPaths.delete(key);
+  }
+
+  private isThumbnailCached(key: string, url: string): boolean {
+    const path = this.thumbnailPaths.get(key);
+    return !path || this.portraitCache.peek(path) === url;
+  }
+
+  private clearThumbnailCache(): void {
+    this.thumbnailEpoch++;
+    this.thumbnailDataUrls.clear();
+    this.thumbnailModificationTimes.clear();
+    this.thumbnailPaths.clear();
+    this.thumbnailCharacterVersions.clear();
+    this.thumbnailPathVersions.clear();
+  }
+
+  private invalidateThumbnailPaths(paths: Iterable<string>): void {
+    for (const absolutePath of new Set(paths)) {
+      this.thumbnailPathVersions.set(absolutePath, ++this.thumbnailVersionSeq);
+      this.portraitCache.invalidate(absolutePath);
+      for (const [key, path] of [...this.thumbnailPaths]) {
+        if (path === absolutePath) this.removeThumbnailKey(key);
+      }
+    }
   }
 
 }

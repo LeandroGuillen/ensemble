@@ -36,6 +36,7 @@ import { FileWatcherService } from './file-watcher.service';
 import { LoggingService } from './logging.service';
 import { NotificationService } from './notification.service';
 import { createNamesakeConflictCheck, UndoDeleteEntry, UndoDeleteService } from './undo-delete.service';
+import { PortraitCacheService } from './portrait-cache.service';
 
 @Injectable({ providedIn: 'root' })
 export class HouseService {
@@ -51,7 +52,8 @@ export class HouseService {
     watcher: FileWatcherService,
     private logger: LoggingService,
     private notificationService: NotificationService,
-    private undoDelete: UndoDeleteService
+    private undoDelete: UndoDeleteService,
+    private portraitCache: PortraitCacheService
   ) {
     this.projects.currentProject$.pipe(takeUntilDestroyed()).subscribe(project => {
       if (project?.path !== this.projectPath) {
@@ -204,7 +206,13 @@ export class HouseService {
     const projectPath = this.projects.getCurrentProject()?.path;
     return this.serial(async () => {
       if (!projectPath || projectPath !== this.projectPath || projectPath !== this.projects.getCurrentProject()?.path) throw new Error('The project changed. Reopen the House.');
-      return this.update(id, data, expectedRaw);
+      const previousCrestPath = this.resolveCrestPath(this.getById(id) || {});
+      const house = await this.update(id, data, expectedRaw);
+      const nextCrestPath = this.resolveCrestPath(house);
+      if (previousCrestPath && previousCrestPath === nextCrestPath) {
+        this.portraitCache.invalidate(previousCrestPath);
+      }
+      return house;
     });
   }
 
@@ -311,10 +319,16 @@ export class HouseService {
     house.raw = raw;
   }
 
-  async loadCrest(house: Pick<House, 'thumbnail'>): Promise<string | null> {
+  async loadCrest(house: Pick<House, 'thumbnail'>, original = false): Promise<string | null> {
+    const absolutePath = this.resolveCrestPath(house);
+    if (!absolutePath) return null;
+    return original ? this.electron.getImageAsDataUrl(absolutePath) : this.portraitCache.load(absolutePath);
+  }
+
+  private resolveCrestPath(house: Pick<House, 'thumbnail'>): string | null {
     const project = this.projects.getCurrentProject();
     const parsed = parseThumbnailReference(house.thumbnail || '');
-    return project && parsed ? this.electron.getImageAsDataUrl(resolveThumbnailPath(project.path, parsed)) : null;
+    return project && parsed ? resolveThumbnailPath(project.path, parsed) : null;
   }
 
   private publish(houses: House[]): void { this.subject.next([...houses].sort((a, b) => a.name.localeCompare(b.name))); }

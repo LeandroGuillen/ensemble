@@ -151,6 +151,21 @@ export class ElectronService {
     }
   }
 
+  async getImageBytes(filePath: string): Promise<Uint8Array | null> {
+    try {
+      const result = await this.invoke<{ success: boolean; bytes?: Uint8Array; error?: string }>(
+        IpcChannels.getImageBytes,
+        { success: false },
+        filePath
+      );
+      if (!result?.success || !result.bytes) return null;
+      return result.bytes instanceof Uint8Array ? result.bytes : new Uint8Array(result.bytes as ArrayLike<number>);
+    } catch (error) {
+      this.logger.error('Failed to read image bytes', error);
+      return null;
+    }
+  }
+
   async aiRequest(url: string, options: any): Promise<any> {
     if (!this.isElectron()) {
       throw new Error('AI requests are only available in Electron');

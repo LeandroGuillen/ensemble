@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { HouseService } from './house.service';
+import { PortraitCacheService } from './portrait-cache.service';
 import { ElectronService } from './electron.service';
 import { ProjectService } from './project.service';
 import { FileWatcherService } from './file-watcher.service';
@@ -655,5 +656,20 @@ describe('HouseService', () => {
     await service.createHouse(data());
     expect(entry.hasConflict()).toBeTrue();
   });
+  describe('crest loading', () => {
+    it('uses the shared portrait cache for display and the original for the editor preview', async () => {
+      const cache = TestBed.inject(PortraitCacheService);
+      spyOn(cache, 'load').and.resolveTo('blob:crest');
+
+      expect(await service.loadCrest({ thumbnail: '[[img/crest.png]]' })).toBe('blob:crest');
+      expect(cache.load).toHaveBeenCalledWith('/project/img/crest.png');
+
+      electron.getImageAsDataUrl.and.resolveTo('data:image/png;base64,full');
+      expect(await service.loadCrest({ thumbnail: '[[img/crest.png]]' }, true))
+        .toBe('data:image/png;base64,full');
+      expect(electron.getImageAsDataUrl).toHaveBeenCalledWith('/project/img/crest.png');
+    });
+  });
+
 });
 

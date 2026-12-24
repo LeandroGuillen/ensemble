@@ -30,6 +30,7 @@ import { LoggingService } from './logging.service';
 import { ReferenceCleanupService } from './reference-cleanup.service';
 import { NotificationService } from './notification.service';
 import { createNamesakeConflictCheck, UndoDeleteEntry, UndoDeleteService } from './undo-delete.service';
+import { PortraitCacheService } from './portrait-cache.service';
 
 function normalizeLocationRelativePath(relativePath: string): string {
   return relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
@@ -45,6 +46,11 @@ export class LocationService {
   private currentProjectPath: string | null = null;
 
   private thumbnailDataUrls: Map<string, string> = new Map();
+  private thumbnailPaths: Map<string, string> = new Map();
+  private thumbnailEpoch = 0;
+  private thumbnailVersionSeq = 0;
+  private thumbnailOwnerVersions: Map<string, number> = new Map();
+  private thumbnailPathVersions: Map<string, number> = new Map();
   /** Book ids of the last seen project metadata, to notice book deletes. */
   private knownBookIds: Set<string> | null = null;
   private knownBooksProjectPath: string | null = null;
@@ -56,13 +62,18 @@ export class LocationService {
     private logger: LoggingService,
     private referenceCleanup: ReferenceCleanupService,
     private notificationService: NotificationService,
-    private undoDelete: UndoDeleteService
+    private undoDelete: UndoDeleteService,
+    private portraitCache: PortraitCacheService
   ) {
     this.fileWatcherService.fileChanges$.pipe(takeUntilDestroyed()).subscribe((event) => {
       this.handleFileChange(event);
     });
     this.projectService.currentProject$?.pipe(takeUntilDestroyed()).subscribe((project) => {
       this.dropRemovedBooks(project);
+      const nextPath = project?.path ?? null;
+      if (this.currentProjectPath && nextPath !== this.currentProjectPath) {
+        this.clearThumbnailCache();
+      }
     });
   }
 
@@ -148,7 +159,7 @@ export class LocationService {
       this.currentProjectPath = projectPath;
       this.hasLoadedForCurrentProject = false;
       this.locationsSubject.next([]);
-      this.thumbnailDataUrls.clear();
+      this.clearThumbnailCache();
     }
 
     try {
@@ -353,8 +364,13 @@ export class LocationService {
 
       await this.saveLocationToFile(updatedLocation);
 
-      if ('thumbnail' in data && (data.thumbnail || undefined) !== (existing.thumbnail || undefined)) {
-        this.thumbnailDataUrls.delete(existing.id);
+      if ('thumbnail' in data) {
+        const previousThumbnailPath = this.resolveLocationThumbnailPath(existing);
+        const nextThumbnailPath = this.resolveLocationThumbnailPath(updatedLocation);
+        this.removeLocationThumbnail(existing.id);
+        if (previousThumbnailPath && previousThumbnailPath === nextThumbnailPath) {
+          this.invalidateThumbnailPaths([previousThumbnailPath]);
+        }
       }
 
       const updatedLocations = [...locations];
@@ -442,7 +458,7 @@ export class LocationService {
       });
 
       try {
-        this.thumbnailDataUrls.delete(location.id);
+        this.removeLocationThumbnail(location.id);
         this.locationsSubject.next(locations.filter((loc) => loc.id !== location.id));
 
         // House failures are handled inside; a prompt file that cannot be
@@ -507,7 +523,7 @@ export class LocationService {
       const updated = [...locations];
       updated[index] = loaded.location;
       this.locationsSubject.next(updated.sort((a, b) => a.name.localeCompare(b.name)));
-      this.thumbnailDataUrls.delete(id);
+      this.removeLocationThumbnail(id);
       return loaded.location;
     } catch (error) {
       this.logger.error('Failed to refresh location', error);
@@ -516,32 +532,94 @@ export class LocationService {
   }
 
   getCachedThumbnail(locationId: string): string | null {
-    return this.thumbnailDataUrls.get(locationId) || null;
+    const cached = this.thumbnailDataUrls.get(locationId);
+    if (!cached) return null;
+    const path = this.thumbnailPaths.get(locationId);
+    if (!path) return cached;
+    const current = this.portraitCache.peek(path);
+    if (current === cached) return cached;
+    if (current) {
+      this.thumbnailDataUrls.set(locationId, current);
+      return current;
+    }
+    this.thumbnailDataUrls.delete(locationId);
+    this.thumbnailPaths.delete(locationId);
+    return null;
   }
 
-  async loadThumbnailForLocation(location: Location): Promise<string | null> {
-    if (!location.thumbnail) {
+  /**
+   * Loads a location's thumbnail. The editor preview passes `original` to keep
+   * the full-resolution picture; card callers use the shared small portrait.
+   */
+  async loadThumbnailForLocation(location: Location, original = false): Promise<string | null> {
+    const absolutePath = this.resolveLocationThumbnailPath(location);
+    if (!absolutePath) {
       return null;
     }
-    const project = this.projectService.getCurrentProject();
-    if (!project?.path) {
-      return null;
-    }
-    const parsed = parseThumbnailReference(location.thumbnail);
-    if (!parsed) {
-      return null;
-    }
-    const absolutePath = resolveThumbnailPath(project.path, parsed);
-    try {
-      const dataUrl = await this.electronService.getImageAsDataUrl(absolutePath);
-      if (dataUrl) {
-        this.thumbnailDataUrls.set(location.id, dataUrl);
-        return dataUrl;
+    if (original) {
+      try {
+        return await this.electronService.getImageAsDataUrl(absolutePath);
+      } catch (error) {
+        this.logger.error(`Failed to load thumbnail for location ${location.name}:`, error);
+        return null;
       }
+    }
+    const epoch = this.thumbnailEpoch;
+    const ownerVersion = this.thumbnailOwnerVersions.get(location.id) || 0;
+    const pathVersion = this.thumbnailPathVersions.get(absolutePath) || 0;
+    try {
+      const dataUrl = await this.portraitCache.load(absolutePath);
+      if (!dataUrl) return null;
+      if (
+        epoch !== this.thumbnailEpoch ||
+        (this.thumbnailOwnerVersions.get(location.id) || 0) !== ownerVersion ||
+        (this.thumbnailPathVersions.get(absolutePath) || 0) !== pathVersion
+      ) {
+        return null;
+      }
+      this.thumbnailDataUrls.set(location.id, dataUrl);
+      this.thumbnailPaths.set(location.id, absolutePath);
+      return dataUrl;
     } catch (error) {
       this.logger.error(`Failed to load thumbnail for location ${location.name}:`, error);
+      return null;
     }
-    return null;
+  }
+
+  private resolveLocationThumbnailPath(location: Pick<Location, 'thumbnail'>): string | null {
+    if (!location.thumbnail) return null;
+    const project = this.projectService.getCurrentProject();
+    if (!project?.path) return null;
+    const parsed = parseThumbnailReference(location.thumbnail);
+    if (!parsed) return null;
+    return resolveThumbnailPath(project.path, parsed);
+  }
+
+  private clearThumbnailCache(): void {
+    this.thumbnailEpoch++;
+    this.thumbnailDataUrls.clear();
+    this.thumbnailPaths.clear();
+    this.thumbnailOwnerVersions.clear();
+    this.thumbnailPathVersions.clear();
+  }
+
+  private removeLocationThumbnail(locationId: string): void {
+    this.thumbnailOwnerVersions.set(locationId, ++this.thumbnailVersionSeq);
+    this.thumbnailDataUrls.delete(locationId);
+    this.thumbnailPaths.delete(locationId);
+  }
+
+  private invalidateThumbnailPaths(paths: Iterable<string>): void {
+    for (const absolutePath of new Set(paths)) {
+      this.thumbnailPathVersions.set(absolutePath, ++this.thumbnailVersionSeq);
+      this.portraitCache.invalidate(absolutePath);
+      for (const [locationId, path] of [...this.thumbnailPaths]) {
+        if (path === absolutePath) {
+          this.thumbnailDataUrls.delete(locationId);
+          this.thumbnailPaths.delete(locationId);
+        }
+      }
+    }
   }
 
   async loadThumbnailsForLocations(locations: Location[]): Promise<void> {
@@ -717,7 +795,7 @@ export class LocationService {
       if (event.type === 'unlink') {
         if (location) {
           this.locationsSubject.next(locations.filter((loc) => loc.filePath !== event.path));
-          this.thumbnailDataUrls.delete(location.id);
+          this.removeLocationThumbnail(location.id);
           this.logger.log(`Location removed: ${location.name}`);
         }
       } else if (event.type === 'change' || event.type === 'add') {

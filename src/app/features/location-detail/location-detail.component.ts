@@ -355,12 +355,7 @@ export class LocationDetailComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     if (this.location && this.location.thumbnail === thumbnail) {
-      const cached = this.locationService.getCachedThumbnail(this.location.id);
-      if (cached) {
-        this.thumbnailPreviewUrl = cached;
-        return;
-      }
-      this.thumbnailPreviewUrl = await this.locationService.loadThumbnailForLocation(this.location);
+      this.thumbnailPreviewUrl = await this.locationService.loadThumbnailForLocation(this.location, true);
       return;
     }
 

@@ -208,7 +208,7 @@ export class HouseDetailComponent implements OnInit, OnDestroy {
   async previewCrest(): Promise<void> {
     const reference = this.model.thumbnail;
     try {
-      const crest = await this.houses.loadCrest(this.model);
+      const crest = await this.houses.loadCrest(this.model, true);
       if (!this.destroyRef.destroyed && reference === this.model.thumbnail) { this.crest = crest; this.cdr.markForCheck(); }
     } catch { this.crest = null; }
   }

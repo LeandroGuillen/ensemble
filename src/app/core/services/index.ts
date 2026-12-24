@@ -1,4 +1,5 @@
 export { CharacterService } from "./character.service";
+export { PortraitCacheService } from "./portrait-cache.service";
 export { CharacterCommandService } from "./character-command.service";
 export { LocationService } from "./location.service";
 export { LocationCommandService } from "./location-command.service";
