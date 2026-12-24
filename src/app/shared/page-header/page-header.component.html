@@ -1,7 +1,8 @@
-<header class="page-header">
+<header class="page-header" [class.shelf-header]="navigationLayout.layout === 'shelf'" [class.shelf-label]="shelfLabel">
   <div class="header-left">
     <ng-content select="[pageHeaderPrefix]"></ng-content>
-    <h1 class="page-title">{{ title }}</h1>
+    <h1 class="page-title">{{ navigationLayout.layout === 'shelf' && typeof shelfLabel === 'string' ? shelfLabel : title }}</h1>
+    <ng-content select="[pageHeaderTabs]"></ng-content>
     <ng-content select="[pageHeaderSuffix]"></ng-content>
   </div>
 

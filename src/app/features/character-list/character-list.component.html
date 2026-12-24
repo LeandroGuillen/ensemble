@@ -1,46 +1,52 @@
-<div class="character-list-container">
+<div class="character-list-container" [class.shelf-people]="navigationLayout.layout === 'shelf'">
   <app-page-header class="responsive-compact" [title]="'Characters'">
     @if (currentProject) {
-      <ng-container pageHeaderSuffix>
-      <div class="character-scope-toggle view-toggle view-toggle-text" aria-label="Character collection">
-        <button type="button" #charactersToggle class="toggle-option collection-drop-target" [class.active]="collection === 'characters'" [attr.aria-pressed]="collection === 'characters'" [class.drag-over]="charactersDropHighlighted" [class.pulsing]="isDraggingCharacter && loreMode"
+      <app-view-tabs pageHeaderTabs class="character-scope-toggle" label="Character collection">
+        @let counts = collectionCounts$ | async;
+        <button type="button" #charactersToggle class="collection-drop-target" [appViewTab]="collection === 'characters'" [class.drag-over]="charactersDropHighlighted" [class.pulsing]="isDraggingCharacter && loreMode"
           (click)="setCollection('characters')"
           [title]="loreMode ? 'Drop a Lore figure here to move it to Characters' : ''">
-          Characters <span class="scope-count">{{ activeCharacters.length }}</span>
+          Characters <span class="view-tab-count">{{ counts?.characters }}</span>
         </button>
-        <button type="button" #loreToggle class="toggle-option collection-drop-target" [class.active]="loreMode" [attr.aria-pressed]="loreMode" [class.drag-over]="loreDropHighlighted" [class.pulsing]="isDraggingCharacter && !loreMode && !drawerMode"
+        <button type="button" #loreToggle class="collection-drop-target" [appViewTab]="loreMode" [class.drag-over]="loreDropHighlighted" [class.pulsing]="isDraggingCharacter && !loreMode && !drawerMode"
           (click)="setCollection('lore')"
           title="Drop a character here to move it to Lore">
-          Lore <span class="scope-count">{{ loreFigures.length }}</span>
+          Lore <span class="view-tab-count">{{ counts?.lore }}</span>
         </button>
-        <button type="button" #drawerToggle class="toggle-option collection-drop-target" [class.active]="drawerMode" [attr.aria-pressed]="drawerMode" [class.drag-over]="drawerDropHighlighted" [class.pulsing]="isDraggingCharacter && !drawerMode"
-          (click)="setDrawerMode(true)"
+        <button type="button" #drawerToggle class="collection-drop-target" [appViewTab]="drawerMode" [class.drag-over]="drawerDropHighlighted" [class.pulsing]="isDraggingCharacter && !drawerMode"
+          (click)="setCollection('drawer')"
           title="Drop a character here to move it to the Drawer">
-          Drawer <span class="scope-count">{{ draftCharacters.length }}</span>
+          Drawer <span class="view-tab-count">{{ counts?.drawer }}</span>
         </button>
-      </div>
+      </app-view-tabs>
+    }
+
+    @if (currentProject && navigationLayout.layout === 'shelf') {
+      <ng-container pageHeaderSuffix>
+        <ng-container *ngTemplateOutlet="compactControls" />
       </ng-container>
     }
 
-    @if (currentProject) {
-      <ng-container pageHeaderToolbar>
+    <ng-template #compactControls>
       <div class="header-display-controls header-display-controls--compact" aria-label="Compact character display controls">
-        <button
-          type="button"
-          class="header-filter-toggle header-filter-toggle--compact"
-          [class.active]="filtersVisible"
-          (click)="toggleFiltersSidebar()"
-          [attr.aria-expanded]="filtersVisible"
-          aria-controls="character-filters-sidebar"
-          [attr.aria-label]="filterToggleLabel"
-          [title]="filterToggleLabel"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M7 12h10M10 19h4"/></svg>
-          <span>Filters</span>
-          @if (activeFilterCount > 0) {
-            <span class="filter-count" aria-hidden="true">{{ activeFilterCount }}</span>
-          }
-        </button>
+        @if (navigationLayout.layout === 'classic') {
+          <button
+            type="button"
+            class="header-filter-toggle header-filter-toggle--compact"
+            [class.active]="filtersVisible"
+            (click)="toggleFiltersSidebar()"
+            [attr.aria-expanded]="filtersVisible"
+            aria-controls="character-filters-sidebar"
+            [attr.aria-label]="filterToggleLabel"
+            [title]="filterToggleLabel"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M7 12h10M10 19h4"/></svg>
+            <span>Filters</span>
+            @if (activeFilterCount > 0) {
+              <span class="filter-count" aria-hidden="true">{{ activeFilterCount }}</span>
+            }
+          </button>
+        }
 
         @if (navigationLayout.layout === 'classic' && currentBook; as book) {
           <button
@@ -146,6 +152,11 @@
           }
         </div>
       </div>
+    </ng-template>
+
+    @if (currentProject && navigationLayout.layout === 'classic') {
+      <ng-container pageHeaderToolbar>
+      <ng-container *ngTemplateOutlet="compactControls" />
       <div class="header-display-controls header-display-controls--wide" aria-label="Character display controls">
         <button
           type="button"
@@ -164,7 +175,7 @@
           }
         </button>
 
-        @if (navigationLayout.layout === 'classic' && currentBook; as book) {
+        @if (currentBook; as book) {
           <button
             type="button"
             class="header-filter-toggle header-book-toggle"
@@ -299,7 +310,7 @@
   </app-page-header>
 
   <div class="characters-body">
-    @if (currentProject) {
+    @if (currentProject && navigationLayout.layout === 'classic') {
       @if (narrowFilters && filtersOverlayOpen) {
         <div class="filters-scrim" aria-hidden="true" (click)="closeFiltersOverlay(false)"></div>
       }

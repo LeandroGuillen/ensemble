@@ -575,3 +575,22 @@
 }
 
 .filter-dim { opacity: 0.45; }
+
+.map-toolbar.shelf-map-toolbar {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--spacing-xs) var(--spacing-md);
+
+  h1 {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .new-location-btn {
+    margin-inline-start: auto;
+  }
+}

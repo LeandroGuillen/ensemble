@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 import { Character, Project } from '../../core/interfaces';
 import { CharacterFilterService } from '../../core/services/character-filter.service';
 import { characterFilterTestProviders } from '../../core/services/character-filter.testing';
@@ -140,6 +140,16 @@ describe('Characters book scope in the URL', () => {
     await harness.fixture.whenStable();
     expect(router.parseUrl(router.url).queryParams).toEqual({ book: 'fog' });
     expect(ids(component)).toEqual(['fog-crew']);
+  });
+
+  it('counts each collection in the book before applying its saved filters', async () => {
+    const component = await open('/characters?book=fog');
+    expect(await firstValueFrom(component.collectionCounts$)).toEqual({ characters: 2, lore: 1, drawer: 1 });
+    expect(ids(component)).toEqual(['fog-crew']);
+    await open('/characters?book=swell&lore=true');
+    expect(await firstValueFrom(component.collectionCounts$)).toEqual({ characters: 1, lore: 0, drawer: 0 });
+    await open('/characters');
+    expect(await firstValueFrom(component.collectionCounts$)).toEqual({ characters: 4, lore: 2, drawer: 2 });
   });
 
   it('ignores an unknown book ID in the query', async () => {

@@ -11,7 +11,7 @@ import { HealthFinding } from '../../core/utils/project-health.utils';
   host: { '[class.embedded]': 'embedded' },
   template: `
     @if (!embedded) {
-      <app-page-header title="Project health">
+      <app-page-header [shelfLabel]="true" title="Project health">
         <button type="button" class="btn btn-secondary" (click)="refresh()" [disabled]="busy">
           @if (busy) { <span class="spinner spinner-sm" aria-hidden="true"></span> }
           Run checks

@@ -1,5 +1,11 @@
 <div class="houses-page">
   <app-page-header title="Houses">
+    @if (navigationLayout.layout === 'shelf') {
+      <app-view-tabs pageHeaderTabs label="Houses view">
+        <a routerLink="/houses" [queryParams]="{ book: bookId || null }" [appViewTab]="true">Houses</a>
+        <a routerLink="/hierarchies" [queryParams]="{ book: bookId || null }" [appViewTab]="false">Hierarchies</a>
+      </app-view-tabs>
+    }
     @if (!loading) {
       <span pageHeaderSuffix class="result-count" aria-live="polite">{{ filtered.length }} {{ filtered.length === 1 ? 'House' : 'Houses' }}</span>
     }

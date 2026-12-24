@@ -1,7 +1,6 @@
 :host {
   display: flex;
   flex: none;
-  gap: var(--spacing-xs);
   margin-inline-start: auto;
 }
 
@@ -15,4 +14,9 @@
   background: var(--color-bg-secondary);
   color: var(--color-text-primary);
   box-shadow: var(--shadow-lg);
+}
+
+.filter-trigger .filter-count {
+  inline-size: 5ch;
+  font-variant-numeric: tabular-nums;
 }
