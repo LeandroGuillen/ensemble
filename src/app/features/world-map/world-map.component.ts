@@ -1,3 +1,4 @@
+import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { AsyncPipe } from '@angular/common';
@@ -92,6 +93,8 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly sagaZoom = inject(SagaZoomService);
   private readonly preferences = inject(PreferencesService);
   private readonly route = inject(ActivatedRoute);
+  readonly navigationLayout = inject(NavigationLayoutService);
+
   @ViewChild(LocationDetailComponent) details?: LocationDetailComponent;
   private static readonly views = new Map<string, { tx: number; ty: number; k: number }>();
   private currentViewKey: string | null = null;

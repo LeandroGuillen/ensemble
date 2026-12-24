@@ -1,3 +1,6 @@
+import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
+import { ViewTabDirective, ViewTabsComponent } from '../../shared/view-tabs/view-tabs.component';
+import { peopleCollection } from '../../shared/scope-filter/filter-collection';
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { RecordSelectionService } from '../../core/services/record-selection.service';
 import { CharacterRenderScheduler } from './views/character-render-scheduler.service';
@@ -16,7 +19,7 @@ import { House } from '../../core/interfaces/house.interface';
 import { CharacterDuplicateService } from '../../core/services/character-duplicate.service';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { combineLatest, map, Observable, switchMap } from 'rxjs';
+import { combineLatest, distinctUntilChanged, map, Observable, switchMap } from 'rxjs';
 import { Book, Cast, Category, Character, CharacterFormData, CharacterStyle, Project, Tag } from '../../core/interfaces';
 import { CharacterEditDialogService, CharacterService, LoggingService, MetadataService, NotificationService, ProjectService } from '../../core/services';
 import { MetadataHelperService, UNCATEGORIZED_CATEGORY_ID } from '../../core/services/metadata-helper.service';
@@ -57,6 +60,10 @@ import {
     imports: [ProjectReadOnlyDirective,
     DragDropModule,
     FormsModule,
+    AsyncPipe,
+    NgTemplateOutlet,
+    ViewTabsComponent,
+    ViewTabDirective,
     PageHeaderComponent,
     CharacterFilterComponent,
     CharacterGridViewComponent,
@@ -128,6 +135,8 @@ export class CharacterListComponent implements OnInit {
 
   characters$: Observable<Character[]>;
   drafts$: Observable<Character[]>;
+  private readonly lore$: Observable<Character[]>;
+  readonly collectionCounts$: Observable<Record<CharacterCollection, number>>;
   categories: Category[] = [];
   tags: Tag[] = [];
   casts: Cast[] = [];
@@ -223,6 +232,23 @@ export class CharacterListComponent implements OnInit {
   ) {
     this.characters$ = this.characterService.getCharacters();
     this.drafts$ = this.characterService.getDrafts();
+    this.lore$ = this.characterService.getLoreFigures();
+    const countBook$ = combineLatest([
+      this.route.queryParamMap, this.projectService.currentProject$, this.navigationLayout.layout$,
+    ]).pipe(
+      map(([params, project, layout]) => layout === 'shelf'
+        ? validCharacterFilterBook(params.get(NAVIGATION_SCOPE_PARAM), project?.metadata.books ?? [])
+        : ''),
+      distinctUntilChanged(),
+    );
+    this.collectionCounts$ = combineLatest([this.characters$, this.lore$, this.drafts$, countBook$]).pipe(
+      map(([characters, lore, drawer, book]) => {
+        const count = (people: Character[]) => book
+          ? people.filter(person => person.books?.includes(book)).length
+          : people.length;
+        return { characters: count(characters), lore: count(lore), drawer: count(drawer) };
+      }),
+    );
   }
 
   ngOnInit(): void {
@@ -309,13 +335,13 @@ export class CharacterListComponent implements OnInit {
       this.draftCharacters = drafts;
       this.updateDisplayedCollection();
     });
-    this.characterService.getLoreFigures().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(figures => {
+    this.lore$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(figures => {
       this.loreFigures = figures;
       this.updateDisplayedCollection();
     });
     this.route.queryParamMap.pipe(
       switchMap(params => {
-        const collection: CharacterCollection = params.get('drawer') === 'true' ? 'drawer' : params.get('lore') === 'true' ? 'lore' : 'characters';
+        const collection = peopleCollection(params);
         return combineLatest([this.characterFilters.filters$(collection), this.characterFilters.context$(collection)]).pipe(
           map(([filters, context]) => ({ params, collection, filters, context })),
         );
@@ -367,8 +393,6 @@ export class CharacterListComponent implements OnInit {
     this.syncCacheFromService();
     void this.loadThumbnailDataUrls(this.allCharacters);
   }
-
-  setDrawerMode(drawerMode: boolean): void { this.setCollection(drawerMode ? 'drawer' : 'characters'); }
 
   setCollection(collection: CharacterCollection): void {
     if (this.collection === collection) return;
@@ -539,7 +563,7 @@ export class CharacterListComponent implements OnInit {
     if (isBlockingDialogOpen()) {
       return;
     }
-    if (event.key === 'Escape' && this.filtersOverlayOpen && !event.defaultPrevented) {
+    if (event.key === 'Escape' && this.navigationLayout.layout === 'classic' && this.filtersOverlayOpen && !event.defaultPrevented) {
       event.preventDefault();
       this.closeFiltersOverlay();
       return;
@@ -806,7 +830,8 @@ export class CharacterListComponent implements OnInit {
 
   /** Whether the filter panel is showing, in either layout. */
   get filtersVisible(): boolean {
-    return this.narrowFilters ? this.filtersOverlayOpen : this.filtersSidebarOpen;
+    return this.navigationLayout.layout === 'classic' &&
+      (this.narrowFilters ? this.filtersOverlayOpen : this.filtersSidebarOpen);
   }
 
   /** Number of filters narrowing the list (search, hidden categories, tags, cast, House, book, PoV, pictures). */

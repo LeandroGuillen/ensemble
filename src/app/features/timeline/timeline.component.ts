@@ -1,3 +1,4 @@
+import { ViewTabDirective, ViewTabsComponent } from '../../shared/view-tabs/view-tabs.component';
 import { AsyncPipe } from '@angular/common';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
@@ -14,14 +15,14 @@ export type TimelineView = 'chronicle' | 'lifelines';
 /** Timeline page: the Chronicle (world history) and Lifelines (everyone's life on one chart). */
 @Component({
   selector: 'app-timeline',
-  imports: [AsyncPipe, RouterLink, PageHeaderComponent, ChronicleViewComponent, LifelinesViewComponent],
+  imports: [ViewTabsComponent, ViewTabDirective, AsyncPipe, RouterLink, PageHeaderComponent, ChronicleViewComponent, LifelinesViewComponent],
   template: `
     <div class="timeline-page">
       <app-page-header title="Timeline">
-        <div pageHeaderSuffix class="view-toggle view-toggle-text" role="tablist" aria-label="Timeline view">
-          <button type="button" class="toggle-option" [class.active]="view === 'chronicle'" role="tab" [attr.aria-selected]="view === 'chronicle'" (click)="setView('chronicle')">Chronicle</button>
-          <button type="button" class="toggle-option" [class.active]="view === 'lifelines'" role="tab" [attr.aria-selected]="view === 'lifelines'" (click)="setView('lifelines')">Lifelines</button>
-        </div>
+        <app-view-tabs pageHeaderTabs label="Timeline view">
+          <button type="button" [appViewTab]="view === 'chronicle'" (click)="setView('chronicle')">Chronicle</button>
+          <button type="button" [appViewTab]="view === 'lifelines'" (click)="setView('lifelines')">Lifelines</button>
+        </app-view-tabs>
         <div class="page-actions">
           <a class="calendar-link" routerLink="/settings" [queryParams]="{ section: 'timeline' }" title="Calendar and chronicle file settings">
             <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#settings" /></svg>

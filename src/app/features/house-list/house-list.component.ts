@@ -1,3 +1,4 @@
+import { ViewTabDirective, ViewTabsComponent } from '../../shared/view-tabs/view-tabs.component';
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { RecordSelectionService } from '../../core/services/record-selection.service';
@@ -27,7 +28,7 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 
 @Component({
   selector: 'app-house-list',
-  imports: [ProjectReadOnlyDirective, FormsModule, RouterLink, PageHeaderComponent, RecordLinkDirective],
+  imports: [ViewTabsComponent, ViewTabDirective, ProjectReadOnlyDirective, FormsModule, RouterLink, PageHeaderComponent, RecordLinkDirective],
   templateUrl: './house-list.component.html',
   styleUrls: ['./house-list.component.scss'],
 })

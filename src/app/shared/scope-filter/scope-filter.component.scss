@@ -1,7 +1,6 @@
 :host {
   display: flex;
   flex: none;
-  gap: var(--spacing-xs);
   margin-inline-start: auto;
 }
 
@@ -21,4 +20,9 @@
   display: grid;
   gap: var(--spacing-xs);
   margin: var(--spacing-sm);
+}
+
+.filter-trigger .filter-count {
+  inline-size: 5ch;
+  font-variant-numeric: tabular-nums;
 }

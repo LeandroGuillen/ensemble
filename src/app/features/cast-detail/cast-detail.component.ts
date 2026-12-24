@@ -1,3 +1,4 @@
+import { ViewTabDirective, ViewTabsComponent } from '../../shared/view-tabs/view-tabs.component';
 import { ProjectReadOnlyDirective } from '../../shared/project-read-only.directive';
 import { DestroyRef, inject, Component, OnInit, OnDestroy, ViewChild, NgZone, ChangeDetectorRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -32,7 +33,7 @@ import { deleteFailureMessage } from '../../core/trash/trash-record-id';
 
 @Component({
     selector: "app-cast-detail",
-    imports: [
+    imports: [ViewTabsComponent, ViewTabDirective,
     ProjectReadOnlyDirective,
     FormsModule,
     ReactiveFormsModule,

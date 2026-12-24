@@ -1,3 +1,5 @@
+import { ViewTabDirective, ViewTabsComponent } from '../../shared/view-tabs/view-tabs.component';
+import { NavigationLayoutService } from '../../core/services/navigation-layout.service';
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import {
   ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject,
@@ -5,7 +7,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Character } from '../../core/interfaces/character.interface';
 import { Project } from '../../core/interfaces/project.interface';
 import { CharacterService } from '../../core/services/character.service';
@@ -50,7 +52,7 @@ let nextCanvasId = 0;
 
 @Component({
   selector: 'app-hierarchies',
-  imports: [FormsModule, NgTemplateOutlet, CharacterPortraitCardComponent, ModalFrameComponent, PageHeaderComponent, ProjectReadOnlyDirective],
+  imports: [ViewTabsComponent, ViewTabDirective, RouterLink, FormsModule, NgTemplateOutlet, CharacterPortraitCardComponent, ModalFrameComponent, PageHeaderComponent, ProjectReadOnlyDirective],
   templateUrl: './hierarchies.component.html',
   styleUrl: './hierarchies.component.scss',
 })
@@ -65,6 +67,9 @@ export class HierarchiesComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly navigationLayout = inject(NavigationLayoutService);
+  bookId: string | null = null;
 
   readonly canvasId = `hierarchy-canvas-${++nextCanvasId}`;
   readonly headerWidth = TIER_HEADER_WIDTH;
@@ -183,6 +188,7 @@ export class HierarchiesComponent implements OnInit {
       this.applyRouteSelection();
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.bookId = params.get('book');
       this.wantedHierarchyId = params.get('id');
       this.applyRouteSelection();
     });

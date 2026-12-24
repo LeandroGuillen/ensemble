@@ -1,5 +1,5 @@
 <div class="plot-board-container" [class]="zoomClass">
-  <app-page-header [title]="pageTitle">
+  <app-page-header [shelfLabel]="true" [title]="pageTitle">
     @if (hasOpenFile && !isLoading) {
       <div class="page-actions">
         <div class="view-toggle view-toggle-text">

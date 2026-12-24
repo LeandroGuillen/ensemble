@@ -1,5 +1,5 @@
 <div class="world-map">
-  <header class="map-toolbar" aria-label="Map tools">
+  <header class="map-toolbar" [class.shelf-map-toolbar]="navigationLayout.layout === 'shelf'" aria-label="Map tools">
     <h1>Map</h1>
     <select id="active-map" class="form-control map-picker" aria-label="Current map" [ngModel]="activeMapId" [disabled]="!state || mapBusy || backgroundBusy || areaSaving" (ngModelChange)="switchMap($event)">
       @for (entry of maps; track entry.id) { <option [value]="entry.id">{{ entry.name }}</option> }

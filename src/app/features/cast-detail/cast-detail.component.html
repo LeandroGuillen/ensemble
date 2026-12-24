@@ -1,5 +1,5 @@
 <div class="cast-detail">
-  <app-page-header [title]="isNewCast ? 'New Cast' : (cast?.name || 'Cast')">
+  <app-page-header [shelfLabel]="true" [title]="isNewCast ? 'New Cast' : (cast?.name || 'Cast')">
     <a class="header-back-link" pageHeaderPrefix routerLink="/casts" aria-label="Back to Casts">
       <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#arrow-left" /></svg>
       <span>Casts</span>
@@ -11,10 +11,10 @@
       </button>
     </div>
     <div pageHeaderSuffix class="cast-editor-navigation">
-      <div class="view-toggle view-toggle-text" aria-label="Cast view">
-        <button class="toggle-option" type="button" [class.active]="view === 'members'" [attr.aria-current]="view === 'members' ? 'page' : null" (click)="switchView('members')" [disabled]="isSaving">Members</button>
-        <button class="toggle-option" type="button" [class.active]="view === 'pinboard'" [attr.aria-current]="view === 'pinboard' ? 'page' : null" (click)="switchView('pinboard')" [disabled]="isSaving || isNewCast">Pinboard</button>
-      </div>
+      <app-view-tabs label="Cast view">
+        <button type="button" [appViewTab]="view === 'members'" (click)="switchView('members')" [disabled]="isSaving">Members</button>
+        <button type="button" [appViewTab]="view === 'pinboard'" (click)="switchView('pinboard')" [disabled]="isSaving || isNewCast">Pinboard</button>
+      </app-view-tabs>
       <span class="cast-member-count">{{ getSelectedCharacters().length }} members</span>
     </div>
   </app-page-header>

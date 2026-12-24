@@ -1,3 +1,4 @@
+import { ViewTabDirective, ViewTabsComponent } from '../../shared/view-tabs/view-tabs.component';
 import { SagaZoomService } from '../../core/services/saga-zoom.service';
 import { AsyncPipe } from '@angular/common';
 import { RecordSelectionService } from '../../core/services/record-selection.service';
@@ -68,7 +69,7 @@ const SLIDE_IN_MS = 340;
  */
 @Component({
   selector: 'app-book-plan',
-  imports: [
+  imports: [ViewTabsComponent, ViewTabDirective,
     AsyncPipe,
     ChapterPeopleComponent,
     ProjectReadOnlyDirective,

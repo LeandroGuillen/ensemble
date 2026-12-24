@@ -22,7 +22,7 @@
       </span>
     }
   }
-  <app-scope-filter [hide]="url.split('?')[0].split('#')[0] === '/characters'" [bookId]="scope.kind === 'book' ? scope.bookId : null" />
+  <app-scope-filter [bookId]="scope.kind === 'book' ? scope.bookId : null" />
 </nav>
 
 <div #whatMenu id="scope-what-menu" popover="manual" class="scope-menu" role="menu" aria-label="Change page"
