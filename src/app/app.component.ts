@@ -3,6 +3,7 @@ import { SagaMapComponent } from './shared/saga-map/saga-map.component';
 import { SagaZoomService } from './core/services/saga-zoom.service';
 import { RecordSelectionService } from './core/services/record-selection.service';
 import { PageTopService } from './shared/page-header/page-top.directive';
+import { EmptyClickDirective } from './shared/record-panel/empty-click.directive';
 import { RecordPanelComponent } from './shared/record-panel/record-panel.component';
 import { SagaStripComponent } from './shared/saga-strip/saga-strip.component';
 import { ScopeTabsComponent } from './shared/scope-tabs/scope-tabs.component';
@@ -48,7 +49,7 @@ import { PendingEditsService } from "./core/services/pending-edits.service";
 
 @Component({
     selector: "app-root",
-    imports: [FilterDockComponent, BookEditDialogComponent, SagaMapComponent, RecordPanelComponent, SagaStripComponent, ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
+    imports: [EmptyClickDirective, FilterDockComponent, BookEditDialogComponent, SagaMapComponent, RecordPanelComponent, SagaStripComponent, ScopeTabsComponent, TextSearchComponent, RouterOutlet, CommandPaletteComponent, SidebarComponent, NotificationComponent, ConfirmationDialogComponent, KeyboardShortcutsDialogComponent],
     templateUrl: "./app.component.html",
     styleUrls: ["./app.component.scss"]
 })

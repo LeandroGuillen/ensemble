@@ -74,7 +74,8 @@ narrower than 1100 pixels have no room for it, so there it opens from the button
 Click a person or House card to open its side panel. The panel stays open as
 you switch tabs and books. Use the arrows to step through the current list or
 **Full page** to open the record for editing. Double-click a card or use its keyboard edit action to open the edit page. Press Escape to close the panel when
-focus is outside the editor and other controls using that key.
+focus is outside the editor and other controls using that key, or click an empty
+space between or below the cards.
 
 On a book plan, click a name beneath the open chapter’s heading to see that
 person’s details. Use **+n** to reveal additional names.
