@@ -1,5 +1,16 @@
 <nav class="scope-tabs" aria-label="Scope navigation" [style.--scope-color]="color">
-  <span class="scope-name" [title]="scopeName">{{ scopeName }}</span>
+  <div class="scope-sentence" [title]="sentenceText">
+    @if (activeWord) {
+      <button #whatButton type="button" class="sentence-word"
+        aria-haspopup="menu" [attr.aria-expanded]="openMenu === 'what'" aria-controls="scope-what-menu"
+        (click)="toggleMenu('what', $event)">{{ activeWord }}</button>
+      @if (showFiltered) {<span class="sentence-suffix">, filtered</span>}
+      <span class="sentence-join">{{ ' ' + joinWord + ' ' }}</span>
+    }
+    <button #whereButton type="button" class="sentence-word"
+      aria-haspopup="menu" [attr.aria-expanded]="openMenu === 'where'" aria-controls="scope-where-menu"
+      [title]="whereWord" (click)="toggleMenu('where', $event)">{{ whereWord }}</button>
+  </div>
   @for (tab of tabs; track tab.id) {
     <a class="scope-tab" [class.divider]="tab.dividerBefore" [class.active]="active === tab.id"
        [routerLink]="tab.commands || tab.path" [queryParams]="tab.queryParams || {}" [attr.aria-current]="active === tab.id ? 'page' : null">{{ tab.label }}</a>
@@ -12,3 +23,39 @@
     }
   }
 </nav>
+
+<div #whatMenu id="scope-what-menu" popover="manual" class="scope-menu" role="menu" aria-label="Change page"
+  [style.left.px]="menuPosition.left" [style.top.px]="menuPosition.top"
+  (click)="$event.stopPropagation()" (keydown)="onMenuKeydown($event, 'what')">
+  @for (tab of tabs; track tab.id) {
+    <button type="button" role="menuitemradio" class="scope-menu-item" [class.selected]="active === tab.id"
+      [attr.aria-checked]="active === tab.id" (click)="openTab(tab)">{{ tab.label }}</button>
+  }
+</div>
+
+<div #whereMenu id="scope-where-menu" popover="manual" class="scope-menu" role="menu" aria-label="Change scope"
+  [style.left.px]="menuPosition.left" [style.top.px]="menuPosition.top"
+  (click)="$event.stopPropagation()" (keydown)="onMenuKeydown($event, 'where')">
+  <button type="button" role="menuitemradio" class="scope-menu-item" [class.selected]="scope.kind === 'world'"
+    [attr.aria-checked]="scope.kind === 'world'" (click)="selectWorld()">The World</button>
+  @if (showBookSearch) {
+    <div class="scope-menu-search">
+      <input #bookSearch type="search" placeholder="Find a book" aria-label="Find a book"
+        [value]="bookQuery" (input)="onBookSearch($event)" />
+    </div>
+  }
+  @for (group of filteredGroups; track group.id) {
+    @if (group.label) {<div class="scope-menu-heading" role="presentation">{{ group.label }}</div>}
+    @for (entry of group.books; track entry.book.id) {
+      <button type="button" role="menuitemradio" class="scope-menu-item scope-menu-book"
+        [class.selected]="scope.kind === 'book' && scope.bookId === entry.book.id"
+        [attr.aria-checked]="scope.kind === 'book' && scope.bookId === entry.book.id"
+        [style.--book-color]="entry.book.color || 'var(--color-accent-primary)'"
+        (click)="selectBook(entry.book.id)">
+        <span class="scope-menu-book-color" aria-hidden="true"></span>
+        <span class="scope-menu-book-label">{{ bookTitle(entry.book) }}</span>
+      </button>
+    }
+  }
+  @if (showBookSearch && !filteredGroups.length) {<div class="scope-menu-empty">No books found</div>}
+</div>
