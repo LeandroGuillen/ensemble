@@ -130,7 +130,7 @@
               [options]="getBookToggleOptions()"
               [selectedValue]="selectedBook"
               [emptyLabel]="'All'"
-              (valueChange)="onBookSelectionChange($event)"
+              (valueChange)="bookChange.emit($event)"
             ></app-category-toggle>
           </div>
           @if (allowPov) {

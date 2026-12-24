@@ -7,26 +7,27 @@ import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, inject, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CharacterFilterPreset, CharacterFilters } from '../../core/interfaces/project.interface';
-import { PendingEditsService } from '../../core/services/pending-edits.service';
+import {
+  CharacterCollection, CharacterFilterService, CharacterPresetEditResult,
+} from '../../core/services/character-filter.service';
 import { House } from '../../core/interfaces/house.interface';
-import { HouseService } from '../../core/services/house.service';
 import { CharacterDuplicateService } from '../../core/services/character-duplicate.service';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable } from 'rxjs';
+import { combineLatest, map, Observable, switchMap } from 'rxjs';
 import { Book, Cast, Category, Character, CharacterFormData, CharacterStyle, Project, Tag } from '../../core/interfaces';
-import { CastService, CharacterEditDialogService, CharacterService, LoggingService, MetadataService, NotificationService, ProjectService } from '../../core/services';
+import { CharacterEditDialogService, CharacterService, LoggingService, MetadataService, NotificationService, ProjectService } from '../../core/services';
 import { MetadataHelperService, UNCATEGORIZED_CATEGORY_ID } from '../../core/services/metadata-helper.service';
 import { ModalService } from '../../core/services/modal.service';
 import { CharacterViewMode, PreferencesService } from '../../core/services/preferences.service';
-import { PromptService } from '../../core/services/prompt.service';
 import {
-  isEffectiveCategoryEnabled,
   resolveEffectiveCategory,
   resolveEffectiveTags,
 } from '../../core/utils/character-category.utils';
-import { generateId } from '../../core/utils/id.utils';
-import { aliasesMatchSearch } from '../../core/utils/character-alias.utils';
+import {
+  activeFilterCount, characterPovIds, filterCharacters, resolveCharacterFilterPreset, validCharacterFilterBook,
+} from '../../core/utils/character-filter.utils';
+import { NAVIGATION_SCOPE_PARAM } from '../../core/utils/navigation-scope.utils';
 import { getCharacterDisplayName } from '../../core/utils/character-display.utils';
 import {
   isBlockingDialogOpen,
@@ -35,7 +36,6 @@ import {
   plainLetterKey,
   isInteractiveKeyboardTarget,
 } from '../../core/utils/list-keyboard.utils';
-import { resolveThumbnailForBookStyle } from '../../core/utils/thumbnail.utils';
 import { getBookDisplayName, getBookSpineLabel } from '../../core/utils/book-display.utils';
 import { resolvePinnedBooks } from '../../core/services/pinned-books.service';
 import { deleteFailureMessage } from '../../core/trash/trash-record-id';
@@ -103,7 +103,6 @@ export class CharacterListComponent implements OnInit {
   }
 
   private readonly toasts = inject(NotificationService);
-  private readonly pendingEdits = inject(PendingEditsService);
   /** The last load failed: hide the (empty) list; the toast offers Retry. */
   loadFailed = false;
   @ViewChild('scrollableContent', { static: false })
@@ -137,7 +136,7 @@ export class CharacterListComponent implements OnInit {
   /** '' = all, 'with' / 'without' = has / lacks a linked prompt file. */
   selectedPromptFilter: '' | 'with' | 'without' = '';
   /** IDs of characters linked from at least one prompt file. */
-  private promptLinkedIds = new Set<string>();
+  private promptLinkedIds: ReadonlySet<string> = new Set<string>();
   povOnly = false;
   /** Character IDs that should show a PoV badge under current book context. */
   povCharacterIdSet = new Set<string>();
@@ -152,11 +151,13 @@ export class CharacterListComponent implements OnInit {
   draftCharacters: Character[] = [];
   loreFigures: Character[] = [];
   filteredCharacters: Character[] = [];
-  collection: 'characters' | 'lore' | 'drawer' = 'characters';
+  collection: CharacterCollection = 'characters';
   get drawerMode(): boolean { return this.collection === 'drawer'; }
   get loreMode(): boolean { return this.collection === 'lore'; }
   private collectionInitialized = false;
-  private filterProjectPath: string | undefined;
+  private bookParamPresent = false;
+  private displayedProjectPath: string | undefined;
+  private displayedSavedFilters: CharacterFilters | undefined;
   selectedPresetId = '';
   presetName = '';
   savingPresets = false;
@@ -199,12 +200,10 @@ export class CharacterListComponent implements OnInit {
     private router: Router,
     private projectService: ProjectService,
     private metadataService: MetadataService,
-    private castService: CastService,
-    private houseService: HouseService,
+    private characterFilters: CharacterFilterService,
     public metadataHelper: MetadataHelperService,
     private modalService: ModalService,
     private preferences: PreferencesService,
-    private promptService: PromptService,
     private characterEditDialog: CharacterEditDialogService,
     private cdr: ChangeDetectorRef,
     private logger: LoggingService,
@@ -224,12 +223,6 @@ export class CharacterListComponent implements OnInit {
       const el = this.scrollableContentRef?.nativeElement;
       if (el) this.scrollState.positions.set(this.scrollStateKey(), this.restoringScroll ?? el.scrollTop);
     });
-    this.houseService.houses$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(houses => {
-      this.houses = houses;
-      if (this.selectedHouse && !houses.some(house => house.id === this.selectedHouse)) this.selectedHouse = "";
-      this.applyFilters();
-    });
-
     const savedSidebarState = localStorage.getItem('characterFiltersSidebarOpen');
     if (savedSidebarState !== null) {
       this.filtersSidebarOpen = savedSidebarState === 'true';
@@ -272,106 +265,16 @@ export class CharacterListComponent implements OnInit {
     // Load saved gallery thumbnail size preference
     this.galleryThumbnailSize = this.preferences.getGalleryThumbnailSize();
 
-    // Load filter expanded state from project settings (not localStorage)
-    // This will be loaded after project is loaded in the subscription below
-
-    // Load saved filter preferences
-    const savedSearchTerm = localStorage.getItem('characterSearchTerm');
-    if (savedSearchTerm) {
-      this.searchTerm = savedSearchTerm;
-    }
-    const savedDisabledCategories = localStorage.getItem('characterDisabledCategories');
-    if (savedDisabledCategories) {
-      try {
-        const parsed: unknown = JSON.parse(savedDisabledCategories);
-        this.disabledCategoryIds = Array.isArray(parsed)
-          ? parsed.filter((id): id is string => typeof id === 'string')
-          : [];
-      } catch (error) {
-        console.warn('Failed to parse saved disabled categories:', error);
-        this.disabledCategoryIds = [];
-      }
-    }
-    // The former category filter was single-select and is not compatible with
-    // category visibility. Start the new inclusive filter with every category on.
-    localStorage.removeItem('characterSelectedCategory');
-    const savedSelectedTags = localStorage.getItem('characterSelectedTags');
-    if (savedSelectedTags) {
-      try {
-        this.selectedTags = JSON.parse(savedSelectedTags);
-      } catch (error) {
-        console.warn('Failed to parse saved selected tags:', error);
-        this.selectedTags = [];
-      }
-    }
-    const savedSelectedCast = localStorage.getItem('characterSelectedCast');
-    if (savedSelectedCast) {
-      this.selectedCast = savedSelectedCast;
-    }
-    const savedSelectedBook = localStorage.getItem('characterSelectedBook');
-    if (savedSelectedBook) {
-      this.selectedBook = savedSelectedBook;
-    }
-    const savedPictureFilter = localStorage.getItem('characterPictureFilter');
-    if (savedPictureFilter === 'with' || savedPictureFilter === 'without') {
-      this.selectedPictureFilter = savedPictureFilter;
-    }
-    const savedPovOnly = localStorage.getItem('characterPovOnly');
-    if (savedPovOnly === 'true') {
-      this.povOnly = true;
-    }
-
-    // Subscribe to project changes
-    this.projectService.currentProject$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((project) => {
-      if (this.currentProject?.path !== project?.path) {
-        this.selectPreset('');
-      }
+    this.projectService.currentProject$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(project => {
+      if (this.currentProject?.path !== project?.path) this.selectPreset('');
       this.currentProject = project;
       this.currentBook = resolvePinnedBooks(project)[0] ?? null;
-      const projectChanged = this.collectionInitialized && this.filterProjectPath !== project?.path;
-      this.filterProjectPath = project?.path;
-      this.categories = this.projectService.getCategories();
-      const categoryIds = new Set(this.categories.map((category) => category.id));
-      this.disabledCategoryIds = this.disabledCategoryIds.filter((id) => categoryIds.has(id));
-      this.enabledCategoryIds = this.categories
-        .filter((category) => !this.disabledCategoryIds.includes(category.id))
-        .map((category) => category.id);
-      if (projectChanged) this.restoreCollectionFilters();
-      this.tags = this.projectService.getTags();
-      this.casts = this.metadataService.getCasts();
-      this.books = this.metadataService.getBooks();
-      this.recomputePovBadgeState();
-      this.recomputeGroups();
-      this.updateCategoryDropListIds();
-
       if (project) {
-        // The cast index (casts.json) loads asynchronously per project; make sure
-        // it is loaded and stay in sync so cast grouping shows without visiting Casts first.
-        this.castService.loadCasts(project.path);
-        void this.houseService.loadHouses().catch(error => this.logger.error("Failed to load houses", error));
-
-        // Load filter expanded state from project settings
         this.filterExpanded = project.metadata.lastSession?.lastCharacterListFilterExpanded ?? false;
         this.characterStyles = this.projectService.getCharacterStyles();
-        const savedStyle = this.projectService.getLastCharacterListStyle();
-        const defaultStyle = this.projectService.getDefaultCharacterStyle();
-        this.selectedCharacterStyle =
-          (savedStyle && this.characterStyles.some((s) => s.id === savedStyle)
-            ? savedStyle
-            : defaultStyle) || this.characterStyles[0]?.id || '';
-        this.loadCharacters();
-
+        void this.loadCharacters();
       }
     });
-
-    // Reactive cast index (casts.json also changes on external edits / Cast list edits)
-    this.castService.casts$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((casts) => {
-        this.casts = casts;
-        this.recomputeGroups();
-        this.cdr.markForCheck();
-      });
 
     // Subscribe to character changes and apply filters
     this.characters$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((characters) => {
@@ -383,26 +286,52 @@ export class CharacterListComponent implements OnInit {
       this.draftCharacters = drafts;
       this.updateDisplayedCollection();
     });
-    this.promptService.prompts$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(files => {
-      this.promptLinkedIds = new Set(files.flatMap(file => file.characters));
-      if (this.selectedPromptFilter && this.collectionInitialized) this.applyFilters();
-    });
-    void this.promptService.ensureLoaded();
     this.characterService.getLoreFigures().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(figures => {
       this.loreFigures = figures;
       this.updateDisplayedCollection();
     });
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
-      const next = params.get('drawer') === 'true' ? 'drawer' : params.get('lore') === 'true' ? 'lore' : 'characters';
-      if (this.collectionInitialized && next === this.collection) return;
-      if (this.collectionInitialized) this.saveCollectionFilters();
-      this.collection = next;
-      this.restoreCollectionFilters();
-      // The Prompts page links here with ?view=prompts.
-      if (params.get('view') === 'prompts') this.viewMode = 'prompts';
+    this.route.queryParamMap.pipe(
+      switchMap(params => {
+        const collection: CharacterCollection = params.get('drawer') === 'true' ? 'drawer' : params.get('lore') === 'true' ? 'lore' : 'characters';
+        return combineLatest([this.characterFilters.filters$(collection), this.characterFilters.context$(collection)]).pipe(
+          map(([filters, context]) => ({ params, collection, filters, context })),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({ params, collection, filters, context }) => {
+      const collectionChanged = !this.collectionInitialized || collection !== this.collection;
+      const projectChanged = this.displayedProjectPath !== this.currentProject?.path;
+      const styleChanged = context.activeStyle !== this.selectedCharacterStyle;
+      const filtersChanged = filters !== this.displayedSavedFilters;
+      const castChanged = this.casts !== context.casts;
+      const houseChanged = this.houses !== context.houses;
+      const promptFilterChanged = !!filters.selectedPromptFilter && this.promptLinkedIds !== context.promptLinkedIds;
+      const metadataChanged = this.categories !== context.categories || this.tags !== context.tags || this.books !== context.books;
+      this.displayedSavedFilters = filters;
+      this.displayedProjectPath = this.currentProject?.path;
+      this.collection = collection;
       this.collectionInitialized = true;
-      this.filterProjectPath = this.currentProject?.path;
-      this.updateDisplayedCollection();
+      this.bookParamPresent = params.has(NAVIGATION_SCOPE_PARAM);
+      if (collectionChanged && params.get('view') === 'prompts') this.viewMode = 'prompts';
+      this.categories = context.categories;
+      this.tags = context.tags;
+      this.casts = context.casts;
+      this.houses = context.houses;
+      this.books = context.books;
+      this.promptLinkedIds = context.promptLinkedIds;
+      this.selectedCharacterStyle = context.activeStyle;
+      const book = validCharacterFilterBook(params.get(NAVIGATION_SCOPE_PARAM), this.books);
+      const effectiveFilters = book ? { ...filters, selectedBook: book } : filters;
+      const bookChanged = effectiveFilters.selectedBook !== this.selectedBook;
+      this.restoreCollectionFilters(effectiveFilters);
+      if (collectionChanged || projectChanged) this.updateDisplayedCollection();
+      else if (bookChanged || styleChanged) this.refreshBookFilters();
+      else if (filtersChanged || houseChanged || promptFilterChanged || metadataChanged || (castChanged && filters.selectedCast)) {
+        this.applyFilters(filtersChanged || houseChanged || promptFilterChanged);
+      } else if (castChanged) {
+        this.recomputeGroups();
+      }
+      this.cdr.markForCheck();
     });
   }
 
@@ -418,7 +347,7 @@ export class CharacterListComponent implements OnInit {
 
   setDrawerMode(drawerMode: boolean): void { this.setCollection(drawerMode ? 'drawer' : 'characters'); }
 
-  setCollection(collection: 'characters' | 'lore' | 'drawer'): void {
+  setCollection(collection: CharacterCollection): void {
     if (this.collection === collection) return;
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -427,15 +356,11 @@ export class CharacterListComponent implements OnInit {
     });
   }
 
-  private get collectionFilterKey(): string {
-    return `characterCollectionFilters:${this.currentProject?.path || ''}:${this.collection}`;
-  }
-
   private captureFilters(): CharacterFilters {
     return {
       searchTerm: this.searchTerm,
-      disabledCategoryIds: [...this.disabledCategoryIds],
-      selectedTags: [...this.selectedTags],
+      disabledCategoryIds: this.disabledCategoryIds,
+      selectedTags: this.selectedTags,
       selectedCast: this.selectedCast,
       selectedHouse: this.selectedHouse,
       selectedBook: this.selectedBook,
@@ -445,42 +370,7 @@ export class CharacterListComponent implements OnInit {
     };
   }
 
-  // View preferences are shared through PreferencesService; only filters belong to a collection.
-  private saveCollectionFilters(): void {
-    if (!this.collectionInitialized || !this.currentProject) return;
-    localStorage.setItem(this.collectionFilterKey, JSON.stringify(this.captureFilters()));
-  }
-
-  private restoreCollectionFilters(): void {
-    const saved = localStorage.getItem(this.collectionFilterKey);
-    // Preserve old Characters preferences on the first visit; new collections start unfiltered.
-    if (!saved && !this.collectionInitialized && this.collection === 'characters') return;
-    let raw: Record<string, unknown> = {};
-    try { if (saved) raw = JSON.parse(saved) || {}; } catch { /* Reset invalid preferences. */ }
-    this.setFilters(this.readFilters(raw));
-    this.recomputePovBadgeState();
-  }
-
-  private readFilters(raw: Partial<Record<keyof CharacterFilters, unknown>>): CharacterFilters {
-    const strings = (value: unknown): string[] =>
-      Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
-    const text = (value: unknown): string => typeof value === 'string' ? value : '';
-    const presence = (value: unknown): '' | 'with' | 'without' =>
-      value === 'with' || value === 'without' ? value : '';
-    return {
-      searchTerm: text(raw.searchTerm),
-      disabledCategoryIds: strings(raw.disabledCategoryIds),
-      selectedTags: strings(raw.selectedTags),
-      selectedCast: text(raw.selectedCast),
-      selectedHouse: text(raw.selectedHouse),
-      selectedBook: text(raw.selectedBook),
-      selectedPictureFilter: presence(raw.selectedPictureFilter),
-      selectedPromptFilter: presence(raw.selectedPromptFilter),
-      povOnly: raw.povOnly === true,
-    };
-  }
-
-  private setFilters(filters: CharacterFilters): void {
+  private restoreCollectionFilters(filters: CharacterFilters): void {
     this.searchTerm = filters.searchTerm;
     this.disabledCategoryIds = filters.disabledCategoryIds.filter(id => this.categories.some(category => category.id === id));
     this.enabledCategoryIds = this.categories.filter(category => !this.disabledCategoryIds.includes(category.id)).map(category => category.id);
@@ -491,6 +381,7 @@ export class CharacterListComponent implements OnInit {
     this.selectedPictureFilter = filters.selectedPictureFilter;
     this.selectedPromptFilter = filters.selectedPromptFilter;
     this.povOnly = !this.drawerMode && filters.povOnly;
+    this.recomputePovBadgeState();
   }
 
   selectPreset(id: string): void {
@@ -502,62 +393,20 @@ export class CharacterListComponent implements OnInit {
   applyPreset(): void {
     const preset = this.selectedPreset;
     if (!preset || this.collection !== 'characters') return;
-    const filters = this.readFilters(preset.filters ?? {});
-    const missing: string[] = [];
-    const available = (kind: string, ids: string[], options: { id: string }[]): string[] =>
-      ids.filter(id => {
-        if (options.some(option => option.id === id)) return true;
-        missing.push(`${kind} "${preset.criterionLabels?.[`${kind}:${id}`] || id}"`);
-        return false;
-      });
-
-    filters.disabledCategoryIds = available('Category', filters.disabledCategoryIds, this.categories);
-    filters.selectedTags = available('Tag', filters.selectedTags, this.tags);
-    if (filters.selectedBook) filters.selectedBook = available('Book', [filters.selectedBook], this.books)[0] ?? '';
-    if (filters.selectedCast) filters.selectedCast = available('Cast', [filters.selectedCast], this.casts)[0] ?? '';
-    if (filters.selectedHouse) filters.selectedHouse = available('House', [filters.selectedHouse], this.houses)[0] ?? '';
-    const hasCriteria = filters.searchTerm.trim() || filters.disabledCategoryIds.length || filters.selectedTags.length ||
-      filters.selectedBook || filters.selectedCast || filters.selectedHouse || filters.selectedPictureFilter ||
-      filters.selectedPromptFilter || filters.povOnly;
-    this.presetNotice = missing.length ? `Missing criteria: ${missing.join(', ')}.` : '';
-    if (missing.length && !hasCriteria) {
-      this.presetNotice += ' Current filters were kept.';
-      return;
-    }
-
-    this.setFilters(filters);
-    this.refreshBookFilters();
+    const { filters, notice } = resolveCharacterFilterPreset(preset, this);
+    this.presetNotice = notice;
+    if (!filters) return;
+    if (this.bookParamPresent) filters.selectedBook = this.characterFilters.get(this.collection).selectedBook;
+    this.characterFilters.set(this.collection, filters);
   }
 
   async savePreset(): Promise<void> {
-    const name = this.getPresetName();
-    if (!name || !this.activeFilterCount) return;
-    const filters = this.captureFilters();
-    const references: [string, string[], { id: string; name: string }[]][] = [
-      ['Category', filters.disabledCategoryIds, this.categories],
-      ['Tag', filters.selectedTags, this.tags],
-      ['Book', [filters.selectedBook], this.books],
-      ['Cast', [filters.selectedCast], this.casts],
-      ['House', [filters.selectedHouse], this.houses],
-    ];
-    const criterionLabels: Record<string, string> = {};
-    for (const [kind, ids, options] of references) {
-      for (const option of options) {
-        if (ids.includes(option.id)) criterionLabels[`${kind}:${option.id}`] = option.name;
-      }
-    }
-    const preset = { id: generateId(), name, filters, criterionLabels };
-    await this.persistPresets([...this.savedFilters, preset], preset.id);
+    await this.editPresets(() => this.characterFilters.savePreset(this.presetName, this.captureFilters(), this));
   }
 
   async renamePreset(): Promise<void> {
-    const preset = this.selectedPreset;
-    const name = this.getPresetName(preset?.id);
-    if (!preset || !name || name === preset.name) return;
-    await this.persistPresets(
-      this.savedFilters.map(item => item.id === preset.id ? { ...item, name } : item),
-      preset.id,
-    );
+    if (!this.selectedPreset) return;
+    await this.editPresets(() => this.characterFilters.renamePreset(this.selectedPresetId, this.presetName));
   }
 
   async deletePreset(): Promise<void> {
@@ -568,29 +417,19 @@ export class CharacterListComponent implements OnInit {
       confirmText: 'Delete', danger: true,
     });
     if (!confirmed || this.currentProject?.path !== projectPath) return;
-    await this.persistPresets(this.savedFilters.filter(item => item.id !== preset.id), '');
+    await this.editPresets(() => this.characterFilters.deletePreset(preset.id));
   }
 
-  private getPresetName(exceptId?: string): string {
-    const name = this.presetName.trim();
-    if (!name) return '';
-    if (this.savedFilters.some(preset => preset.id !== exceptId && preset.name.toLowerCase() === name.toLowerCase())) {
-      this.presetNotice = 'A saved filter already uses that name.';
-      return '';
-    }
-    return name;
-  }
-
-  private async persistPresets(presets: CharacterFilterPreset[], selection: string): Promise<void> {
+  private async editPresets(edit: () => Promise<CharacterPresetEditResult>): Promise<void> {
     const project = this.currentProject;
     if (!project || project.readOnly || this.savingPresets || this.collection !== 'characters') return;
     this.savingPresets = true;
     this.presetNotice = '';
     try {
-      const save = this.projectService.updateMetadata({ characterFilterPresets: presets });
-      this.pendingEdits.track(save);
-      await save;
-      if (this.currentProject?.path === project.path) this.selectPreset(selection);
+      const { selection, notice } = await edit();
+      if (this.currentProject?.path !== project.path) return;
+      if (selection !== undefined) this.selectPreset(selection);
+      if (notice) this.presetNotice = notice;
     } catch (error) {
       this.toasts.showError(`Failed to save filters: ${error}`);
     } finally {
@@ -861,34 +700,22 @@ export class CharacterListComponent implements OnInit {
   }
 
   onSearchChange(): void {
-    // Save search term to localStorage
-    this.preferences.setSearchTerm(this.searchTerm);
-    // Apply filters immediately when search term changes
-    this.applyFilters();
+    this.characterFilters.patch(this.collection, { searchTerm: this.searchTerm });
   }
 
   onCategoriesSelectionChange(enabledIds: string[]): void {
-    this.enabledCategoryIds = enabledIds;
-    this.disabledCategoryIds = this.categories
-      .filter((category) => !enabledIds.includes(category.id))
-      .map((category) => category.id);
-    if (this.disabledCategoryIds.length > 0) {
-      localStorage.setItem(
-        'characterDisabledCategories',
-        JSON.stringify(this.disabledCategoryIds)
-      );
-    } else {
-      localStorage.removeItem('characterDisabledCategories');
-    }
-    this.applyFilters();
+    const disabledCategoryIds = this.categories
+      .filter(category => !enabledIds.includes(category.id))
+      .map(category => category.id);
+    this.characterFilters.patch(this.collection, { disabledCategoryIds });
   }
 
-  onHouseChange(houseId: string): void { this.selectedHouse = houseId; this.applyFilters(); }
+  onHouseChange(selectedHouse: string): void {
+    this.characterFilters.patch(this.collection, { selectedHouse });
+  }
 
   onCastChange(): void {
-    // Save selected cast to localStorage
-    localStorage.setItem('characterSelectedCast', this.selectedCast);
-    this.applyFilters();
+    this.characterFilters.patch(this.collection, { selectedCast: this.selectedCast });
   }
 
   /** True while the list shows only the sidebar's current (first pinned) book. */
@@ -908,44 +735,38 @@ export class CharacterListComponent implements OnInit {
   /** Quick filter: same Book filter as the Filters panel, set to the current book. */
   toggleCurrentBookFilter(): void {
     if (!this.currentBook) return;
-    this.selectedBook = this.currentBookFilterOn ? '' : this.currentBook.id;
-    this.onBookChange();
+    this.onBookChange(this.currentBookFilterOn ? '' : this.currentBook.id);
   }
 
-  onBookChange(): void {
-    // Save selected book to localStorage
-    localStorage.setItem('characterSelectedBook', this.selectedBook);
-    this.refreshBookFilters();
+  onBookChange(selectedBook: string): void {
+    if (this.bookParamPresent) this.navigateToBookFilter(selectedBook);
+    else this.characterFilters.patch(this.collection, { selectedBook });
+  }
+
+  private navigateToBookFilter(book: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [NAVIGATION_SCOPE_PARAM]: book || null },
+      queryParamsHandling: 'merge', replaceUrl: true,
+    });
   }
 
   private refreshBookFilters(): void {
-    this.recomputePovBadgeState();
     this.syncCacheFromService();
     void this.loadThumbnailDataUrls(this.allCharacters);
     this.applyFilters();
   }
 
   onPictureFilterChange(): void {
-    if (this.selectedPictureFilter) {
-      localStorage.setItem('characterPictureFilter', this.selectedPictureFilter);
-    } else {
-      localStorage.removeItem('characterPictureFilter');
-    }
-    this.applyFilters();
+    this.characterFilters.patch(this.collection, { selectedPictureFilter: this.selectedPictureFilter });
   }
 
   onPromptFilterChange(): void {
-    this.applyFilters();
+    this.characterFilters.patch(this.collection, { selectedPromptFilter: this.selectedPromptFilter });
   }
 
   onPovOnlyChange(povOnly: boolean): void {
-    this.povOnly = povOnly;
-    if (povOnly) {
-      localStorage.setItem('characterPovOnly', 'true');
-    } else {
-      localStorage.removeItem('characterPovOnly');
-    }
-    this.applyFilters();
+    this.characterFilters.patch(this.collection, { povOnly });
   }
 
   /** Below this width the filter panel floats over the list instead of taking a column. */
@@ -961,17 +782,7 @@ export class CharacterListComponent implements OnInit {
 
   /** Number of filters narrowing the list (search, hidden categories, tags, cast, House, book, PoV, pictures). */
   get activeFilterCount(): number {
-    let n = 0;
-    if (this.searchTerm.trim()) n++;
-    if (this.enabledCategoryIds.length < this.categories.length) n++;
-    n += this.selectedTags.length;
-    if (this.selectedCast) n++;
-    if (this.selectedHouse) n++;
-    if (this.selectedBook) n++;
-    if (this.povOnly && !this.drawerMode) n++;
-    if (this.selectedPictureFilter) n++;
-    if (this.selectedPromptFilter) n++;
-    return n;
+    return activeFilterCount(this.captureFilters(), this.drawerMode);
   }
 
   get filterToggleLabel(): string {
@@ -1015,136 +826,34 @@ export class CharacterListComponent implements OnInit {
   }
 
   clearFilters(): void {
-    this.searchTerm = '';
-    this.enabledCategoryIds = this.categories.map((category) => category.id);
-    this.disabledCategoryIds = [];
-    this.selectedTags = [];
-    this.selectedCast = '';
-    this.selectedHouse = '';
-    this.selectedBook = '';
-    this.selectedPictureFilter = '';
-    this.selectedPromptFilter = '';
-    this.povOnly = false;
-    // Clear saved filter state
-    localStorage.removeItem('characterSearchTerm');
-    localStorage.removeItem('characterDisabledCategories');
-    localStorage.removeItem('characterSelectedTags');
-    localStorage.removeItem('characterSelectedCast');
-    localStorage.removeItem('characterSelectedBook');
-    localStorage.removeItem('characterPictureFilter');
-    localStorage.removeItem('characterPovOnly');
-    this.recomputePovBadgeState();
-    this.syncCacheFromService();
-    void this.loadThumbnailDataUrls(this.allCharacters);
-    this.applyFilters();
+    this.characterFilters.clear(this.collection, this.bookParamPresent);
+    if (this.bookParamPresent) this.navigateToBookFilter('');
   }
 
-  private applyFilters(): void {
-    this.saveCollectionFilters();
-    // Simply re-filter and sort the current character list
-    // No need to subscribe again - the subscription in ngOnInit handles updates
+  private applyFilters(resetSelection = true): void {
     this.filteredCharacters = this.filterAndSortCharacters(this.allCharacters);
     this.recomputeGroups();
     this.updateCategoryDropListIds();
-    // Reset selection when filters change
-    this.selectedCharacterIndex = -1;
+    if (resetSelection) this.selectedCharacterIndex = -1;
   }
 
   private filterAndSortCharacters(characters: Character[]): Character[] {
-    const filtered = this.filterCharacters(characters);
-    return this.sortCharacters(filtered);
+    return this.sortCharacters(this.filterCharacters(characters));
   }
 
   private filterCharacters(characters: Character[]): Character[] {
-    const knownCategoryIds = this.categories.map((category) => category.id);
-    return characters.filter((character) => {
-      // Search term filter - search names, a.k.a.'s, categories, tags, and books
-      if (this.searchTerm) {
-        const searchLower = this.searchTerm.toLowerCase();
-        const categoryName = this.metadataHelper
-          .getCategoryName(resolveEffectiveCategory(character, this.selectedBook))
-          .toLowerCase();
-        const tagNames = resolveEffectiveTags(character, this.selectedBook)
-          .map((tagId) => this.metadataHelper.getTagName(tagId).toLowerCase());
-        const bookNames = character.books.map((bookId) => this.metadataHelper.getBookName(bookId).toLowerCase());
-
-        const matchesSearch =
-          character.name.toLowerCase().includes(searchLower) ||
-          aliasesMatchSearch(character.aliases, searchLower) ||
-          categoryName.includes(searchLower) ||
-          tagNames.some((tagName) => tagName.includes(searchLower)) ||
-          bookNames.some((bookName) => bookName.includes(searchLower));
-
-        if (!matchesSearch) return false;
-      }
-
-      // Category visibility (uses effective category when a book is selected).
-      // Unknown categories stay visible so stale metadata cannot hide characters.
-      if (!isEffectiveCategoryEnabled(
-        character,
-        this.selectedBook,
-        knownCategoryIds,
-        this.enabledCategoryIds
-      )) {
-        return false;
-      }
-
-      // Tags filter - character must have ALL selected tags
-      if (this.selectedTags.length > 0) {
-        const effectiveTags = resolveEffectiveTags(character, this.selectedBook);
-        const hasAllSelectedTags = this.selectedTags.every((tagId) => effectiveTags.includes(tagId));
-        if (!hasAllSelectedTags) return false;
-      }
-
-      if (this.selectedHouse && !this.houses.find(house => house.id === this.selectedHouse)?.characterIds.includes(character.id)) return false;
-
-      // Cast filter - character must be in the selected cast
-      if (this.selectedCast) {
-        const cast = this.casts.find((c) => c.id === this.selectedCast);
-        if (cast && !cast.characterIds.includes(character.id)) {
-          return false;
-        }
-      }
-
-      // Book filter - character must be assigned to the selected book
-      // Skipped when PoV-only is on: the PoV list for that book is authoritative.
-      if (this.selectedBook && !this.povOnly) {
-        if (!character.books || !character.books.includes(this.selectedBook)) {
-          return false;
-        }
-      }
-
-      // PoV-only filter
-      if (this.povOnly && !this.drawerMode) {
-        if (!this.isCharacterPov(character.id)) {
-          return false;
-        }
-      }
-
-      // Picture filter — based on portrait for the active character style
-      if (this.selectedPictureFilter) {
-        const hasPicture = !!resolveThumbnailForBookStyle(
-          character.thumbnails,
-          character.bookThumbnails,
-          this.selectedBook,
-          this.selectedCharacterStyle
-        );
-        if (this.selectedPictureFilter === 'with' && !hasPicture) {
-          return false;
-        }
-        if (this.selectedPictureFilter === 'without' && hasPicture) {
-          return false;
-        }
-      }
-
-      if (this.selectedPromptFilter) {
-        const hasPrompt = this.promptLinkedIds.has(character.id);
-        if (this.selectedPromptFilter === 'with' ? !hasPrompt : hasPrompt) {
-          return false;
-        }
-      }
-
-      return true;
+    return filterCharacters(characters, this.captureFilters(), {
+      categories: this.categories,
+      tags: this.tags,
+      books: this.books,
+      casts: this.casts,
+      houses: this.houses,
+      categoryName: id => this.metadataHelper.getCategoryName(id),
+      tagName: id => this.metadataHelper.getTagName(id),
+      bookName: id => this.metadataHelper.getBookName(id),
+      activeStyle: this.selectedCharacterStyle,
+      drawerMode: this.drawerMode,
+      promptLinkedIds: this.promptLinkedIds,
     });
   }
 
@@ -1154,32 +863,14 @@ export class CharacterListComponent implements OnInit {
   }
 
   private recomputePovBadgeState(): void {
-    const ids = new Set<string>();
-    if (this.selectedBook) {
-      const book = this.books.find((b) => b.id === this.selectedBook);
-      for (const id of book?.povCharacterIds || []) {
-        ids.add(id);
-      }
-      this.povBadgeColor = book?.color || 'var(--color-accent-primary)';
-    } else {
-      for (const book of this.books) {
-        for (const id of book.povCharacterIds || []) {
-          ids.add(id);
-        }
-      }
-      this.povBadgeColor = 'var(--color-accent-primary)';
-    }
-    this.povCharacterIdSet = ids;
+    const book = this.books.find(item => item.id === this.selectedBook);
+    this.povBadgeColor = book?.color || 'var(--color-accent-primary)';
+    this.povCharacterIdSet = characterPovIds(this.books, this.selectedBook);
   }
 
-
-  onTagsSelectionChange(selectedIds: string[]): void {
-    this.selectedTags = selectedIds;
-    // Save selected tags to localStorage
-    localStorage.setItem('characterSelectedTags', JSON.stringify(this.selectedTags));
-    this.applyFilters();
+  onTagsSelectionChange(selectedTags: string[]): void {
+    this.characterFilters.patch(this.collection, { selectedTags });
   }
-
 
   // Wrapper methods for child view components
   // These delegate to MetadataHelperService
@@ -1250,12 +941,7 @@ export class CharacterListComponent implements OnInit {
     if (!styleId || styleId === this.selectedCharacterStyle) {
       return;
     }
-    this.selectedCharacterStyle = styleId;
-    await this.projectService.saveLastCharacterListStyle(styleId);
-    this.syncCacheFromService();
-    await this.loadThumbnailDataUrls(this.allCharacters);
-    this.applyFilters();
-    this.cdr.detectChanges();
+    await this.characterFilters.setActiveStyle(styleId);
   }
 
   hasDisabledCategories(): boolean {
@@ -1275,25 +961,21 @@ export class CharacterListComponent implements OnInit {
       this.viewMode = 'grid';
     }
     this.preferences.setViewMode(this.viewMode);
-    this.saveCollectionFilters();
   }
 
   setViewMode(mode: CharacterViewMode): void {
     this.viewMode = mode;
     this.preferences.setViewMode(this.viewMode);
-    this.saveCollectionFilters();
   }
 
   setColumns(count: 1 | 2): void {
     this.columns = count;
     localStorage.setItem('characterColumns', count.toString());
-    this.saveCollectionFilters();
   }
 
   setGalleryThumbnailSize(size: 'big' | 'medium' | 'small'): void {
     this.galleryThumbnailSize = size;
     this.preferences.setGalleryThumbnailSize(size);
-    this.saveCollectionFilters();
   }
 
   setGalleryThumbnailSizeFromSlider(value: string): void {
@@ -1374,7 +1056,6 @@ export class CharacterListComponent implements OnInit {
   setGroupBy(groupBy: 'none' | 'category' | 'tag' | 'cast' | 'book'): void {
     this.groupBy = groupBy;
     localStorage.setItem('characterGroupBy', this.groupBy);
-    this.saveCollectionFilters();
     this.activeDropCategoryId = null;
     this.updateCategoryDropListIds();
   }

@@ -141,15 +141,6 @@ export class CharacterFilterComponent {
     this.castChange.emit(castId);
   }
 
-  onBookChange(): void {
-    this.bookChange.emit(this.selectedBook);
-  }
-
-  onBookSelectionChange(bookId: string): void {
-    this.selectedBook = bookId;
-    this.onBookChange();
-  }
-
   onPictureFilterChange(value: string): void {
     const next = value === 'with' || value === 'without' ? value : '';
     this.pictureFilterChange.emit(next);

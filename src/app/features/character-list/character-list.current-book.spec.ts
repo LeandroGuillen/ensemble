@@ -10,7 +10,7 @@ describe('Character list current-book quick filter', () => {
     component = Object.create(CharacterListComponent.prototype);
     component.selectedBook = '';
     component.currentBook = book;
-    onBookChange = spyOn(component, 'onBookChange');
+    onBookChange = spyOn(component, 'onBookChange').and.callFake(bookId => { component.selectedBook = bookId; });
   });
 
   it('sets the Book filter to the current book and clears it on a second click', () => {
