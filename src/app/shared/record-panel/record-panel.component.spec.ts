@@ -76,7 +76,10 @@ describe('RecordPanelComponent', () => {
     expect(portrait).toHaveBeenCalledWith(ari, undefined, 'b');
     expect(host.querySelector('img')?.getAttribute('src')).toBe(image);
     expect(host.querySelector('a[href^="/character/ari"]')).not.toBeNull();
-    expect(host.querySelector('a[href="/book/b?line=0"]')?.getAttribute('title')).toBe('Arrival');
+    expect(host.querySelector('a[href="/book/b"]')?.textContent).toContain('A blue tide');
+    expect(host.querySelector('.record-book-row.current')?.textContent).toContain('A blue tide');
+    expect(host.querySelector('a[href*="line="]')).toBeNull();
+    expect(host.textContent).not.toContain('Arrival');
   });
 
   it('shows a location and lets the writer select a resident or its parent', async () => {
@@ -86,6 +89,7 @@ describe('RecordPanelComponent', () => {
       expect(host.textContent).toContain(text);
     }
     expect(host.querySelector('img')?.getAttribute('src')).toBe(image);
+    expect(host.querySelector('a[href*="line="]')).toBeNull();
     const buttons = Array.from(host.querySelectorAll('button'));
     buttons.find(button => button.textContent === 'Ari Marlow')!.click();
     expect(selection.selected).toEqual(jasmine.objectContaining({ kind: 'character', id: 'ari' }));
@@ -99,6 +103,7 @@ describe('RecordPanelComponent', () => {
     }
     expect(host.querySelector('img')?.getAttribute('src')).toBe(image);
     expect(host.querySelector('a[href^="/house/heron"]')).not.toBeNull();
+    expect(host.querySelector('a[href*="line="]')).toBeNull();
   });
 
   it('steps within the visible list, hides stepping outside it and closes on request', async () => {
@@ -145,5 +150,173 @@ describe('RecordPanelComponent', () => {
     await render();
     expect(host.querySelector('aside')).toBeNull();
     expect(selection.selected?.kind).toBe('knowledge');
+  });
+});
+
+describe('RecordPanelComponent facts, books and portrait styles', () => {
+  const image = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E';
+  const paintImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E%23paint';
+  const project = {
+    path: '/fiction',
+    metadata: {
+      books: [
+        { id: 'late', name: 'Late story', color: '#222222', seriesId: 'second' },
+        { id: 'early', name: 'Early story', color: '#111111', seriesId: 'first' },
+        { id: 'loose', name: 'Loose story', color: '#333333' },
+      ],
+      series: [{ id: 'first', name: 'First' }, { id: 'second', name: 'Second' }],
+      sagas: [],
+      categories: [{ id: 'lead', name: 'Lead' }],
+      tags: [{ id: 'sailing', name: 'Sailing' }],
+      settings: {
+        defaultCategory: 'lead',
+        calendar: {
+          name: 'Coast Reckoning', suffix: 'CR',
+          months: [{ name: 'Thaw', days: 30 }, { name: 'Gale', days: 30 }, { name: 'Salt', days: 40 }],
+        },
+        characterStyles: [{ id: 'ink', name: 'Ink' }, { id: 'paint', name: 'Paint' }],
+        defaultCharacterStyle: 'ink',
+      },
+    },
+  };
+  const baseCharacter = {
+    category: 'lead', tags: ['sailing'], content: '**Raised** at the harbor.', prompts: [],
+    created: new Date(0), modified: new Date(0), filePath: '/fiction/characters/x/x.md', relativePath: 'x/x.md',
+  };
+  const mira: Character = {
+    ...baseCharacter, id: 'mira', name: 'Mira Salt', aliases: ['Salt'],
+    books: ['early', 'late', 'loose'],
+    born: '330-03-09', died: '331',
+    residence: [
+      { from: '330-03-09', place: 'harbor', note: 'lost at sea' },
+      { from: '331', place: 'coast' },
+    ],
+    thumbnails: { ink: '[[img/mira-ink.png]]', paint: '[[img/mira-paint.png]]' },
+  };
+  const other: Character = {
+    ...baseCharacter, id: 'other', name: 'Other Person', books: ['late'],
+    thumbnails: { ink: '[[img/other-ink.png]]' },
+  };
+  let people: BehaviorSubject<Character[]>;
+  let selection: RecordSelectionService;
+  let fixture: ComponentFixture<RecordPanelComponent>;
+  let host: HTMLElement;
+  let portrait: jasmine.Spy;
+
+  beforeEach(() => {
+    people = new BehaviorSubject([mira, other]);
+    portrait = jasmine.createSpy('portrait').and.callFake(async (_character: Character, styleId?: string) =>
+      styleId === 'paint' ? paintImage : image);
+    TestBed.configureTestingModule({ imports: [RecordPanelComponent], providers: [
+      provideRouter([]),
+      { provide: ProjectService, useValue: { currentProject$: of(project) } },
+      { provide: CharacterService, useValue: { getReferenceCharacters: () => people, loadThumbnailForCharacter: portrait } },
+      { provide: HouseService, useValue: {
+        houses$: of([{ id: 'heron', name: 'House Heron', characterIds: ['mira'], seatId: 'harbor', motto: 'Follow the tide' }]),
+        loadCrest: () => Promise.resolve(image),
+      } },
+      { provide: LocationService, useValue: {
+        getLocations: () => of([
+          { id: 'harbor', name: 'Bright Harbor', books: ['late'], type: 'settlement', content: 'A busy quay.' },
+          { id: 'coast', name: 'Aster Coast', books: [], destinationMapId: 'coast-map' },
+        ]), loadThumbnailForLocation: () => Promise.resolve(image),
+      } },
+      { provide: NavigationScopeService, useValue: { scope$: of({ kind: 'book', bookId: 'late' }) } },
+      { provide: WorldMapService, useValue: {
+        load: () => Promise.resolve(),
+        state$: of({ maps: [{ id: 'coast-map', map: { pins: [{ locationId: 'harbor' }] } }] }),
+      } },
+      { provide: ChapterMentionsService, useValue: { chaptersFor: () => of([]) } },
+      { provide: WikiLinkTargetsService, useValue: { recordName$: () => of(() => undefined) } },
+    ] });
+    fixture = TestBed.createComponent(RecordPanelComponent);
+    selection = TestBed.inject(RecordSelectionService);
+    host = fixture.nativeElement;
+  });
+
+  async function render() {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('shows calendar-formatted life facts, linked places and Houses, and books in shelf order with the current one marked', async () => {
+    selection.setList([{ kind: 'character', id: 'mira' }]);
+    selection.select({ kind: 'character', id: 'mira' });
+    await render();
+
+    for (const text of ['Mira Salt', 'Salt', 'Lead', 'Sailing', 'Born', '9 Salt 330 CR', 'Died', '331 CR', 'Lived in', 'House', 'House Heron', 'Books']) {
+      expect(host.textContent).toContain(text);
+    }
+    const residenceNames = Array.from(host.querySelectorAll<HTMLButtonElement>('.record-residence .record-fact-link'))
+      .map(button => button.textContent?.trim());
+    expect(residenceNames).toEqual(['Bright Harbor', 'Aster Coast']);
+    expect(host.querySelector('.record-residence-detail')?.textContent).toContain('9 Salt 330 CR');
+    expect(host.textContent).toContain('lost at sea');
+
+    const bookNames = Array.from(host.querySelectorAll<HTMLElement>('.record-book-name')).map(link => link.textContent?.trim());
+    expect(bookNames).toEqual(['Early story', 'Late story', 'Loose story']);
+    const current = host.querySelector<HTMLElement>('.record-book-row.current');
+    expect(current?.textContent).toContain('Late story');
+    expect(current?.querySelector('a')?.getAttribute('aria-current')).toBe('page');
+    expect(host.querySelectorAll('.record-book-row.current').length).toBe(1);
+
+    // The excerpt comes after the facts and the books.
+    const text = host.querySelector('.record-body')!.textContent || '';
+    expect(text.indexOf('Raised at the harbor.')).toBeGreaterThan(text.indexOf('Loose story'));
+
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.record-residence .record-fact-link'))
+      .find(button => button.textContent?.trim() === 'Bright Harbor')!.click();
+    expect(selection.selected).toEqual(jasmine.objectContaining({ kind: 'location', id: 'harbor' }));
+    await render();
+    expect(host.textContent).toContain('Bright Harbor');
+    expect(host.textContent).toContain('Settlement');
+    expect(host.textContent).toContain('Residents');
+  });
+
+  it('switches the portrait style without writing, remembers it while stepping, and falls back when a style is missing', async () => {
+    selection.setList([{ kind: 'character', id: 'mira' }, { kind: 'character', id: 'other' }]);
+    selection.select({ kind: 'character', id: 'mira' });
+    await render();
+
+    expect(portrait).toHaveBeenCalledWith(mira, undefined, 'late');
+    const styles = () => Array.from(host.querySelectorAll<HTMLButtonElement>('.record-style'));
+    expect(styles().map(button => button.textContent?.trim())).toEqual(['Ink', 'Paint']);
+    expect(styles().find(button => button.textContent?.trim() === 'Ink')?.getAttribute('aria-pressed')).toBe('true');
+
+    styles().find(button => button.textContent?.trim() === 'Paint')!.click();
+    await render();
+    expect(portrait).toHaveBeenCalledWith(mira, 'paint', 'late');
+    expect(host.querySelector('img')?.getAttribute('src')).toBe(paintImage);
+    expect(styles().find(button => button.textContent?.trim() === 'Paint')?.getAttribute('aria-pressed')).toBe('true');
+
+    host.querySelector<HTMLButtonElement>('[aria-label="Next record"]')!.click();
+    await render();
+    expect(host.textContent).toContain('Other Person');
+    expect(host.querySelector('.record-styles')).toBeNull();
+    expect(portrait).toHaveBeenCalledWith(other, undefined, 'late');
+
+    host.querySelector<HTMLButtonElement>('[aria-label="Previous record"]')!.click();
+    await render();
+    expect(portrait).toHaveBeenCalledWith(mira, 'paint', 'late');
+    expect(host.querySelector('img')?.getAttribute('src')).toBe(paintImage);
+  });
+
+  it('keeps facts for places and Houses and lists their books simply', async () => {
+    selection.select({ kind: 'location', id: 'harbor' });
+    await render();
+    for (const text of ['Bright Harbor', 'Settlement', 'Residents', 'Mira Salt', 'A busy quay.']) {
+      expect(host.textContent).toContain(text);
+    }
+    expect(host.querySelectorAll('.record-book-name').length).toBe(1);
+    expect(host.querySelector('a[href="/book/late"]')).not.toBeNull();
+    expect(host.querySelector('a[href*="line="]')).toBeNull();
+
+    selection.select({ kind: 'house', id: 'heron' });
+    await render();
+    for (const text of ['House Heron', 'Follow the tide', 'Seat', 'Bright Harbor', 'Members', 'Mira Salt']) {
+      expect(host.textContent).toContain(text);
+    }
+    expect(host.querySelector('a[href*="line="]')).toBeNull();
   });
 });

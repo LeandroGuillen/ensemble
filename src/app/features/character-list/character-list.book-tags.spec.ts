@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { Character } from '../../core/interfaces';
 import { MetadataHelperService } from '../../core/services/metadata-helper.service';
 import { PromptService } from '../../core/services/prompt.service';
+import { resolveCharacterFilterPreset } from '../../core/utils/character-filter.utils';
 import { CharacterListComponent } from './character-list.component';
 import { CharacterCompactViewComponent } from './views/character-compact-view/character-compact-view.component';
 import { CharacterGridViewComponent } from './views/character-grid-view/character-grid-view.component';
@@ -126,8 +127,11 @@ describe('Characters with book-specific tags', () => {
         }],
       },
     } as CharacterListComponent['currentProject'];
-    component.selectPreset('tide-preset');
-    component.applyPreset();
+    const { filters } = resolveCharacterFilterPreset(component.currentProject!.metadata.characterFilterPresets![0], {
+      categories: component.categories, tags: component.tags, casts: component.casts,
+      houses: component.houses, books: component.books,
+    });
+    component['characterFilters'].set('characters', filters!);
     expect(component.filteredCharacters).toEqual([saffi, ilse]);
   });
 

@@ -19,6 +19,14 @@
           <svg class="ui-icon" aria-hidden="true"><use [attr.href]="vm.icon" /></svg>
         }
       </div>
+      @if (vm.canSwitchStyle) {
+        <div class="record-styles" role="group" aria-label="Portrait style">
+          @for (style of vm.styles; track style.id) {
+            <button type="button" class="record-style" [attr.aria-pressed]="style.id === vm.pressedStyleId"
+              (click)="selectStyle(style.id)">{{ style.name }}</button>
+          }
+        </div>
+      }
       <div class="record-body">
         <h2>{{ vm.selected.record.name }}</h2>
         @if (vm.subheading) { <p class="record-subheading">{{ vm.subheading }}</p> }
@@ -27,35 +35,44 @@
             @for (label of vm.labels; track $index) { <span>{{ label }}</span> }
           </div>
         }
-        @if (vm.selected.record.content | excerpt:240; as excerpt) { <p>{{ excerpt }}</p> }
-        @if (vm.place; as place) {
-          <h3>{{ vm.placeLabel }}</h3>
-          <button class="btn btn-secondary btn-sm" type="button" (click)="selection.select(place)">{{ place.name }}</button>
-        }
-        @if (vm.related.length) {
-          <h3>{{ vm.relatedLabel }}</h3>
-          <div class="record-labels">
-            @for (record of vm.related; track record.id) {
-              <button class="btn btn-secondary btn-sm" type="button" (click)="selection.select(record)">{{ record.name }}</button>
+        @if (vm.facts.length) {
+          <dl class="record-facts">
+            @for (fact of vm.facts; track fact.label) {
+              <div class="record-fact">
+                <dt>{{ fact.label }}</dt>
+                <dd>
+                  @if (fact.text) { <span>{{ fact.text }}</span> }
+                  @if (fact.links) {
+                    @for (link of fact.links; track link.kind + ':' + link.id) {
+                      <button type="button" class="record-fact-link" (click)="selection.select(link)">{{ link.name }}</button>
+                    }
+                  }
+                  @if (fact.residences) {
+                    @for (stay of fact.residences; track stay.ref.id + ':' + $index) {
+                      <span class="record-residence">
+                        <button type="button" class="record-fact-link" (click)="selection.select(stay.ref)">{{ stay.name }}</button>
+                        <span class="record-residence-detail">{{ stay.from }}@if (stay.note) { · {{ stay.note }} }</span>
+                      </span>
+                    }
+                  }
+                </dd>
+              </div>
             }
-          </div>
+          </dl>
         }
         @if (vm.books.length) {
           <h3>Books</h3>
-          @for (book of vm.books; track book.id) {
-            <div class="record-book">
-              <a class="record-book-name" [routerLink]="['/book', book.id]">{{ book.name }}</a>
-              <div class="record-labels">
-                @for (chapter of book.chapters; track chapter.line) {
-                  <a class="btn btn-secondary btn-sm" [routerLink]="['/book', book.id]" [queryParams]="{line: chapter.line}"
-                    [title]="chapter.title" [attr.aria-label]="book.name + ': ' + chapter.title">{{ chapter.code || chapter.order + 1 }}</a>
-                } @empty {
-                  <span>No chapters yet</span>
-                }
-              </div>
-            </div>
-          }
+          <ul class="record-books">
+            @for (book of vm.books; track book.id) {
+              <li class="record-book-row" [class.current]="book.current">
+                <span class="record-book-dot" [style.background]="book.color || 'var(--color-accent-primary)'" aria-hidden="true"></span>
+                <a class="record-book-name" [routerLink]="['/book', book.id]"
+                  [attr.aria-current]="book.current ? 'page' : null">{{ book.name }}</a>
+              </li>
+            }
+          </ul>
         }
+        @if (vm.selected.record.content | excerpt:240; as excerpt) { <p class="record-excerpt">{{ excerpt }}</p> }
       </div>
     </div>
   </aside>

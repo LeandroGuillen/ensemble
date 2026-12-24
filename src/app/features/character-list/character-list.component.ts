@@ -8,9 +8,9 @@ import { animate, state, style, transition, trigger } from '@angular/animations'
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, inject, Injector, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CharacterFilterPreset, CharacterFilters } from '../../core/interfaces/project.interface';
+import { CharacterFilters } from '../../core/interfaces/project.interface';
 import {
-  CharacterCollection, CharacterFilterService, CharacterPresetEditResult,
+  CharacterCollection, CharacterFilterService,
 } from '../../core/services/character-filter.service';
 import { House } from '../../core/interfaces/house.interface';
 import { CharacterDuplicateService } from '../../core/services/character-duplicate.service';
@@ -27,7 +27,7 @@ import {
   resolveEffectiveTags,
 } from '../../core/utils/character-category.utils';
 import {
-  activeFilterCount, characterPovIds, filterCharacters, resolveCharacterFilterPreset, validCharacterFilterBook,
+  activeFilterCount, characterPovIds, filterCharacters, validCharacterFilterBook, CharacterFilterOptions,
 } from '../../core/utils/character-filter.utils';
 import { NAVIGATION_SCOPE_PARAM } from '../../core/utils/navigation-scope.utils';
 import { getCharacterDisplayName } from '../../core/utils/character-display.utils';
@@ -44,6 +44,7 @@ import { resolvePinnedBooks } from '../../core/services/pinned-books.service';
 import { deleteFailureMessage } from '../../core/trash/trash-record-id';
 import { buildCharacterDeleteMessage } from '../character-detail/character-delete-message.utils';
 import { CharacterFilterComponent } from '../../shared/character-filter/character-filter.component';
+import { SavedFiltersComponent } from '../../shared/saved-filters/saved-filters.component';
 import { ModalFrameComponent } from '../../shared/modal-frame/modal-frame.component';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import {
@@ -59,6 +60,7 @@ import {
     FormsModule,
     PageHeaderComponent,
     CharacterFilterComponent,
+    SavedFiltersComponent,
     CharacterGridViewComponent,
     CharacterListViewComponent,
     CharacterCompactViewComponent,
@@ -170,18 +172,7 @@ export class CharacterListComponent implements OnInit {
   bookParamPresent = false;
   private displayedProjectPath: string | undefined;
   private displayedSavedFilters: CharacterFilters | undefined;
-  selectedPresetId = '';
-  presetName = '';
-  savingPresets = false;
-  presetNotice = '';
-
-  get savedFilters(): CharacterFilterPreset[] {
-    return this.currentProject?.metadata.characterFilterPresets ?? [];
-  }
-
-  get selectedPreset(): CharacterFilterPreset | undefined {
-    return this.savedFilters.find(preset => preset.id === this.selectedPresetId);
-  }
+  savedFilterOptions: CharacterFilterOptions = { categories: [], tags: [], casts: [], houses: [], books: [] };
   // Use service cache - sync from service on init and after loading
   thumbnailDataUrls: Map<string, string> = new Map();
   thumbnailModificationTimes: Map<string, string> = new Map();
@@ -289,7 +280,6 @@ export class CharacterListComponent implements OnInit {
     this.galleryThumbnailSize = this.preferences.getGalleryThumbnailSize();
 
     this.projectService.currentProject$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(project => {
-      if (this.currentProject?.path !== project?.path) this.selectPreset('');
       this.currentProject = project;
       this.currentBook = resolvePinnedBooks(project)[0] ?? null;
       if (project) {
@@ -341,6 +331,9 @@ export class CharacterListComponent implements OnInit {
       this.casts = context.casts;
       this.houses = context.houses;
       this.books = context.books;
+      this.savedFilterOptions = {
+        categories: this.categories, tags: this.tags, casts: this.casts, houses: this.houses, books: this.books,
+      };
       this.promptLinkedIds = context.promptLinkedIds;
       this.selectedCharacterStyle = context.activeStyle;
       const book = validCharacterFilterBook(params.get(NAVIGATION_SCOPE_PARAM), this.books);
@@ -405,60 +398,6 @@ export class CharacterListComponent implements OnInit {
     this.selectedPromptFilter = filters.selectedPromptFilter;
     this.povOnly = !this.drawerMode && filters.povOnly;
     this.recomputePovBadgeState();
-  }
-
-  selectPreset(id: string): void {
-    this.selectedPresetId = id;
-    this.presetName = this.selectedPreset?.name ?? '';
-    this.presetNotice = '';
-  }
-
-  applyPreset(): void {
-    const preset = this.selectedPreset;
-    if (!preset || this.collection !== 'characters') return;
-    const { filters, notice } = resolveCharacterFilterPreset(preset, this);
-    this.presetNotice = notice;
-    if (!filters) return;
-    if (this.bookParamPresent) filters.selectedBook = this.characterFilters.get(this.collection).selectedBook;
-    this.characterFilters.set(this.collection, filters);
-  }
-
-  async savePreset(): Promise<void> {
-    await this.editPresets(() => this.characterFilters.savePreset(this.presetName, this.captureFilters(), this));
-  }
-
-  async renamePreset(): Promise<void> {
-    if (!this.selectedPreset) return;
-    await this.editPresets(() => this.characterFilters.renamePreset(this.selectedPresetId, this.presetName));
-  }
-
-  async deletePreset(): Promise<void> {
-    const preset = this.selectedPreset;
-    const projectPath = this.currentProject?.path;
-    if (!preset || !projectPath || this.currentProject?.readOnly || this.savingPresets) return;
-    const confirmed = await this.modalService.confirm(`Delete "${preset.name}"?`, 'Delete saved filter', {
-      confirmText: 'Delete', danger: true,
-    });
-    if (!confirmed || this.currentProject?.path !== projectPath) return;
-    await this.editPresets(() => this.characterFilters.deletePreset(preset.id));
-  }
-
-  private async editPresets(edit: () => Promise<CharacterPresetEditResult>): Promise<void> {
-    const project = this.currentProject;
-    if (!project || project.readOnly || this.savingPresets || this.collection !== 'characters') return;
-    this.savingPresets = true;
-    this.presetNotice = '';
-    try {
-      const { selection, notice } = await edit();
-      if (this.currentProject?.path !== project.path) return;
-      if (selection !== undefined) this.selectPreset(selection);
-      if (notice) this.presetNotice = notice;
-    } catch (error) {
-      this.toasts.showError(`Failed to save filters: ${error}`);
-    } finally {
-      this.savingPresets = false;
-      this.cdr.markForCheck();
-    }
   }
 
   /**
@@ -1062,6 +1001,9 @@ export class CharacterListComponent implements OnInit {
 
       // Reload casts
       this.casts = this.metadataService.getCasts();
+      this.savedFilterOptions = {
+        categories: this.categories, tags: this.tags, casts: this.casts, houses: this.houses, books: this.books,
+      };
     } catch (error) {
       this.toasts.showError(`Failed to create cast: ${error}`);
       this.logger.error('Failed to create cast:', error);
