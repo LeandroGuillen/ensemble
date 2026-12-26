@@ -4,6 +4,9 @@ How Ensemble releases are cut, and how the Linux packages are tested. See the [R
 
 ## Releases and updates
 
+Ask a coding agent to use the `release` skill (`.claude/skills/release/SKILL.md`) to
+pick the version, commit, tag and push. The rest of this section is what it relies on.
+
 Push a tag matching `package.json` (for example, `v1.14.5`) to run the release
 workflow. It builds AppImage, DEB, and RPM packages on Linux, and one publish
 job uploads the packages and their update metadata to the same GitHub release.

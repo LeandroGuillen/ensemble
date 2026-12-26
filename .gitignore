@@ -3,7 +3,7 @@ node_modules
 .angular/cache
 
 # Build artifacts
-release
+/release
 
 # Electron builder cache
 .cache/electron-builder
