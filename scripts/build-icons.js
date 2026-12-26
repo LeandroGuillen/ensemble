@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 
 const { execFileSync } = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
 const iconsDir = path.join(__dirname, '..', 'build', 'icons');
 const svgPath = path.join(iconsDir, 'icon.svg');
+const hashPath = path.join(iconsDir, '.icon-svg.sha256');
 const PNG_SIZES = [16, 24, 32, 48, 64, 128, 256, 512, 1024];
 const ICO_SIZES = '256,128,64,48,32,24,16';
 
@@ -15,18 +17,24 @@ const expectedOutputs = [
   path.join(iconsDir, 'icon.ico'),
 ];
 
+function computeSvgHash() {
+  return crypto.createHash('sha256').update(fs.readFileSync(svgPath)).digest('hex');
+}
+
 function iconsAreUpToDate() {
   if (process.argv.includes('--force')) {
     return false;
   }
-  if (!fs.existsSync(svgPath)) {
+  if (!fs.existsSync(svgPath) || !fs.existsSync(hashPath)) {
     return false;
   }
-  const svgMtime = fs.statSync(svgPath).mtimeMs;
+  const recordedHash = fs.readFileSync(hashPath, 'utf8').trim();
+  if (recordedHash !== computeSvgHash()) {
+    return false;
+  }
   return expectedOutputs.every((filePath) => {
     if (!fs.existsSync(filePath)) return false;
-    const stat = fs.statSync(filePath);
-    return stat.size > 0 && stat.mtimeMs >= svgMtime;
+    return fs.statSync(filePath).size > 0;
   });
 }
 
@@ -79,6 +87,7 @@ function main() {
     { stdio: 'inherit' },
   );
 
+  fs.writeFileSync(hashPath, `${computeSvgHash()}\n`, 'utf8');
   console.log('✓ Icon generation complete!');
 }
 
