@@ -1,0 +1,10 @@
+/* Minimal global styles for Karma unit tests — avoids bundling 30 @fontsource
+   families (674 font files) and 19 theme skins on every test run. */
+@use 'styles/variables';
+@use 'styles/icons';
+@use 'styles/preflight';
+
+[hidden],
+.settings-search-miss {
+  display: none !important;
+}

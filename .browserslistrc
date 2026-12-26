@@ -1,0 +1,3 @@
+# Ensemble runs inside Electron (Chromium). Target current Chromium directly
+# instead of downleveling JS/CSS for legacy browsers.
+last 1 Chrome version

@@ -1,81 +1,87 @@
 #!/usr/bin/env node
 
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-console.log('Ensemble Icon Generator');
-console.log('======================\n');
-
-// Paths
 const iconsDir = path.join(__dirname, '..', 'build', 'icons');
 const svgPath = path.join(iconsDir, 'icon.svg');
-const pngPath = path.join(iconsDir, 'icon-1024.png');
+const PNG_SIZES = [16, 24, 32, 48, 64, 128, 256, 512, 1024];
+const ICO_SIZES = '256,128,64,48,32,24,16';
 
-// Ensure icons directory exists
-if (!fs.existsSync(iconsDir)) {
-  fs.mkdirSync(iconsDir, { recursive: true });
-  console.log('✓ Created build/icons directory\n');
-}
+const expectedOutputs = [
+  ...PNG_SIZES.map((size) => path.join(iconsDir, `${size}x${size}.png`)),
+  path.join(iconsDir, 'icon-1024.png'),
+  path.join(iconsDir, 'icon.ico'),
+];
 
-// Check if source SVG exists
-if (!fs.existsSync(svgPath)) {
-  console.error('❌ Error: icon.svg not found in build/icons/');
-  console.log('\nPlease add a source SVG icon at build/icons/icon.svg');
-  console.log('The SVG should be at least 512x512 for best quality.\n');
-  process.exit(1);
-}
-
-console.log('Found source icon: icon.svg');
-
-try {
-  // Step 1: Convert SVG to high-res PNG using ImageMagick
-  console.log('\n1. Converting SVG to 1024x1024 PNG...');
-
-  try {
-    execSync(`magick convert -background none -resize 1024x1024 "${svgPath}" "${pngPath}"`, {
-      stdio: 'inherit'
-    });
-  } catch (e) {
-    // Try with older ImageMagick command
-    execSync(`convert -background none -resize 1024x1024 "${svgPath}" "${pngPath}"`, {
-      stdio: 'inherit'
-    });
+function iconsAreUpToDate() {
+  if (process.argv.includes('--force')) {
+    return false;
   }
-
-  console.log('   ✓ Created icon-1024.png');
-
-  // Step 2: Generate all icon formats using electron-icon-builder
-  console.log('\n2. Generating icon files for all platforms...');
-  execSync(`npx electron-icon-builder --input="${pngPath}" --output="${iconsDir}" --flatten`, {
-    stdio: 'inherit'
+  if (!fs.existsSync(svgPath)) {
+    return false;
+  }
+  const svgMtime = fs.statSync(svgPath).mtimeMs;
+  return expectedOutputs.every((filePath) => {
+    if (!fs.existsSync(filePath)) return false;
+    const stat = fs.statSync(filePath);
+    return stat.size > 0 && stat.mtimeMs >= svgMtime;
   });
+}
 
-  // Step 3: Move icons from subdirectory if needed
-  const iconsSubdir = path.join(iconsDir, 'icons');
-  if (fs.existsSync(iconsSubdir)) {
-    console.log('\n3. Moving icons to correct location...');
-    const files = fs.readdirSync(iconsSubdir);
-    files.forEach(file => {
-      const src = path.join(iconsSubdir, file);
-      const dest = path.join(iconsDir, file);
-      fs.renameSync(src, dest);
-    });
-    fs.rmdirSync(iconsSubdir);
-    console.log('   ✓ Icons moved to build/icons/');
+function findImageMagick() {
+  for (const bin of ['magick', 'convert']) {
+    try {
+      execFileSync(bin, ['-version'], { stdio: 'ignore' });
+      return bin;
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+}
+
+function main() {
+  if (!fs.existsSync(iconsDir)) {
+    fs.mkdirSync(iconsDir, { recursive: true });
   }
 
-  console.log('\n✓ Icon generation complete!');
-  console.log('\nGenerated files:');
-  console.log('  - icon.ico (Windows)');
-  console.log('  - Multiple PNG files (Linux)');
-  console.log('\nYou can now build the application with proper icons.\n');
+  if (!fs.existsSync(svgPath)) {
+    console.error('Error: icon.svg not found in build/icons/');
+    process.exit(1);
+  }
 
-} catch (error) {
-  console.error('\n❌ Error generating icons:', error.message);
-  console.log('\nTroubleshooting:');
-  console.log('1. Ensure ImageMagick is installed: sudo dnf install ImageMagick');
-  console.log('2. Or use online tools like https://icon.kitchen/');
-  console.log('3. Manually place icon files in build/icons/\n');
-  process.exit(1);
+  if (iconsAreUpToDate()) {
+    console.log('✓ Icons in build/icons/ are up to date (use --force to regenerate)');
+    return;
+  }
+
+  const magick = findImageMagick();
+  if (!magick) {
+    console.error('Error: ImageMagick (magick or convert) is required to regenerate icons from icon.svg');
+    process.exit(1);
+  }
+
+  console.log('Regenerating icons from build/icons/icon.svg...');
+  for (const size of PNG_SIZES) {
+    const outPath = path.join(iconsDir, `${size}x${size}.png`);
+    execFileSync(magick, ['-background', 'none', '-resize', `${size}x${size}`, svgPath, outPath], {
+      stdio: 'inherit',
+    });
+  }
+
+  fs.copyFileSync(path.join(iconsDir, '1024x1024.png'), path.join(iconsDir, 'icon-1024.png'));
+
+  execFileSync(
+    magick,
+    ['-background', 'none', svgPath, '-define', `icon:auto-resize=${ICO_SIZES}`, path.join(iconsDir, 'icon.ico')],
+    { stdio: 'inherit' },
+  );
+
+  console.log('✓ Icon generation complete!');
+}
+
+if (require.main === module) {
+  main();
 }

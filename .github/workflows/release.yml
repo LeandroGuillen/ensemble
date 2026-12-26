@@ -7,54 +7,214 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      ZSTD_NBTHREADS: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '26.4.0'
-          cache: npm
-      - run: npm ci
-      - run: npm run test:main
-      - name: Locate Chrome for headless tests
-        run: echo "CHROME_BIN=$(command -v google-chrome || command -v chromium || command -v chromium-browser)" >> "$GITHUB_ENV"
-      - name: Angular unit tests (headless)
-        run: npx ng test --watch=false --browsers=ChromeHeadless
+          node-version: '24'
 
-  build-linux:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '26.4.0'
-          cache: npm
       - name: Check release version
         if: github.event_name == 'push'
         run: node -e "if ('v' + require('./package.json').version !== process.env.GITHUB_REF_NAME) throw new Error('Tag and package.json version differ')"
-      - name: Install build dependencies
+
+      - name: Restore node_modules cache
+        id: cache-node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-noelectron-${{ hashFiles('package-lock.json') }}
+
+      - name: Restore Angular build cache
+        uses: actions/cache@v4
+        with:
+          path: .angular/cache
+          key: angular-cache-${{ runner.os }}-release-${{ hashFiles('package-lock.json', 'angular.json', 'tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: |
+            angular-cache-${{ runner.os }}-release-${{ hashFiles('package-lock.json', 'angular.json', 'tsconfig*.json') }}-
+            angular-cache-${{ runner.os }}-release-
+
+      - name: Restore Electron & electron-builder caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: electron-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            electron-cache-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Build Angular app, run main tests, and prepare RPM + smoke containers (parallel)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick rpm
-      - run: npm ci
-      - run: npm run build-icons
-      - run: npm run build -- --configuration production
-      - name: Build Linux packages and update metadata
+          mkdir -p /tmp/rel-logs
+
+          npm run build-icons > /tmp/rel-logs/icons.log 2>&1 &
+          pid_icons=$!
+
+          npm run build -- --configuration production > /tmp/rel-logs/ng-build.log 2>&1 &
+          pid_build=$!
+
+          npm run test:main > /tmp/rel-logs/test-main.log 2>&1 &
+          pid_main=$!
+
+          (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends rpm) > /tmp/rel-logs/apt-rpm.log 2>&1 &
+          pid_rpm=$!
+
+          docker pull -q debian:stable-slim > /tmp/rel-logs/pull-debian.log 2>&1 &
+          pid_deb_img=$!
+
+          docker pull -q fedora:latest > /tmp/rel-logs/pull-fedora.log 2>&1 &
+          pid_fed_img=$!
+
+          fail=0
+          wait "$pid_icons"   && rc_icons=0   || { rc_icons=$?;   fail=1; }
+          wait "$pid_build"   && rc_build=0   || { rc_build=$?;   fail=1; }
+          wait "$pid_main"    && rc_main=0    || { rc_main=$?;    fail=1; }
+          wait "$pid_rpm"     && rc_rpm=0     || { rc_rpm=$?;     fail=1; }
+          wait "$pid_deb_img" && rc_deb_img=0 || { rc_deb_img=$?; fail=1; }
+          wait "$pid_fed_img" && rc_fed_img=0 || { rc_fed_img=$?; fail=1; }
+
+          echo "::group::Build icons (exit $rc_icons)"
+          cat /tmp/rel-logs/icons.log
+          echo "::endgroup::"
+
+          echo "::group::Angular production build (exit $rc_build)"
+          cat /tmp/rel-logs/ng-build.log
+          echo "::endgroup::"
+
+          echo "::group::Main-process and Node tests (exit $rc_main)"
+          cat /tmp/rel-logs/test-main.log
+          echo "::endgroup::"
+
+          if [[ "$rc_rpm" -ne 0 || "$rc_deb_img" -ne 0 || "$rc_fed_img" -ne 0 ]]; then
+            echo "::group::Install rpm (exit $rc_rpm)"
+            cat /tmp/rel-logs/apt-rpm.log
+            echo "::endgroup::"
+            echo "::group::Docker pull debian (exit $rc_deb_img)"
+            cat /tmp/rel-logs/pull-debian.log
+            echo "::endgroup::"
+            echo "::group::Docker pull fedora (exit $rc_fed_img)"
+            cat /tmp/rel-logs/pull-fedora.log
+            echo "::endgroup::"
+          fi
+
+          exit "$fail"
+
+      - name: Package Linux targets and run Angular unit tests (parallel)
         # electron-builder downloads its AppImage/fpm tools from GitHub on first use; a transient
-        # 5xx there (HTTP 504 on appimage-12.0.1.7z failed v1.26.33) is retried with a backoff.
+        # 5xx there is retried with a backoff. Packaging runs concurrently with ng test so
+        # neither contends on .angular/cache with the finished ng build.
         run: |
-          for attempt in 1 2 3 4; do
-            npx electron-builder --linux AppImage deb rpm --publish never && exit 0
-            echo "electron-builder failed (attempt $attempt); retrying"
-            rm -rf release
-            sleep $((attempt * 30))
-          done
-          exit 1
-      - uses: actions/upload-artifact@v4
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          mkdir -p /tmp/rel-logs
+
+          (
+            for attempt in 1 2 3 4; do
+              node scripts/build-linux-packages.js AppImage deb rpm && exit 0
+              echo "electron-builder failed (attempt $attempt); retrying"
+              rm -rf release
+              sleep $((attempt * 30))
+            done
+            exit 1
+          ) > /tmp/rel-logs/package.log 2>&1 &
+          pid_pkg=$!
+
+          npx ng test --watch=false --browsers=ChromeHeadless --source-map=false > /tmp/rel-logs/ng-test.log 2>&1 &
+          pid_ng=$!
+
+          fail=0
+          wait "$pid_pkg" && rc_pkg=0 || { rc_pkg=$?; fail=1; }
+          wait "$pid_ng"  && rc_ng=0  || { rc_ng=$?;  fail=1; }
+
+          echo "::group::Build Linux packages (exit $rc_pkg)"
+          cat /tmp/rel-logs/package.log
+          echo "::endgroup::"
+
+          echo "::group::Angular unit tests (exit $rc_ng)"
+          cat /tmp/rel-logs/ng-test.log
+          echo "::endgroup::"
+
+          exit "$fail"
+
+      - name: Smoke test DEB, AppImage, and RPM in clean containers (parallel)
+        run: |
+          version=$(node -p "require('./package.json').version")
+          chmod -R a+rX release
+          chmod +x release/*.AppImage
+          mkdir -p /tmp/rel-logs
+
+          docker run --rm --shm-size=1g \
+            -v "$PWD/release:/release:ro" \
+            -v "$PWD/scripts/smoke-linux-package.sh:/smoke.sh:ro" \
+            debian:stable-slim bash -euo pipefail -c "
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends /release/*.deb xvfb xdotool x11-utils
+              /smoke.sh /usr/bin/ensemble '$version'
+            " > /tmp/rel-logs/smoke-deb.log 2>&1 &
+          pid_deb=$!
+
+          docker run --rm --shm-size=1g \
+            -v "$PWD/release:/release:ro" \
+            -v "$PWD/scripts/smoke-linux-package.sh:/smoke.sh:ro" \
+            debian:stable-slim bash -euo pipefail -c "
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 libasound2 libgbm1 libdrm2 xvfb xdotool x11-utils
+              appimage=\$(find /release -maxdepth 1 -name '*.AppImage' -print -quit)
+              APPIMAGE_EXTRACT_AND_RUN=1 /smoke.sh \"\$appimage\" '$version'
+            " > /tmp/rel-logs/smoke-appimage.log 2>&1 &
+          pid_app=$!
+
+          docker run --rm --shm-size=1g \
+            -v "$PWD/release:/release:ro" \
+            -v "$PWD/scripts/smoke-linux-package.sh:/smoke.sh:ro" \
+            fedora:latest bash -euo pipefail -c "
+              dnf install -y -q --setopt=install_weak_deps=False --setopt=tsflags=nodocs /release/*.rpm xorg-x11-server-Xvfb xdotool xdpyinfo
+              /smoke.sh /usr/bin/ensemble '$version'
+            " > /tmp/rel-logs/smoke-rpm.log 2>&1 &
+          pid_rpm=$!
+
+          fail=0
+          wait "$pid_deb" && rc_deb=0 || { rc_deb=$?; fail=1; }
+          wait "$pid_app" && rc_app=0 || { rc_app=$?; fail=1; }
+          wait "$pid_rpm" && rc_rpm=0 || { rc_rpm=$?; fail=1; }
+
+          echo "::group::Smoke test DEB on Debian (exit $rc_deb)"
+          cat /tmp/rel-logs/smoke-deb.log
+          echo "::endgroup::"
+
+          echo "::group::Smoke test AppImage without FUSE on Debian (exit $rc_app)"
+          cat /tmp/rel-logs/smoke-appimage.log
+          echo "::endgroup::"
+
+          echo "::group::Smoke test RPM on Fedora (exit $rc_rpm)"
+          cat /tmp/rel-logs/smoke-rpm.log
+          echo "::endgroup::"
+
+          exit "$fail"
+
+      - name: Verify release assets and update metadata
+        run: |
+          test -s release/latest-linux.yml
+          compgen -G 'release/*.AppImage' > /dev/null
+          compgen -G 'release/*.deb' > /dev/null
+          compgen -G 'release/*.rpm' > /dev/null
+
+      - name: Upload Linux release artifacts (manual workflow_dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
         with:
           name: linux-release
+          compression-level: 0
           path: |
             release/*.AppImage
             release/*.deb
@@ -62,81 +222,14 @@ jobs:
             release/latest-linux.yml
           if-no-files-found: error
 
-  smoke-debian:
-    needs: build-linux
-    runs-on: ubuntu-latest
-    container: debian:stable-slim
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
         with:
-          name: linux-release
-          path: release
-      - name: Install DEB and display tools
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ./release/*.deb xvfb xdotool x11-utils
-      - name: Smoke test installed DEB
-        run: |
-          version=$(awk -F '"' '/"version"/ {print $4; exit}' package.json)
-          scripts/smoke-linux-package.sh /usr/bin/ensemble "$version"
-
-  smoke-appimage:
-    needs: build-linux
-    runs-on: ubuntu-latest
-    container: debian:stable-slim
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: linux-release
-          path: release
-      - name: Install AppImage runtime and display libraries
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 libasound2 libgbm1 libdrm2 xvfb xdotool x11-utils
-      - name: Smoke test AppImage without FUSE
-        run: |
-          chmod +x release/*.AppImage
-          APPIMAGE_EXTRACT_AND_RUN=1 scripts/smoke-linux-package.sh "$(find release -maxdepth 1 -name '*.AppImage' -print -quit)" "$(sed -n 's/.*"version": "\([^"]*\)".*/\1/p' package.json | head -1)"
-
-  smoke-fedora:
-    needs: build-linux
-    runs-on: ubuntu-latest
-    container: fedora:latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: linux-release
-          path: release
-      - name: Install RPM and display tools
-        run: dnf install -y ./release/*.rpm xorg-x11-server-Xvfb xdotool xdpyinfo
-      - name: Smoke test installed RPM
-        run: |
-          version=$(awk -F '"' '/"version"/ {print $4; exit}' package.json)
-          scripts/smoke-linux-package.sh /usr/bin/ensemble "$version"
-
-  publish:
-    if: github.event_name == 'push'
-    needs: [build-linux, smoke-debian, smoke-appimage, smoke-fedora]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: '*-release'
-          path: release
-          merge-multiple: true
-      - name: Verify release assets and update metadata
-        run: |
-          test -s release/latest-linux.yml
-          compgen -G 'release/*.AppImage' > /dev/null
-          compgen -G 'release/*.deb' > /dev/null
-          compgen -G 'release/*.rpm' > /dev/null
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: release/*
+          files: |
+            release/*.AppImage
+            release/*.deb
+            release/*.rpm
+            release/latest-linux.yml
           fail_on_unmatched_files: true
           generate_release_notes: true

@@ -8,25 +8,66 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '26.4.0'
-          cache: npm
-      - run: npm ci
+          node-version: '24'
 
-      - name: Type check
-        run: npx tsc --noEmit -p tsconfig.app.json
+      - name: Restore node_modules cache
+        id: cache-node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-noelectron-${{ hashFiles('package-lock.json') }}
 
-      - name: Main-process and Node tests (lib/ and test/, temp dirs + fakes)
-        run: npm run test:main
+      - name: Restore Angular build cache
+        uses: actions/cache@v4
+        with:
+          path: .angular/cache
+          key: angular-cache-${{ runner.os }}-ci-${{ hashFiles('package-lock.json', 'angular.json', 'tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: |
+            angular-cache-${{ runner.os }}-ci-${{ hashFiles('package-lock.json', 'angular.json', 'tsconfig*.json') }}-
+            angular-cache-${{ runner.os }}-ci-
 
-      - name: Locate Chrome for headless tests
-        run: echo "CHROME_BIN=$(command -v google-chrome || command -v chromium || command -v chromium-browser)" >> "$GITHUB_ENV"
+      - name: Install dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
 
-      - name: Angular unit tests (headless, with coverage)
-        run: npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
+      - name: Type check, main-process tests, and Angular unit tests (parallel)
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          mkdir -p /tmp/ci-logs
+
+          npx tsc --noEmit -p tsconfig.app.json > /tmp/ci-logs/tsc.log 2>&1 &
+          pid_tsc=$!
+
+          npm run test:main > /tmp/ci-logs/test-main.log 2>&1 &
+          pid_main=$!
+
+          npx ng test --watch=false --browsers=ChromeHeadless --source-map=false --code-coverage > /tmp/ci-logs/ng-test.log 2>&1 &
+          pid_ng=$!
+
+          fail=0
+          wait "$pid_tsc"  && rc_tsc=0  || { rc_tsc=$?;  fail=1; }
+          wait "$pid_main" && rc_main=0 || { rc_main=$?; fail=1; }
+          wait "$pid_ng"   && rc_ng=0   || { rc_ng=$?;   fail=1; }
+
+          echo "::group::Type check (exit $rc_tsc)"
+          cat /tmp/ci-logs/tsc.log
+          echo "::endgroup::"
+
+          echo "::group::Main-process and Node tests (exit $rc_main)"
+          cat /tmp/ci-logs/test-main.log
+          echo "::endgroup::"
+
+          echo "::group::Angular unit tests with coverage (exit $rc_ng)"
+          cat /tmp/ci-logs/ng-test.log
+          echo "::endgroup::"
+
+          exit "$fail"
 
       - name: Upload coverage report
         if: always()

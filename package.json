@@ -1,6 +1,6 @@
 {
   "name": "ensemble",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Character management application for writers and worldbuilders",
   "main": "main.js",
   "scripts": {
@@ -17,10 +17,10 @@
     "build-electron": "ng build --configuration production && electron-builder",
     "build-electron-all": "ng build --configuration production && electron-builder --win --linux",
     "build-electron-win": "ng build --configuration production && electron-builder --win",
-    "build-electron-linux": "ng build --configuration production && electron-builder --linux",
-    "build-electron-linux-appimage": "ng build --configuration production && electron-builder --linux AppImage",
-    "build-electron-linux-deb": "ng build --configuration production && electron-builder --linux deb",
-    "build-electron-linux-rpm": "ng build --configuration production && electron-builder --linux rpm",
+    "build-electron-linux": "npm run build-icons && ng build --configuration production && node scripts/build-linux-packages.js AppImage deb rpm",
+    "build-electron-linux-appimage": "npm run build-icons && ng build --configuration production && node scripts/build-linux-packages.js AppImage",
+    "build-electron-linux-deb": "npm run build-icons && ng build --configuration production && node scripts/build-linux-packages.js deb",
+    "build-electron-linux-rpm": "npm run build-icons && ng build --configuration production && node scripts/build-linux-packages.js rpm",
     "dist": "npm run build-electron-all",
     "build-icons": "node scripts/build-icons.js",
     "prebuild-electron": "npm run build-icons",
@@ -81,6 +81,7 @@
     "@fontsource/courier-prime": "^5.3.0",
     "@fontsource/dotgothic16": "^5.3.1",
     "@fontsource/im-fell-english": "^5.3.0",
+    "@fontsource/im-fell-english-sc": "^5.3.1",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/josefin-sans": "^5.3.0",
@@ -104,21 +105,17 @@
     "@types/jasmine": "^6.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.19.19",
-    "autoprefixer": "^10.4.22",
     "concurrently": "^8.2.2",
     "electron": "^43.1.1",
     "electron-builder": "^26.0.0",
-    "electron-icon-builder": "^2.0.1",
     "jasmine-core": "^6.2.0",
     "karma": "^6.4.4",
     "karma-chrome-launcher": "^3.2.0",
     "karma-coverage": "^2.2.1",
     "karma-jasmine": "^5.1.0",
     "karma-jasmine-html-reporter": "^2.2.0",
-    "postcss": "^8.5.6",
     "remark-parse": "^11.0.0",
     "rxjs": "~7.8.0",
-    "tailwindcss": "^3.4.18",
     "tslib": "^2.3.0",
     "typescript": "~5.9.3",
     "unified": "^11.0.0",
@@ -127,7 +124,6 @@
     "zone.js": "~0.15.1"
   },
   "dependencies": {
-    "@fontsource/im-fell-english-sc": "^5.3.1",
     "chokidar": "^3.5.0",
     "electron-updater": "^6.8.3",
     "js-yaml": "^4.1.0",
@@ -147,17 +143,10 @@
       "dist/**/*",
       "main.js",
       "lib/**/*",
+      "!lib/*.test.js",
       "ipc-channels.json",
       "trash-constants.json",
-      "package.json",
-      "node_modules/**/*",
-      "!node_modules/.cache",
-      "!node_modules/@angular/cli",
-      "!node_modules/@angular-devkit",
-      "!node_modules/typescript",
-      "!node_modules/electron-builder",
-      "!node_modules/concurrently",
-      "!node_modules/wait-on"
+      "package.json"
     ],
     "extraResources": [
       {
@@ -220,6 +209,12 @@
       }
     },
     "deb": {
+      "fpm": [
+        "--deb-compression",
+        "zst",
+        "--deb-compression-level",
+        "0"
+      ],
       "depends": [
         "libgtk-3-0",
         "libnotify4",
@@ -234,6 +229,12 @@
       ]
     },
     "rpm": {
+      "fpm": [
+        "--rpm-compression",
+        "xzmt",
+        "--rpm-compression-level",
+        "1"
+      ],
       "depends": [
         "gtk3",
         "libnotify",
