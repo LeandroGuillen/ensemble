@@ -27,7 +27,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Book } from '../../core/interfaces/project.interface';
-import { LOCATION_TYPES, Location } from '../../core/interfaces/location.interface';
+import { Location } from '../../core/interfaces/location.interface';
 import { ProjectImage } from '../../core/interfaces';
 import {
   MetadataService,
@@ -46,7 +46,7 @@ import { ResolvedWikiLink, WikiLinkSuggestion } from '../../core/utils/wiki-link
 import { WikiLinkTargetsService } from '../../core/services/wiki-link-targets.service';
 import { MarkdownEditorComponent } from '../../shared/markdown-editor/markdown-editor.component';
 import { MentionedInComponent } from '../../shared/mentioned-in/mentioned-in.component';
-import { getBookDisplayName } from '../../core/utils/book-display.utils';
+import { getBookDisplayName, getBookLabel } from '../../core/utils/book-display.utils';
 import { LocationTypeSelectComponent } from '../../shared/location-type-select/location-type-select.component';
 import { deleteFailureMessage } from '../../core/trash/trash-record-id';
 import { buildDeleteReferencesMessage } from '../../shared/utils/reference-message.utils';
@@ -70,6 +70,10 @@ export class LocationDetailComponent implements OnInit, AfterViewInit, OnDestroy
   @Input() embedded = false;
   @Input() onMap = false;
   @Input() mapReadOnly = false;
+  /** This place's plan on a drawn map, when it has one, and whether the map already shows it. */
+  @Input() planName: string | null = null;
+  @Input() planOpen = false;
+  @Output() planShow = new EventEmitter<void>();
   @Input() destinationMaps: { id: string; name: string }[] = [];
   @Input() activeMapId = '';
   @Output() destinationOpen = new EventEmitter<string>();
@@ -81,6 +85,13 @@ export class LocationDetailComponent implements OnInit, AfterViewInit, OnDestroy
   }
   @Output() placementChange = new EventEmitter<boolean>();
   aliasDraft = '';
+  addingAlias = false;
+  @ViewChild('aliasInput') aliasInput?: ElementRef<HTMLInputElement>;
+  readonly bookLabel = getBookLabel;
+  get selectedBooks(): Book[] {
+    const ids: string[] = this.locationForm.get('books')?.value || [];
+    return this.books.filter(book => ids.includes(book.id));
+  }
   saveError = '';
   private pendingAutoSave: Promise<void> | null = null;
   private createdRoutePending = false;
@@ -90,8 +101,6 @@ export class LocationDetailComponent implements OnInit, AfterViewInit, OnDestroy
   private readonly destroyRef = inject(DestroyRef);
 
   @ViewChild('nameInput') nameInput?: ElementRef<HTMLInputElement>;
-
-  readonly locationTypes = LOCATION_TYPES;
 
   locationId: string | null = null;
   isNewLocation = false;
@@ -205,7 +214,7 @@ export class LocationDetailComponent implements OnInit, AfterViewInit, OnDestroy
     if (this.sagaZoom?.blocksPageShortcut(event)) return;
     // The description editor uses Escape itself (closing completion/search).
     if (event.key === 'Escape' && !event.defaultPrevented) {
-      if (document.querySelector('.location-help:popover-open')) return;
+      if (document.querySelector('.location-popover:popover-open')) return;
       event.preventDefault();
       this.ngZone.run(() => {
         if (this.showImagePickerDialog || this.imagePickerService.isOpen) {
@@ -241,6 +250,7 @@ export class LocationDetailComponent implements OnInit, AfterViewInit, OnDestroy
     this.loadError = '';
     this.saveError = '';
     this.aliasDraft = '';
+    this.addingAlias = false;
     if (this.isNewLocation) {
       this.location = null;
       this.locationForm.reset({
@@ -390,6 +400,11 @@ export class LocationDetailComponent implements OnInit, AfterViewInit, OnDestroy
 
   get aliases(): string[] {
     return (this.locationForm.get('aliasesText')?.value || '').split('\n').filter(Boolean);
+  }
+  startAlias(): void {
+    this.addingAlias = true;
+    this.cdr.detectChanges();
+    this.aliasInput?.nativeElement.focus();
   }
   onAliasInput(event: Event): void { this.aliasDraft = (event.target as HTMLInputElement).value; }
   onAliasKeydown(event: KeyboardEvent): void {

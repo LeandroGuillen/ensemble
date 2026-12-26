@@ -5,6 +5,7 @@ import { WORLD_MAP_FILE } from '../constants/project.constants';
 import { pathJoin } from '../utils/path.utils';
 import { emptyWorldMap, emptyWorldMaps, parseWorldMaps, serializeWorldMaps, parseMapBackground, NamedWorldMap, WorldMapCollection, WorldMapBackground, WorldMap, MapMembership } from '../utils/world-map.utils';
 import { inspectMapSvg, mapSvgUrl, mapImageExtension, inspectRasterMapImage } from '../utils/map-background.utils';
+import { InkMap, isInkMapFile, parseInkMap } from '../utils/ink-map.utils';
 import { ElectronService } from './electron.service';
 import { FileChangeEvent, FileWatcherService } from './file-watcher.service';
 import { LocationService } from './location.service';
@@ -94,9 +95,9 @@ export class WorldMapService {
     const mapId = this.activeMapId;
     if (!state || !project || !this.isEditable(state)) return false;
     const extension = mapImageExtension(name);
-    const raster = extension === 'svg' ? null : await inspectRasterMapImage(source, name);
-    const image = raster || inspectMapSvg(source);
-    const { width, height } = image;
+    const drawn = isInkMapFile(name) ? parseInkMap(source) : null;
+    const raster = extension === 'svg' || drawn ? null : await inspectRasterMapImage(source, name);
+    const { width, height } = drawn ? { width: drawn.frame[2] - drawn.frame[0], height: drawn.frame[3] - drawn.frame[1] } : raster || inspectMapSvg(source);
     const current = () => generation === this.projectGeneration && !!this.snapshot && this.isEditable(this.snapshot) && this.collection.maps.some(entry => entry.id === mapId);
     if (!current()) return false;
     const file = `assets/maps/${crypto.randomUUID()}.${extension}`;
@@ -111,16 +112,30 @@ export class WorldMapService {
     const map = this.collection.maps.find(entry => entry.id === mapId)!.map;
     const previous = map.background;
     // Replacement preserves the existing frame. A new map is centred on world origin.
+    const frame = isInkMapFile(previous?.file) ? undefined : previous;
     const initialScale = Math.max(1, 1000 / Math.max(width, height));
-    const frameWidth = previous?.width ?? width * initialScale;
+    const frameWidth = frame?.width ?? width * initialScale;
     const frameHeight = frameWidth * height / width;
-    const background: WorldMapBackground = {
+    // A drawing brings its own coordinates; an image takes the frame it replaces.
+    const background: WorldMapBackground = drawn ? {
+      file, name: name.slice(0, 255), width, height,
+      x: drawn.frame[0] - drawn.origin[0], y: drawn.frame[1] - drawn.origin[1], opacity: 1, visible: true,
+    } : {
       file, name: name.slice(0, 255), width: frameWidth, height: frameHeight,
-      x: previous?.x ?? -frameWidth / 2, y: previous?.y ?? -frameHeight / 2,
+      x: frame?.x ?? -frameWidth / 2, y: frame?.y ?? -frameHeight / 2,
       opacity: previous?.opacity ?? 1, visible: true,
     };
     if (!parseMapBackground(background)) throw new Error('The replacement map dimensions exceed the supported range.');
     return this.applyToMap(mapId, { ...map, background });
+  }
+
+  /** The geometry of a drawn map (`*.inkmap.json` background). */
+  async drawnMap(background: WorldMapBackground): Promise<InkMap> {
+    const project = this.projectPath;
+    if (!project || !parseMapBackground(background) || !isInkMapFile(background.file)) throw new Error('Invalid drawn map path.');
+    const result = await this.electronService.readFile(pathJoin(project, background.file));
+    if (!result.success || !result.content) throw new Error(result.error || 'Could not read the drawn map.');
+    return new InkMap(parseInkMap(result.content));
   }
 
   async backgroundImage(background: WorldMapBackground): Promise<string> {

@@ -263,7 +263,7 @@
 .location-drawer {
   display: flex; flex-direction: column;
   app-location-detail { flex: 1; min-height: 0; }
-  flex: 0 0 min(450px, 42%); min-width: 320px; min-height: 0; overflow: hidden;
+  flex: 0 0 min(400px, 42%); min-width: 320px; min-height: 0; overflow: hidden;
   border: 1px solid var(--color-border); border-radius: var(--radius-lg);
 }
 .details-left .location-drawer { order: -1; }
@@ -273,7 +273,7 @@
   .map-body { position: relative; flex-direction: row; padding: 0 var(--spacing-md) var(--spacing-md); }
   .map-banner { margin: 0 var(--spacing-md) var(--spacing-sm); }
   .map-stage { min-height: 350px; }
-  .location-drawer { position: absolute; top: 0; bottom: 16px; right: 16px; width: min(450px, calc(100% - 32px)); z-index: 3; }
+  .location-drawer { position: absolute; top: 0; bottom: 16px; right: 16px; width: min(400px, calc(100% - 32px)); z-index: 3; }
   .details-left .location-drawer { left: 16px; right: auto; }
 }
 
@@ -556,7 +556,6 @@
   label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--color-text-secondary); }
   input[type=color] { width: 32px; height: var(--control-height-sm); }
 }
-.location-area-actions { display: flex; flex-wrap: wrap; gap: var(--spacing-sm); padding: var(--spacing-sm) var(--spacing-md); border-bottom: 1px solid var(--color-border-subtle); }
 
 .location-area.editing { visibility: hidden; }
 .area-vertex.editable {
@@ -594,4 +593,63 @@
   .new-location-btn {
     margin-inline-start: auto;
   }
+}
+
+/* Drawn maps: pins take the ink of the drawing underneath, whatever the theme. */
+.map-canvas { position: relative; }
+.map-canvas.ink {
+  --ink: #2b241c;
+  --ink-paper: #f4eddd;
+  --ink-red: #9b3122;
+
+  .pin-disc { r: 13px; fill: var(--ink-paper); stroke: var(--ink); stroke-width: 1.5; filter: none; }
+  .pin-icon { color: var(--ink); }
+  .pin-label, .road-label, .area-label {
+    font-family: 'IM Fell English', serif; font-weight: 400; font-size: 17px; letter-spacing: 0;
+    fill: var(--ink); stroke: var(--ink-paper); stroke-width: 4.5px;
+  }
+  .road-label { font-style: italic; font-size: 15px; }
+  .road-line { stroke: var(--ink); filter: none; }
+  /* A place with its own mark keeps only the ring, as its click area and focus. */
+  .pin-marked .pin-disc { r: 16px; fill: transparent; stroke: transparent; }
+  .pin:hover .pin-disc, .pin:focus-visible .pin-disc, .pin.selected .pin-disc, .pin.dragging .pin-disc, .pin.road-from .pin-disc { stroke: var(--ink-red); stroke-width: 2; }
+  .pin.road-from:not(.pin-marked) .pin-disc { fill: var(--ink-paper); }
+  .pin.road-from .pin-icon { color: var(--ink-red); }
+  .pin:hover .pin-label, .pin.selected .pin-label, .pin:focus-visible .pin-label { fill: var(--ink-red); }
+  .pin-hidden { display: none; }
+  .location-area polygon { pointer-events: stroke; }
+}
+.ink-glyph, .ink-dot, .ink-dot-core { pointer-events: none; }
+.ink-glyph path { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.ink-glyph .ink-halo { fill: var(--ink-paper); stroke: var(--ink-paper); stroke-width: 5; }
+.ink-glyph .ink-detail { stroke-width: 1.1; }
+.ink-dot { fill: var(--ink-paper); stroke: var(--ink); stroke-width: 1.5; }
+.ink-dot-core { fill: var(--ink); }
+.ink-lettering {
+  fill: transparent; stroke: transparent; rx: 4px; cursor: pointer; pointer-events: all;
+  .pin:focus-visible &, .pin.selected & { stroke: var(--ink-red); stroke-width: 1.5; }
+}
+
+.map-views {
+  position: absolute; top: var(--spacing-sm); left: var(--spacing-sm); z-index: 1;
+  display: flex; gap: 2px; max-width: calc(100% - 290px); overflow-x: auto; scrollbar-width: none;
+  padding: var(--spacing-xs); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-elevated);
+  button {
+    flex-shrink: 0; height: 28px; padding: 0 9px; border: 0; border-radius: var(--radius-sm); background: transparent;
+    color: var(--color-text-secondary); font: inherit; font-size: .8125rem; white-space: nowrap; cursor: pointer;
+    /* Room for the bold name, so nothing moves when it becomes current. */
+    &::before { content: attr(data-name); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+    &:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
+    &:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -2px; }
+    &.active { color: var(--selected-fg); background: var(--selected-bg); font-weight: 600; }
+  }
+}
+.known-places {
+  position: absolute; bottom: 14px; left: 14px; z-index: 2; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px);
+  padding: 8px 8px 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-bg-elevated); color: var(--color-text-primary); font-size: .8125rem; box-shadow: var(--shadow-sm);
+  .btn { white-space: nowrap; }
+}
+@container worldmap (max-width: 720px) {
+  .map-views { top: 56px; max-width: calc(100% - 2 * var(--spacing-sm)); }
 }

@@ -6,6 +6,7 @@ import { LocationService } from './location.service';
 import { LoggingService } from './logging.service';
 import { ProjectService } from './project.service';
 import { WorldMapService } from './world-map.service';
+import { INK_MAP_FIXTURE } from '../utils/ink-map.fixture';
 import { parseWorldMaps, setPinPosition, setLocationArea, removeAreaPin } from '../utils/world-map.utils';
 
 const PROJECT = '/vault';
@@ -154,6 +155,19 @@ describe('WorldMapService', () => {
     await expectAsync(service.importBackground('<html/>', 'Bad.svg')).toBeRejected();
     electron.saveBase64Image.and.resolveTo({ success: false, error: 'Disk full' });
     await expectAsync(service.importBackground(pngUrl, 'Fail.png')).toBeRejectedWithError('Disk full');
+
+    // A drawing uses its own coordinates, and an image that replaces it does not inherit them
+    const ink = JSON.stringify(INK_MAP_FIXTURE);
+    expect(await service.importBackground(ink, 'Isle.inkmap.json')).toBeTrue();
+    const drawing = service.snapshot!.map.background!;
+    expect(drawing.file).toMatch(/^assets\/maps\/[^/]+\.inkmap\.json$/);
+    expect([drawing.x, drawing.y, drawing.width, drawing.height]).toEqual([-100, -50, 200, 100]);
+    electron.readFile.and.resolveTo({ success: true, content: ink });
+    expect((await service.drawnMap(drawing)).find(['Hamlet'])).toEqual(jasmine.objectContaining({ x: 10, y: 10 }));
+    await expectAsync(service.drawnMap(raster)).toBeRejected();
+    await expectAsync(service.importBackground('{}', 'Bad.inkmap.json')).toBeRejectedWithError(/not a drawn map/);
+    await service.importBackground(SVG, 'World.svg');
+    expect(service.snapshot!.map.background!.width).toBe(1000);
 
     // Selection change during async import attaches to original map; project switch discards it
     await service.createMap('City');

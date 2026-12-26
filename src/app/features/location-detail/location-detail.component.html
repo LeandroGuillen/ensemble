@@ -1,94 +1,118 @@
-<div class="location-detail">
-  <div class="location-detail-content">
-    @if (isLoading) { <p class="quiet-status">Loading location…</p> }
-    @if (loadError) { <p class="field-error" role="alert">{{ loadError }}</p> }
-    @if (!isLoading && !loadError) {
-      <form [formGroup]="locationForm" (ngSubmit)="$event.preventDefault()" (focusout)="onFieldBlur()" class="location-form">
+@if (loadError) {
+  <div class="panel-toolbar">
+    <p class="field-error" role="alert">{{ loadError }}</p>
+    <span class="toolbar-spacer"></span>
+    <button type="button" class="icon-btn" title="Close (Esc)" aria-label="Close" (click)="cancel()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+  </div>
+} @else if (isLoading) {
+  <p class="quiet-status">Loading location…</p>
+} @else {
+  <form [formGroup]="locationForm" (ngSubmit)="$event.preventDefault()" (focusout)="onFieldBlur()" class="location-form">
+    <div class="panel-toolbar">
+      <app-location-type-select appProjectReadOnly class="type-select" [quiet]="true" formControlName="type"></app-location-type-select>
+      <span class="toolbar-spacer"></span>
+      <span class="save-status" role="status" aria-live="polite">
+        @if (!saveError && locationForm.valid && (isSaving || locationForm.dirty)) { Saving… }
+      </span>
+      <button type="button" class="icon-btn menu-button" popovertarget="location-menu" title="More" aria-label="Location actions"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#more-horizontal" /></svg></button>
+      <button type="button" class="icon-btn" title="Close (Esc)" aria-label="Close" (click)="cancel()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+    </div>
+    @if (saveError) {
+      <p class="save-error" role="alert">{{ saveError }} <button type="button" class="text-action" (click)="flushAutoSave()">Retry</button></p>
+    }
+
+    <div class="panel-scroll">
+      @if (thumbnailPreviewUrl) {
+        <button appProjectReadOnly type="button" class="location-image" (click)="openImagePicker()" title="Change image" aria-label="Change image"><img [src]="thumbnailPreviewUrl" alt="" /></button>
+      }
+
+      <div class="panel-body">
         <header class="location-identity">
-          <div class="identity-text">
-            <input appProjectReadOnly #nameInput id="locationName" class="location-title" (keydown.enter)="$event.preventDefault(); nameInput.blur()" formControlName="name" placeholder="New location" aria-label="Location name" [class.error]="getFieldError('name')" />
-            @if (getFieldError('name')) { <p class="field-error">{{ getFieldError('name') }}</p> }
+          <input appProjectReadOnly #nameInput id="locationName" class="location-title" (keydown.enter)="$event.preventDefault(); nameInput.blur()" formControlName="name" placeholder="Name this place" aria-label="Location name" autocomplete="off" [class.error]="getFieldError('name')" />
+          @if (getFieldError('name')) { <p class="field-error">{{ getFieldError('name') }}</p> }
+          @if (aliases.length || addingAlias) {
             <div class="alias-editor">
               @for (alias of aliases; track $index) {
                 <span class="alias-chip">{{ alias }}<button appProjectReadOnly type="button" class="alias-chip-remove" (click)="removeAlias($index)" [attr.aria-label]="'Remove alternative name ' + alias"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button></span>
               }
-              <input appProjectReadOnly class="alias-input" [value]="aliasDraft" (input)="onAliasInput($event)" (keydown)="onAliasKeydown($event)" (blur)="addAlias()" placeholder="+ a.k.a." aria-label="Add an alternative name (a.k.a.)" title="Press Enter or comma to add" />
+              @if (addingAlias) { <input appProjectReadOnly #aliasInput class="alias-input" [value]="aliasDraft" (input)="onAliasInput($event)" (keydown)="onAliasKeydown($event)" (blur)="addAlias(); addingAlias = false" placeholder="Also called…" aria-label="Add an alternative name (a.k.a.)" title="Press Enter to add" /> }
             </div>
-            @if (!thumbnailPreviewUrl) {
-              <button appProjectReadOnly type="button" class="text-action add-image" (click)="openImagePicker()">+ Image</button>
-            }
-          </div>
-          @if (thumbnailPreviewUrl) {
-            <button appProjectReadOnly type="button" class="location-image" (click)="openImagePicker()" title="Change image"><img [src]="thumbnailPreviewUrl" [alt]="locationForm.get('name')?.value || 'Location'" /></button>
           }
-          <details #actions class="location-actions">
-            <summary class="icon-btn" aria-label="Location actions" title="Location actions">
-              <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#more-horizontal" /></svg>
-            </summary>
-            <div class="actions-menu">
-              @if (thumbnailPreviewUrl) { <button appProjectReadOnly type="button" (click)="removeThumbnail(); actions.open = false">Remove image</button> }
-              @if (location) {
-                <button appProjectReadOnly type="button" [disabled]="mapReadOnly" (click)="placementChange.emit(!onMap); actions.open = false">{{ onMap ? 'Move off map' : 'Place on map' }}<small>{{ onMap ? 'Keep the location; clear its position and roads.' : 'Choose this location’s position by clicking the map.' }}</small></button>
-                <button appProjectReadOnly type="button" class="delete-action" (click)="actions.open = false; deleteLocation()" [disabled]="isSaving">Delete location…<small>Move the location to Trash. Undo is available.</small></button>
-              }
-            </div>
-          </details>
+          @if (bookSelectItems.length) {
+            <button appProjectReadOnly type="button" class="book-tags" popovertarget="location-books" aria-label="Books this location appears in" title="Choose books">
+              @for (book of selectedBooks; track book.id) {
+                <span class="book-tag"><span class="book-dot" [style.background]="book.color" aria-hidden="true"></span>{{ bookLabel(book) }}</span>
+              } @empty { <span class="book-tag">+ Add to a book</span> }
+            </button>
+          }
         </header>
-        <div class="save-status" role="status" aria-live="polite">
-          @if (saveError) { <span class="field-error">{{ saveError }}</span> <button type="button" class="text-action" (click)="flushAutoSave()">Retry</button> }
-          @else if (isSaving) { Saving… }
-          @else if (locationForm.dirty) { Unsaved changes }
-          @else if (location) { Saved automatically }
-          @else { Add a name to create a location }
-        </div>
 
-        <div class="location-properties">
-          <div class="property">
-            <div class="field-heading"><label class="form-label">Type</label><button type="button" class="info-button type-info" popovertarget="location-type-help" aria-label="Location types and examples">i</button></div>
-            <span id="locationTypeHint" class="sr-only">Choose a location type. Use the information button for examples.</span>
-            <app-location-type-select appProjectReadOnly formControlName="type"></app-location-type-select>
-          </div>
-          <div class="property">
-            <label class="form-label" for="mapIcon">Icon</label>
-            <app-location-type-select appProjectReadOnly mode="icon" [locationType]="locationForm.get('type')?.value" formControlName="mapIcon"></app-location-type-select>
-          </div>
-        </div>
-        @if (embedded) {
-          <section class="destination-map-field">
-            <label class="form-label" for="destinationMap">Destination map</label>
-            <select appProjectReadOnly id="destinationMap" class="form-control" formControlName="destinationMapId">
-              <option value="">None</option>
-              @for (map of destinationMaps; track map.id) { <option [value]="map.id">{{ map.name }}</option> }
-              @if (locationForm.get('destinationMapId')?.value && !destinationMap) { <option [value]="locationForm.get('destinationMapId')?.value">Unavailable map</option> }
-            </select>
-            @if (destinationMap; as map) {
-              <button type="button" class="btn btn-sm btn-secondary" [disabled]="map.id === activeMapId || isSaving" (click)="openDestination()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map" /></svg>Open {{ map.name }}</button>
-            }
-            <small>Double-click this location’s icon or area to open its destination map.</small>
-          </section>
+        @if (location && !onMap) {
+          <button appProjectReadOnly type="button" class="btn btn-secondary main-action" [disabled]="mapReadOnly" (click)="placementChange.emit(true)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#pin" /></svg>Place on the map</button>
+        } @else if (planName) {
+          <button type="button" class="btn btn-secondary main-action" [disabled]="planOpen" (click)="planShow.emit()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#locate" /></svg>Zoom in to {{ planName }}</button>
+        } @else if (destinationMap; as map) {
+          @if (map.id !== activeMapId) {
+            <button type="button" class="btn btn-secondary main-action" [disabled]="isSaving" (click)="openDestination()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map" /></svg>Open map: {{ map.name }}</button>
+          }
         }
-        @if (bookSelectItems.length) {
-          <section class="books-field"><label class="form-label">Books</label><app-multi-select-buttons appProjectReadOnly [items]="bookSelectItems" [selectedIds]="locationForm.get('books')?.value || []" (selectionChange)="onBooksChange($event)"></app-multi-select-buttons></section>
-        }
-        <section class="description-field">
-          <div class="field-heading"><label class="form-label" for="locationContent">Description</label><button type="button" class="info-button description-info" popovertarget="location-description-help" aria-label="Description formatting and links">i</button></div>
-          <app-markdown-editor appProjectReadOnly id="locationContent" class="description-editor" formControlName="content" placeholder="Describe this place…" [linkResolver]="linkResolver" [linkSuggestions]="linkSuggestions" (linkOpen)="openDescriptionLink($event)"></app-markdown-editor>
-        </section>
+
+        <app-markdown-editor appProjectReadOnly id="locationContent" class="description-editor" aria-label="Description" formControlName="content" placeholder="Describe this place…" [linkResolver]="linkResolver" [linkSuggestions]="linkSuggestions" (linkOpen)="openDescriptionLink($event)"></app-markdown-editor>
+
         @for (record of location ? [location] : []; track record.id) {
           <app-mentioned-in [targetId]="record.id" [targetName]="record.name" [targetAliases]="record.aliases || []"></app-mentioned-in>
         }
-      </form>
-    }
-  </div>
-</div>
 
-<div id="location-type-help" popover class="location-help type-help">
-  <h3>Location types and examples</h3>
-  <dl>@for (type of locationTypes; track type.value) { <dt>{{ type.label }}</dt><dd>{{ type.description }} {{ type.examples }}</dd> }</dl>
+        @if (location) {
+          <details class="map-settings">
+            <summary><svg class="ui-icon chevron" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-right" /></svg>Map settings</summary>
+            <div class="map-settings-body">
+              <div class="setting">
+                <label for="mapIcon">Icon</label>
+                <app-location-type-select appProjectReadOnly mode="icon" [locationType]="locationForm.get('type')?.value" formControlName="mapIcon"></app-location-type-select>
+              </div>
+              @if (destinationMaps.length > 1 || locationForm.get('destinationMapId')?.value) {
+                <div class="setting" title="Double-clicking this place opens the map you choose">
+                  <label for="destinationMap">Leads to</label>
+                  <select appProjectReadOnly id="destinationMap" class="form-control" formControlName="destinationMapId">
+                    <option value="">No other map</option>
+                    @for (map of destinationMaps; track map.id) { <option [value]="map.id">{{ map.name }}</option> }
+                    @if (locationForm.get('destinationMapId')?.value && !destinationMap) { <option [value]="locationForm.get('destinationMapId')?.value">Unavailable map</option> }
+                  </select>
+                </div>
+              }
+              <div class="setting-actions">
+                <ng-content select="[mapActions]" />
+                @if (onMap) { <button appProjectReadOnly type="button" class="btn btn-sm btn-secondary" [disabled]="mapReadOnly" title="Keeps the location; clears its position and roads" (click)="placementChange.emit(false)">Take off the map</button> }
+              </div>
+            </div>
+          </details>
+        }
+      </div>
+    </div>
+  </form>
+}
+
+<div #menu id="location-menu" popover class="location-popover location-menu" (click)="menu.hidePopover()">
+  <button appProjectReadOnly type="button" (click)="openImagePicker()">{{ thumbnailPreviewUrl ? 'Change image…' : 'Add image…' }}</button>
+  @if (thumbnailPreviewUrl) { <button appProjectReadOnly type="button" (click)="removeThumbnail()">Remove image</button> }
+  <button appProjectReadOnly type="button" (click)="startAlias()">Add another name</button>
+  <button type="button" popovertarget="location-writing-help" (click)="$event.stopPropagation()">Writing help</button>
+  @if (location) {
+    <button appProjectReadOnly type="button" class="delete-action" title="Moves the location to the Trash. You can undo it." [disabled]="isSaving" (click)="deleteLocation()">Delete location…</button>
+  }
 </div>
-<div id="location-description-help" popover class="location-help description-help">
-  <h3>Description</h3>
-  <p>Type [[ to link a location, character, or House. Use [[Name|display text]] for a different label, or a path such as [[locations/_grey-harbor.md]]. Ctrl+click a link to open it.</p>
-  <p>Ctrl+B bold · Ctrl+I italic · Ctrl+K link · Ctrl+F find</p>
+<div id="location-books" popover class="location-popover location-books">
+  <app-multi-select-buttons appProjectReadOnly label="Books" [items]="bookSelectItems" [selectedIds]="locationForm.get('books')?.value || []" (selectionChange)="onBooksChange($event)"></app-multi-select-buttons>
+</div>
+<div id="location-writing-help" popover class="location-popover writing-help">
+  <p>Type <kbd>[[</kbd> to link a place, character or House, and <kbd>Ctrl</kbd>+click a link to open it.</p>
+  <p>To show other words, write <code>[[Name|other words]]</code>.</p>
+  <dl>
+    <dt><kbd>Ctrl</kbd> <kbd>B</kbd></dt><dd>Bold</dd>
+    <dt><kbd>Ctrl</kbd> <kbd>I</kbd></dt><dd>Italic</dd>
+    <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Link</dd>
+    <dt><kbd>Ctrl</kbd> <kbd>F</kbd></dt><dd>Find</dd>
+  </dl>
 </div>
 <app-image-picker-dialog [visible]="showImagePickerDialog" (visibleChange)="showImagePickerDialog = $event" (imageSelected)="onImageSelected($event)" (closed)="closeImagePicker()"></app-image-picker-dialog>

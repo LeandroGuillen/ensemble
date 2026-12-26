@@ -186,6 +186,10 @@ spot for **New location here…**. The toolbar's **New location** button (or N)
 opens the same list, then you click the map to place your pick. **Manage
 Locations** chooses which types join the map automatically. Drag pins to move them, drag the
 background to pan, and scroll to zoom. Clicking a pin opens the location.
+The panel shows the place's name, books and description, and saves as you type: click its
+type, its books or its picture to change them. The **⋯** menu adds a picture or another
+name and deletes the place; **Map settings**, at the bottom, holds its icon, area and
+the map it leads to.
 **Draw roads** connects pins: click one, then another; clicking a connected
 pair again removes the road. Click a road to give it a label such as "Coast
 road, 3 days". Enter, Tab, clicking the background (including starting a pan),
@@ -195,6 +199,23 @@ Undo restores the road with that label. Every change is saved to `world-map.md`
 right away, and Ctrl+Z and Ctrl+Shift+Z undo and redo. Focused pins move with the arrow keys (Shift for
 bigger steps); Delete takes them off the map. In a read-only project you can look
 around and open places, but not change the map.
+
+One map is enough for most worlds. For something apart, such as the floor plan of a
+castle, choose **New map…** in the gear menu; a list to switch maps then appears in the toolbar.
+
+### Drawn maps
+
+A map's background can be a picture, or a **drawn map** (`.inkmap.json`, added from the
+gear menu like a picture). Ensemble draws it in ink at every zoom, so one map holds the
+whole world, a country, and the streets of a city: keep scrolling in, or use the row of
+places at the top to fly there. Double-clicking a city that has a plan flies to it.
+
+Locations that the drawing knows by name or alias are offered as **Place them**, which
+puts them all in their spot at once (Ctrl+Z takes them off again). Small places appear as you
+zoom in, and where pins would pile up the more important one shows. The gear menu
+turns mountains, borders, roads, railways and the places that have no location on or off.
+
+To change the drawing, replace the file from the same menu. Pins stay where they are.
 
 ## Casts and pinboards
 

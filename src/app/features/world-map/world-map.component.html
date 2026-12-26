@@ -1,12 +1,15 @@
 <div class="world-map">
   <header appPageTop class="map-toolbar" [class.shelf-map-toolbar]="navigationLayout.layout === 'shelf'" aria-label="Map tools">
     <h1>Map</h1>
-    <select id="active-map" class="form-control map-picker" aria-label="Current map" [ngModel]="activeMapId" [disabled]="!state || mapBusy || backgroundBusy || areaSaving" (ngModelChange)="switchMap($event)">
-      @for (entry of maps; track entry.id) { <option [value]="entry.id">{{ entry.name }}</option> }
-    </select>
+    @if (maps.length > 1) {
+      <select id="active-map" class="form-control map-picker" aria-label="Current map" [ngModel]="activeMapId" [disabled]="!state || mapBusy || backgroundBusy || areaSaving" (ngModelChange)="switchMap($event)">
+        @for (entry of maps; track entry.id) { <option [value]="entry.id">{{ entry.name }}</option> }
+      </select>
+    }
     <details #options class="map-options">
       <summary class="icon-btn" title="Map options" aria-label="Map options"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#settings" /></svg></summary>
       <div class="map-options-panel">
+        <button type="button" class="option-action" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="openMapForm('create'); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>New map…</button>
         <button type="button" class="option-action map-overflow-action" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="openMapForm('rename'); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>Rename map</button>
         <button type="button" class="option-action map-overflow-action" [disabled]="mapBusy || backgroundBusy" (click)="loadAll(true); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg>Reload</button>
         <button type="button" class="option-action map-overflow-action" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="duplicateActiveMap(); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#copy" /></svg>Duplicate map</button>
@@ -20,8 +23,14 @@
         </div>
         <div class="option-section background-options">
           <span class="option-label">Background</span>
+          @if (ink) {
+            @for (layer of inkLayerNames; track layer.id) {
+              <label class="checkbox-label"><input type="checkbox" [checked]="inkLayers[layer.id]" (change)="toggleInkLayer(layer.id)" /><span>{{ layer.label }}</span></label>
+            }
+            @if (knownPlaces.length; as count) { <button type="button" class="option-action" [disabled]="readOnly || mapBusy" (click)="placeKnownPlaces(); options.open = false"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#locate" /></svg>Place {{ count }} known {{ count === 1 ? 'location' : 'locations' }}</button> }
+          }
           <input #backgroundInput type="file" [accept]="mapImageAccept" hidden (change)="uploadBackground($event)" />
-          <button type="button" class="option-action" [disabled]="readOnly || backgroundBusy" (click)="backgroundInput.click()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#folder" /></svg>{{ backgroundBusy ? 'Uploading…' : background ? 'Replace image…' : 'Upload image…' }}</button>
+          <button type="button" class="option-action" [disabled]="readOnly || backgroundBusy" (click)="backgroundInput.click()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#folder" /></svg>{{ backgroundBusy ? 'Uploading…' : background ? 'Replace image or drawn map…' : 'Upload image or drawn map…' }}</button>
           @if (background; as bg) {
             <span class="background-name" [title]="bg.name">{{ bg.name }}</span>
             <label class="opacity-control">Opacity<input #opacity type="range" min="0" max="1" step="0.05" [value]="bg.opacity" [disabled]="readOnly" (change)="setBackgroundOpacity(opacity.value)" /></label>
@@ -30,7 +39,6 @@
         </div>
       </div>
     </details>
-    <button type="button" class="icon-btn" title="New map" aria-label="New map" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="openMapForm('create')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg></button>
     <button type="button" class="map-inline-action" title="Rename map" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="openMapForm('rename')"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#edit" /></svg>Rename map</button>
     <button type="button" class="map-inline-action" title="Reload" [disabled]="mapBusy || backgroundBusy" (click)="loadAll(true)"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#refresh" /></svg>Reload</button>
     <button type="button" class="map-inline-action" title="Duplicate map" [disabled]="readOnly || mapBusy || backgroundBusy" (click)="duplicateActiveMap()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#copy" /></svg>Duplicate map</button>
@@ -168,15 +176,17 @@
           @if (areaError) { <span class="map-form-error" role="alert">{{ areaError }}</span> }
         </div>
       }
-      @if (unpositionedLocations.length && !placementLocation && !areaLocation) {
+      @if (unpositionedLocations.length && !placementLocation && !areaLocation && !offerKnownPlaces) {
         <button class="position-queue" (click)="openMembership()" title="Open locations to set their positions"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#locate" /></svg>{{ unpositionedLocations.length }} to position</button>
       }
       @if (placementLocation; as location) {
         <div class="placement-hint" role="status"><svg class="ui-icon" aria-hidden="true"><use [attr.href]="getTypeIcon(location.type)" /></svg><span>Click the map to position <strong>{{ location.name }}</strong></span><button class="icon-btn" title="Cancel positioning (Esc)" aria-label="Cancel positioning" (click)="placementLocation = null"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button></div>
       }
+      @if (ink && backgroundVisible) { <app-ink-map [map]="ink" [scene]="inkScene" [style.opacity]="background!.opacity" /> }
       <svg
         #canvas
         class="map-canvas"
+        [class.ink]="!!ink"
         [class.panning]="!!dragPosition"
         [class.road-mode]="roadMode"
         [class.placing]="!!placementLocation || !!areaLocation"
@@ -209,23 +219,30 @@
         @let markerScale = markerTransform;
         @let labelScale = labelTransform;
         @let nameY = labelY;
+        @let looks = pinLooks;
 
         <g [attr.transform]="transform">
           @if (background; as bg) {
-            @if (backgroundVisible) {
+            @if (backgroundVisible && backgroundUrl) {
               <image class="map-background" [attr.href]="backgroundUrl" [attr.x]="bg.x" [attr.y]="bg.y" [attr.width]="bg.width" [attr.height]="bg.height" [attr.opacity]="bg.opacity" preserveAspectRatio="xMidYMid meet" pointer-events="none" (error)="onBackgroundImageError()" />
             }
           }
           @for (area of areas; track area.locationId) {
             <g class="location-area" [class.selected]="selectedLocationId === area.locationId" [class.editing]="areaLocation?.id === area.locationId">
-              <polygon [attr.points]="area.shape" [attr.fill]="area.color" [attr.stroke]="area.color"
+              @let lettering = areaLettering(area.location);
+              <polygon [attr.points]="area.shape" [style.opacity]="areaTint(area.points)" [attr.fill]="area.color" [attr.stroke]="area.color"
                 tabindex="0" role="button" [attr.aria-label]="area.location.name + ' area. Press Enter to open'"
                 (pointerdown)="areaLocation || $event.button === 1 ? null : $event.stopPropagation()" (click)="onLocationClick(area.location)" (dblclick)="onLocationDoubleClick(area.location, $event)"
                 (keydown.enter)="openLocation(area.location)" (keydown.space)="$event.preventDefault(); openLocation(area.location)"
                 #areaMenuTrigger="cdkContextMenuTriggerFor" [cdkContextMenuTriggerFor]="areaContextMenu" [cdkContextMenuTriggerData]="{ location: area.location }" (cdkContextMenuOpened)="onPinMenuOpened(areaMenuTrigger)">
                 <title>{{ area.location.name }}</title>
               </polygon>
-              <text class="area-label" [attr.transform]="'translate(' + area.x + ' ' + area.y + ') ' + labelScale" text-anchor="middle">{{ area.location.name }}</text>
+              @if (!lettering) {
+                <text class="area-label" [attr.transform]="'translate(' + area.x + ' ' + area.y + ') ' + labelScale" text-anchor="middle">{{ area.location.name }}</text>
+              } @else if (lettering.shown) {
+                <rect class="ink-lettering" [attr.transform]="'translate(' + lettering.x + ' ' + lettering.y + ') ' + labelScale" [attr.x]="-lettering.width / 2" [attr.y]="-lettering.height / 2" [attr.width]="lettering.width" [attr.height]="lettering.height"
+                  (pointerdown)="areaLocation || $event.button === 1 ? null : $event.stopPropagation()" (click)="onLocationClick(area.location)"><title>{{ area.location.name }}</title></rect>
+              }
             </g>
           }
           @if (areaLocation && areaPoints.length) {
@@ -272,15 +289,20 @@
 
           @let matchingLocations = matchingLocations$ | async;
           @for (pin of placed; track pin.location.id) {
+            @let look = looks.get(pin.location.id);
+            @let nameAt = labels.get(pin.location.id);
             <g
               class="pin"
+              [class.pin-hidden]="look?.hidden"
+              [class.pin-marked]="!!look?.glyph || !!look?.dot"
               [class.selected]="selectedLocationId === pin.location.id"
               [class.filter-dim]="matchingLocations && !matchingLocations.has(pin.location.id)"
               [class.label-visible]="labels.has(pin.location.id)"
               [class.dragging]="dragPosition?.id === pin.location.id"
               [class.road-from]="roadFrom === pin.location.id"
               [attr.transform]="'translate(' + pin.x + ' ' + pin.y + ')'"
-              tabindex="0"
+              [attr.tabindex]="look?.hidden ? -1 : 0"
+              [attr.aria-hidden]="look?.hidden ? true : null"
               role="button"
               [attr.aria-label]="pin.location.name + ', ' + pin.typeLabel + (roadMode ? '. Press Enter to connect' : '. Press Enter to open')"
               [attr.data-location-id]="pin.location.id"
@@ -294,15 +316,27 @@
               (keydown)="onPinKeydown(pin, $event, pinMenuTrigger)"
             >
               <title>{{ pin.location.name }} ({{ pin.typeLabel }})</title>
+              @if (look?.text; as text) {
+                <rect class="ink-lettering" [attr.transform]="labelScale" [attr.x]="-text.width / 2" [attr.y]="-text.height / 2" [attr.width]="text.width" [attr.height]="text.height" />
+              } @else {
               <g [attr.transform]="markerScale">
                 <circle class="pin-disc" r="18" />
-                @if (markerMode === 'image' && thumbnailUrls.get(pin.location.id); as imageUrl) {
+                @if (look?.glyph && !(markerMode === 'image' && thumbnailUrls.get(pin.location.id))) {
+                  <g class="ink-glyph" transform="translate(0 10) scale(1.1)"><path class="ink-halo" [attr.d]="look!.glyph![0]" /><path [attr.d]="look!.glyph![0]" /><path class="ink-detail" [attr.d]="look!.glyph![1]" /></g>
+                } @else if (look?.dot && !(markerMode === 'image' && thumbnailUrls.get(pin.location.id))) {
+                  @if (look!.dot === 'capital' || look!.dot === 'city') {
+                    <path class="ink-dot" [attr.d]="cityOutline" [attr.transform]="look!.dot === 'city' ? 'scale(1.05)' : 'scale(1.25)'" />
+                  } @else {
+                    <circle class="ink-dot" [attr.r]="look!.dot === 'village' ? 4.2 : 6" /><circle class="ink-dot-core" [attr.r]="look!.dot === 'village' ? 1.6 : 2.3" />
+                  }
+                } @else if (markerMode === 'image' && thumbnailUrls.get(pin.location.id); as imageUrl) {
                   <image [attr.href]="imageUrl" x="-18" y="-18" width="36" height="36" preserveAspectRatio="xMidYMid slice" clip-path="url(#location-image-clip)" pointer-events="none" />
                 } @else {
                   <use class="pin-icon" [attr.href]="pin.icon" x="-10" y="-10" width="20" height="20" />
                 }
               </g>
-              <text class="pin-label" [attr.transform]="labelScale" [attr.y]="nameY" text-anchor="middle">{{ pin.location.name }}</text>
+              <text class="pin-label" [attr.transform]="labelScale" [attr.x]="nameAt?.x ?? 0" [attr.y]="nameAt?.y ?? nameY" [attr.text-anchor]="nameAt?.anchor ?? 'middle'">{{ pin.location.name }}</text>
+              }
             </g>
           }
           @if (quickAdd?.world || canvasMenu?.world; as point) {
@@ -350,11 +384,27 @@
         </div>
       }
 
+      @if (ink && ink.data.views.length) {
+        @let here = currentInkView;
+        <nav class="map-views" aria-label="Go to">
+          @for (view of ink.data.views; track view.name) {
+            <button type="button" [attr.data-name]="view.name" [class.active]="here === view.name" [attr.aria-current]="here === view.name ? 'location' : null" (click)="showView(view)">{{ view.name }}</button>
+          }
+        </nav>
+      }
+      @if (offerKnownPlaces) {
+        @let count = knownPlaces.length;
+        <div class="known-places" role="status">
+          <span>{{ count }} of your locations {{ count === 1 ? 'is' : 'are' }} on this drawing.</span>
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="mapBusy" (click)="placeKnownPlaces()">Place {{ count === 1 ? 'it' : 'them' }}</button>
+          <button type="button" class="icon-btn" title="Not now" aria-label="Not now" (click)="dismissKnownPlaces()"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#close" /></svg></button>
+        </div>
+      }
       <div class="map-controls" role="toolbar" aria-label="Map view">
-        <button class="icon-btn" (click)="zoomBy(1.25)" [disabled]="view.k >= zoomLimits.max" title="Zoom in" aria-label="Zoom in">
+        <button class="icon-btn" (click)="zoomBy(ink ? 1.8 : 1.25)" [disabled]="!canZoomIn" title="Zoom in" aria-label="Zoom in">
           <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#plus" /></svg>
         </button>
-        <button class="icon-btn" (click)="zoomBy(0.8)" [disabled]="view.k <= zoomLimits.min" title="Zoom out" aria-label="Zoom out">
+        <button class="icon-btn" (click)="zoomBy(ink ? 1 / 1.8 : 0.8)" [disabled]="!canZoomOut" title="Zoom out" aria-label="Zoom out">
           <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#minus" /></svg>
         </button>
         @if (background) { <button class="icon-btn" (click)="fitMap()" title="Fit map" aria-label="Fit map"><svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#map" /></svg></button> }
@@ -423,14 +473,21 @@
 
     @if (drawerOpen) {
       <aside class="location-drawer" aria-label="Location details">
-        @if (selectedLocation; as location) {
-          <div class="location-area-actions">
-            <button class="btn btn-sm btn-secondary" [disabled]="readOnly || areaSaving" (click)="beginArea(location)">{{ hasArea(location.id) ? 'Edit area' : 'Draw area' }}</button>
-            @if (hasArea(location.id) && hasPin(location.id)) { <button class="btn btn-sm btn-secondary" [disabled]="readOnly || areaSaving" title="Remove the pin and its connected roads; keep the area" (click)="removePinKeepArea(location.id)">Remove pin, keep area</button> }
-            @if (hasArea(location.id)) { <button class="btn btn-sm btn-secondary" [disabled]="readOnly || areaSaving" (click)="removeArea(location.id)">Remove area</button> }
-          </div>
-        }
-        <app-location-detail [embedded]="true" [destinationMaps]="maps" [activeMapId]="activeMapId" (destinationOpen)="openDestinationMap($event)" [onMap]="!!selectedPin || !!(selectedLocationId && hasArea(selectedLocationId))" [mapReadOnly]="readOnly" (placementChange)="changePlacement($event)"></app-location-detail>
+        @let place = selectedLocation;
+        @let plan = place && planView(place);
+        <app-location-detail [embedded]="true" [destinationMaps]="maps" [activeMapId]="activeMapId" (destinationOpen)="openDestinationMap($event)"
+          [planName]="plan?.name ?? null" [planOpen]="!!plan && currentInkView === plan.name" (planShow)="plan && showView(plan)"
+          [onMap]="!!selectedPin || !!(selectedLocationId && hasArea(selectedLocationId))" [mapReadOnly]="readOnly" (placementChange)="changePlacement($event)">
+          @if (place) {
+            <ng-container ngProjectAs="[mapActions]">
+              <button type="button" class="btn btn-sm btn-secondary" [disabled]="readOnly || areaSaving" (click)="beginArea(place)">{{ hasArea(place.id) ? 'Edit area' : 'Draw area' }}</button>
+              @if (hasArea(place.id)) {
+                @if (hasPin(place.id)) { <button type="button" class="btn btn-sm btn-secondary" [disabled]="readOnly || areaSaving" title="Removes the pin and its roads; keeps the area" (click)="removePinKeepArea(place.id)">Keep only the area</button> }
+                <button type="button" class="btn btn-sm btn-secondary" [disabled]="readOnly || areaSaving" (click)="removeArea(place.id)">Remove area</button>
+              }
+            </ng-container>
+          }
+        </app-location-detail>
       </aside>
     }
   </div>

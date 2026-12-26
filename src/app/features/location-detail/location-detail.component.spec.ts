@@ -173,9 +173,28 @@ describe('LocationDetailComponent', () => {
     name.focus(); name.value = 'New Harbor'; name.dispatchEvent(new Event('input', { bubbles: true })); name.blur();
     await f.whenStable();
     expect(upd.calls.mostRecent().args[1].name).toBe('New Harbor');
-    root.querySelector<HTMLButtonElement>('.type-info')!.click();
-    const help = root.querySelector<HTMLElement>('#location-type-help')!;
-    expect(help.matches(':popover-open')).toBeTrue();
-    help.hidePopover();
+    // The menu holds the rare actions; another name appears only once asked for
+    const menu = root.querySelector<HTMLElement>('#location-menu')!;
+    root.querySelector<HTMLButtonElement>('.menu-button')!.click();
+    expect(menu.matches(':popover-open')).toBeTrue();
+    expect(root.querySelector('.alias-input')).toBeNull();
+    Array.from(menu.querySelectorAll('button')).find(b => b.textContent!.includes('another name'))!.click();
+    f.detectChanges();
+    expect(menu.matches(':popover-open')).toBeFalse();
+    expect(document.activeElement).toBe(root.querySelector('.alias-input'));
+
+    // One main action: place it, go into its plan, or open the map it leads to
+    const action = () => root.querySelector<HTMLButtonElement>('.main-action')?.textContent?.trim();
+    expect(action()).toBe('Place on the map');
+    f.componentRef.setInput('onMap', true);
+    f.detectChanges();
+    expect(action()).toBeUndefined();
+    f.componentInstance.locationForm.patchValue({ destinationMapId: 'city' }, { emitEvent: false });
+    f.componentRef.setInput('destinationMaps', [{ id: 'world', name: 'World' }, { id: 'city', name: 'City' }]);
+    f.detectChanges();
+    expect(action()).toBe('Open map: City');
+    f.componentRef.setInput('planName', 'Harbor');
+    f.detectChanges();
+    expect(action()).toBe('Zoom in to Harbor');
   });
 });

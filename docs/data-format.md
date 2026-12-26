@@ -205,6 +205,36 @@ session Undo/Redo. Switching maps is a local
 preference and does not write the project. Unsupported versions or invalid map
 identities make the file read-only instead of overwriting it.
 
+### Drawn maps
+
+A background can be a **drawn map** instead of an image: a `*.inkmap.json` file with the
+geometry of one world, which Ensemble draws itself at any zoom, from the whole planet to
+the houses of a town. On such a map, pin and area coordinates keep four decimals (on
+image maps, edits use whole numbers). Versions before drawn maps existed cannot read a
+`world-map.md` that uses one and open it read-only.
+
+All positions share one coordinate system. The pin at `0, 0` is at the drawing's `origin`,
+so a new version of the file with the same origin keeps every pin where it was.
+
+| Key | Content |
+|---|---|
+| `format`, `version` | `"ensemble-ink-map"`, `1` |
+| `kmPerUnit` | Kilometres in one map unit; used by the scale bar and the plans |
+| `origin` | `[x, y]` of the drawing that sits at `0, 0` of the canvas |
+| `frame` | `[minX, minY, maxX, maxY]` of the world |
+| `views` | Buttons at the top of the map: `{ name, x, y, width, height }` |
+| `coast` | One to three levels of detail, coarse to fine: `{ q, r }`. Each ring in `r` is `[x, y, dx, dy, …]` in integers, divided by `q` |
+| `borders`, `minorBorders` | Lists of lines, each a list of `[x, y]` |
+| `relief` | `grids`: greyscale elevation images `{ image, box, cell, fade }` (data URLs; 42 grey levels per step). `peaks`: the tallest mountains, `[x, y, gap]` |
+| `labels` | Lettering without a mark: `{ name, x, y, kind: land or area, size, rotate, zoom: [appears, solid, fades, gone] }` |
+| `places` | `{ name, x, y, kind, zoom, side }`; `kind` is `capital`, `city`, `town`, `village`, `other`, `halt` or `pass`, and `zoom` is when it appears |
+| `roads`, `railways` | `{ kind: royal, main or track, name, points }` and `{ name, points }` |
+| `plans` | City and town plans: `{ place, x, y, perKm, scale, layers, labels, marks, hills }`. Positions inside a plan are km from its centre |
+| `glyphs` | The marks used by plans: `id: [outline, details]` as SVG path data |
+
+A location takes over the drawn place that has its name or one of its aliases (accents and
+case do not matter): the pin uses that place's mark, and follows the pin if you move it.
+
 ## Hierarchies
 
 The project root's `hierarchies.md` stores a version 1 collection in YAML

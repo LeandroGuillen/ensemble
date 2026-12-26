@@ -1,5 +1,6 @@
 import * as yaml from 'js-yaml';
 import { Location, LOCATION_TYPES } from '../interfaces/location.interface';
+import { isInkMapFile } from './ink-map.utils';
 import { parseMarkdown } from './markdown.utils';
 
 /**
@@ -21,7 +22,8 @@ import { parseMarkdown } from './markdown.utils';
  * (optional free notes, kept as is)
  * ```
  *
- * Coordinates are canvas units (no projection). Pins for locations that no
+ * Coordinates are canvas units (no projection). Edits use whole numbers, except on a
+ * drawn map (`*.inkmap.json` background), where one unit is kilometres wide. Pins for locations that no
  * longer exist are kept, so an undone delete puts the place back on the map.
  */
 export interface WorldMapPin {
@@ -86,10 +88,20 @@ export function emptyWorldMap(): WorldMap {
 
 const COORD_LIMIT = 1_000_000;
 
-function toCoord(value: unknown): number | null {
+/** Edits land on whole units, or on about a third of a metre on a drawn map. Files keep the finer value. */
+export function roundMapCoord(value: number, drawn: boolean): number {
+  return drawn ? Math.round(value * 1e4) / 1e4 : Math.round(value);
+}
+
+/** Drawn by Ensemble from geometry, instead of shown as an image. */
+export function isDrawnMap(map: Pick<WorldMap, 'background'> | undefined): boolean {
+  return isInkMapFile(map?.background?.file);
+}
+
+function toCoord(value: unknown, drawn = false): number | null {
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   if (typeof n !== 'number' || !Number.isFinite(n)) return null;
-  return Math.max(-COORD_LIMIT, Math.min(COORD_LIMIT, Math.round(n)));
+  return Math.max(-COORD_LIMIT, Math.min(COORD_LIMIT, roundMapCoord(n, drawn)));
 }
 
 function toId(value: unknown): string {
@@ -122,8 +134,8 @@ export function parseWorldMap(text: string): WorldMapParseResult {
     if (!raw || typeof raw !== 'object') continue;
     const entry = raw as Record<string, unknown>;
     const locationId = toId(entry['location']);
-    const x = toCoord(entry['x']);
-    const y = toCoord(entry['y']);
+    const x = toCoord(entry['x'], true);
+    const y = toCoord(entry['y'], true);
     if (!locationId || x === null || y === null || seen.has(locationId)) continue;
     seen.add(locationId);
     pins.push({ locationId, x, y });
@@ -151,7 +163,7 @@ export function parseWorldMap(text: string): WorldMapParseResult {
     for (const raw of fm['areas']) {
       const entry = raw as Record<string, unknown> | null;
       const locationId = entry && toId(entry['location']);
-      const points = entry && normalizeAreaPoints(entry['points']);
+      const points = entry && normalizeAreaPoints(entry['points'], true);
       const color = entry?.['color'] ?? DEFAULT_AREA_COLOR;
       if (!locationId || !points || typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color) || areaIds.has(locationId)) {
         return { map: emptyWorldMap(), error: 'Invalid map area. Areas need a location, a color and at least three distinct boundary points.' };
@@ -189,9 +201,8 @@ function worldMapFrontmatter(map: WorldMap, names?: ReadonlyMap<string, string>)
     })) } : {}),
     pins: map.pins.map((pin) => {
       const name = names?.get(pin.locationId);
-      return name
-        ? { location: pin.locationId, name, x: Math.round(pin.x), y: Math.round(pin.y) }
-        : { location: pin.locationId, x: Math.round(pin.x), y: Math.round(pin.y) };
+      const x = roundMapCoord(pin.x, true), y = roundMapCoord(pin.y, true);
+      return name ? { location: pin.locationId, name, x, y } : { location: pin.locationId, x, y };
     }),
     roads: map.roads.map((road) =>
       road.label ? { from: road.from, to: road.to, label: road.label } : { from: road.from, to: road.to }
@@ -201,8 +212,9 @@ function worldMapFrontmatter(map: WorldMap, names?: ReadonlyMap<string, string>)
 
 /** Pure edits used by the service (each returns a new map). */
 export function setPinPosition(map: WorldMap, locationId: string, x: number, y: number): WorldMap {
-  const nx = toCoord(x) ?? 0;
-  const ny = toCoord(y) ?? 0;
+  const drawn = isDrawnMap(map);
+  const nx = toCoord(x, drawn) ?? 0;
+  const ny = toCoord(y, drawn) ?? 0;
   const exists = map.pins.some((p) => p.locationId === locationId);
   return {
     ...map,
@@ -263,7 +275,7 @@ export function setRoadLabel(map: WorldMap, from: string, to: string, label: str
 export function parseMapBackground(raw: unknown): WorldMapBackground | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const b = raw as Record<string, unknown>;
-  if (typeof b['file'] !== 'string' || !/^assets\/maps\/[a-zA-Z0-9_-]+\.(?:svg|png|jpe?g|webp|gif)$/.test(b['file'])) return undefined;
+  if (typeof b['file'] !== 'string' || !/^assets\/maps\/[a-zA-Z0-9_-]+\.(?:svg|png|jpe?g|webp|gif|inkmap\.json)$/.test(b['file'])) return undefined;
   const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
   if (![b['x'], b['y'], b['width'], b['height']].every(finite)) return undefined;
   const { x, y, width, height } = b as unknown as WorldMapBackground;
@@ -391,12 +403,12 @@ export function includeMapLocation(map: WorldMap, id: string): WorldMap {
 }
 
 /** Normalize to the same bounded canvas units as pins; reject degenerate boundaries. */
-export function normalizeAreaPoints(raw: unknown): MapPoint[] | null {
+export function normalizeAreaPoints(raw: unknown, drawn = false): MapPoint[] | null {
   if (!Array.isArray(raw) || raw.length < 3 || raw.length > 2000) return null;
   const points: MapPoint[] = [];
   for (const point of raw) {
     if (!point || typeof point !== 'object') return null;
-    const x = toCoord(point.x), y = toCoord(point.y);
+    const x = toCoord(point.x, drawn), y = toCoord(point.y, drawn);
     if (x === null || y === null) return null;
     points.push({ x, y });
   }
@@ -409,7 +421,7 @@ export function normalizeAreaPoints(raw: unknown): MapPoint[] | null {
 }
 
 export function setLocationArea(map: WorldMap, locationId: string, points: MapPoint[], color = DEFAULT_AREA_COLOR): WorldMap {
-  const boundary = normalizeAreaPoints(points);
+  const boundary = normalizeAreaPoints(points, isDrawnMap(map));
   if (!locationId || !boundary || !/^#[0-9a-f]{6}$/i.test(color)) return map;
   const next = includeMapLocation(map, locationId);
   return { ...next, areas: [...(map.areas || []).filter(area => area.locationId !== locationId), { locationId, points: boundary, color }] };

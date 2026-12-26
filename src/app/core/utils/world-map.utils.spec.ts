@@ -1,5 +1,5 @@
 import {
-  emptyWorldMap, emptyWorldMaps, includeMapLocation, isMapMember, normalizeAreaPoints,
+  emptyWorldMap, emptyWorldMaps, includeMapLocation, isDrawnMap, isMapMember, normalizeAreaPoints,
   parseWorldMap, parseWorldMaps, removeAreaPin, removeLocationArea, removePin,
   serializeWorldMap, serializeWorldMaps, setLocationArea, setMapRules,
   setPinPosition, setRoadLabel, toggleRoad,
@@ -24,7 +24,7 @@ Rough sketch.
 `);
     expect(parsed.error).toBeUndefined();
     expect(parsed.map).toEqual({
-      pins: [{ locationId: 'a1', x: 120, y: -40 }, { locationId: 'b2', x: 11, y: 0 }],
+      pins: [{ locationId: 'a1', x: 120.4, y: -40 }, { locationId: 'b2', x: 10.6, y: 0 }],
       roads: [{ from: 'a1', to: 'b2', label: 'Coast road' }],
       notes: 'Rough sketch.',
     });
@@ -148,5 +148,18 @@ Rough sketch.
     }
     expect(parseWorldMap('---\nareas: invalid\n---\n').error).toBeTruthy();
     expect(parseWorldMap(serializeWorldMap(setLocationArea(emptyWorldMap(), 'a', pts)).replace('#6c8ebf', 'invalid')).error).toBeTruthy();
+  });
+
+  it('keeps fine positions on drawn maps and whole units on images', () => {
+    const background = { file: 'assets/maps/isle.inkmap.json', name: 'Isle', x: -100, y: -50, width: 200, height: 100, opacity: 1, visible: true };
+    const drawn = { ...emptyWorldMap(), background }, image = { ...drawn, background: { ...background, file: 'assets/maps/isle.png' } };
+    expect(isDrawnMap(drawn)).toBeTrue();
+    expect(isDrawnMap(image)).toBeFalse();
+    expect(setPinPosition(drawn, 'a', 189.51234, 100.6).pins).toEqual([{ locationId: 'a', x: 189.5123, y: 100.6 }]);
+    expect(setPinPosition(image, 'a', 189.51234, 100.6).pins).toEqual([{ locationId: 'a', x: 190, y: 101 }]);
+    const block = [{ x: 0.01, y: 0 }, { x: 0.02, y: 0 }, { x: 0.01, y: 0.03 }];
+    const withArea = setLocationArea(setPinPosition(drawn, 'a', 189.5123, 100.6), 'b', block);
+    expect(withArea.areas![0].points).toEqual(block);
+    expect(parseWorldMap(serializeWorldMap(withArea)).map).toEqual(withArea);
   });
 });

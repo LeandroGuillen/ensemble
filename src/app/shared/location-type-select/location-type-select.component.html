@@ -1,16 +1,16 @@
-<button #trigger [id]="controlId" type="button" class="form-control type-trigger"
+<button #trigger [id]="controlId" type="button" class="type-trigger" [class.form-control]="!quiet" [class.quiet]="quiet"
   cdkOverlayOrigin #origin="cdkOverlayOrigin"
-  role="combobox" [attr.aria-label]="mode === 'icon' ? 'Icon' : 'Type'" aria-haspopup="listbox" [attr.aria-describedby]="mode === 'type' ? 'locationTypeHint' : null"
+  role="combobox" [attr.aria-label]="mode === 'icon' ? 'Icon' : 'Type'" aria-haspopup="listbox"
   [attr.aria-expanded]="open" [attr.aria-controls]="open ? instanceId + '-options' : null"
   [attr.aria-activedescendant]="open ? instanceId + '-option-' + activeIndex : null"
   [disabled]="disabled" (click)="toggle()" (keydown)="onKeydown($event)" (blur)="onBlur()">
   <svg class="ui-icon" aria-hidden="true"><use [attr.href]="getIcon(value || undefined)" /></svg>
-  <span>{{ getLabel(value || undefined) }}</span>
+  <span>{{ quiet && !value ? 'Choose a type' : getLabel(value || undefined) }}</span>
   <svg class="ui-icon chevron" aria-hidden="true"><use href="assets/ui-icons.svg#chevron-down" /></svg>
 </button>
 
 <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="open"
-  [cdkConnectedOverlayWidth]="trigger.getBoundingClientRect().width"
+  [cdkConnectedOverlayWidth]="quiet ? 290 : trigger.getBoundingClientRect().width"
   [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayViewportMargin]="8"
   (overlayOutsideClick)="close()" (detach)="close()" (attach)="scrollActiveOption()">
   <div [id]="instanceId + '-options'" class="type-options" role="listbox" [attr.aria-label]="mode === 'icon' ? 'Location icons' : 'Location types'">
@@ -20,7 +20,7 @@
         [class.selected]="value === option.value" (mouseenter)="activeIndex = i"
         (mousedown)="$event.preventDefault()" (click)="select(i)">
         <svg class="ui-icon" aria-hidden="true"><use [attr.href]="getIcon(option.value || undefined)" /></svg>
-        <span>{{ option.label }}</span>
+        <span>{{ option.label }}@if (getExamples(option.value); as examples) {<small>{{ examples }}</small>}</span>
       </div>
     }
   </div>

@@ -15,6 +15,8 @@ let nextSelectId = 0;
 export class LocationTypeSelectComponent implements ControlValueAccessor {
   @ViewChild('trigger') trigger?: ElementRef<HTMLButtonElement>;
   @Input() mode: 'type' | 'icon' = 'type';
+  /** Plain text until hovered, with examples in the list. */
+  @Input() quiet = false;
   @Input() locationType: LocationType | '' | undefined;
   readonly instanceId = `location-select-${++nextSelectId}`;
   get controlId(): string { return this.mode === 'icon' ? 'mapIcon' : 'locationType'; }
@@ -23,6 +25,7 @@ export class LocationTypeSelectComponent implements ControlValueAccessor {
       ? [{ value: '', label: 'Default for type' }, ...LOCATION_MAP_ICONS]
       : [{ value: '', label: 'Unspecified' }, ...LOCATION_TYPES];
   }
+  getExamples(value: string): string { return this.quiet ? LOCATION_TYPES.find(type => type.value === value)?.examples || '' : ''; }
   getIcon(value: string | undefined): string {
     return this.mode === 'icon'
       ? value ? `assets/ui-icons.svg#${value}` : getLocationPlaceholderIcon(this.locationType || undefined)

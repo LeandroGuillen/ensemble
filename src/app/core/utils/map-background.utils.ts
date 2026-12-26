@@ -1,3 +1,5 @@
+import { INK_MAP_EXTENSION, isInkMapFile } from './ink-map.utils';
+
 /** Uploaded SVGs remain opaque image resources; their markup is never inserted into the DOM. */
 export const MAX_MAP_SVG_BYTES = 10 * 1024 * 1024;
 
@@ -46,20 +48,23 @@ export function mapSvgUrl(source: string): string {
 }
 
 export const MAX_MAP_IMAGE_BYTES = 25 * 1024 * 1024;
-export const MAP_IMAGE_ACCEPT = '.svg,.png,.jpg,.jpeg,.webp,.gif,image/svg+xml,image/png,image/jpeg,image/webp,image/gif';
+export const MAP_IMAGE_ACCEPT = '.inkmap.json,.json,.svg,.png,.jpg,.jpeg,.webp,.gif,image/svg+xml,image/png,image/jpeg,image/webp,image/gif';
 
-export function mapImageExtension(name: string): 'svg' | 'png' | 'jpg' | 'webp' | 'gif' {
+export type MapImageExtension = 'svg' | 'png' | 'jpg' | 'webp' | 'gif' | typeof INK_MAP_EXTENSION;
+
+export function mapImageExtension(name: string): MapImageExtension {
+  if (isInkMapFile(name)) return INK_MAP_EXTENSION;
   const extension = name.split('.').pop()?.toLowerCase();
   if (extension === 'jpeg') return 'jpg';
   if (extension === 'svg' || extension === 'png' || extension === 'jpg' || extension === 'webp' || extension === 'gif') return extension;
-  throw new Error('Choose an SVG, PNG, JPEG, WebP or GIF image.');
+  throw new Error('Choose an SVG, PNG, JPEG, WebP or GIF image, or a drawn map (.inkmap.json).');
 }
 
 export function readMapImageFile(file: File): Promise<string> {
   const extension = mapImageExtension(file.name);
   const limit = extension === 'svg' ? MAX_MAP_SVG_BYTES : MAX_MAP_IMAGE_BYTES;
   if (file.size > limit) throw new Error(`Choose an image smaller than ${limit / 1024 / 1024} MB.`);
-  if (extension === 'svg') return file.text();
+  if (extension === 'svg' || extension === INK_MAP_EXTENSION) return file.text();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the image.'));
@@ -72,7 +77,7 @@ export function readMapImageFile(file: File): Promise<string> {
 /** Validate the actual bytes and decoder result, rather than trusting the filename or supplied MIME. */
 export async function inspectRasterMapImage(source: string, name: string): Promise<{ width: number; height: number; url: string; base64: string }> {
   const extension = mapImageExtension(name);
-  if (extension === 'svg') throw new Error('Expected a raster image.');
+  if (extension === 'svg' || extension === INK_MAP_EXTENSION) throw new Error('Expected a raster image.');
   const match = source.match(/^data:[^;,]*;base64,([A-Za-z0-9+/]+={0,2})$/);
   if (!match || match[1].length % 4 !== 0) throw new Error('This file is not a valid image.');
   const base64 = match[1];

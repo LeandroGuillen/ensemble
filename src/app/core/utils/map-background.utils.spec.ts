@@ -39,6 +39,9 @@ describe('map-background.utils', () => {
     expect((await inspectRasterMapImage(await readMapImageFile(file), file.name)).url).toBe(pngUrl);
     for (const ext of ['.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif']) expect(MAP_IMAGE_ACCEPT).toContain(ext);
 
+    expect(mapImageExtension('World.inkmap.json')).toBe('inkmap.json');
+    expect(await readMapImageFile(new File(['{}'], 'World.inkmap.json'))).toBe('{}');
+    expect(() => mapImageExtension('map.json')).toThrow();
     expect(() => mapImageExtension('map.pdf')).toThrow();
     await expectAsync(inspectRasterMapImage('data:image/png;base64,' + btoa('<svg/>'), 'map.png')).toBeRejected();
     await expectAsync(inspectRasterMapImage('data:image/png;base64,' + btoa('\x89PNG\r\n\x1a\nbroken'), 'map.png')).toBeRejected();

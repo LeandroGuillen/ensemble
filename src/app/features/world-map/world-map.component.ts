@@ -32,6 +32,7 @@ import { combineLatest } from 'rxjs';
 import {
   LOCATION_TYPES,
   Location,
+  LocationType,
   getLocationMapIcon,
   getLocationPlaceholderIcon,
   getLocationTypeLabel,
@@ -56,8 +57,13 @@ import {
   setPinPosition,
   setRoadLabel,
   toggleRoad,
+  isDrawnMap, roundMapCoord,
 } from '../../core/utils/world-map.utils';
 import { MAP_IMAGE_ACCEPT, readMapImageFile } from '../../core/utils/map-background.utils';
+import { InkMap, InkMapPlace, InkPlaceRef, InkView, INK_MAX_ZOOM } from '../../core/utils/ink-map.utils';
+import { InkMapComponent } from '../../shared/ink-map/ink-map.component';
+import { CITY_OUTLINE, DEFAULT_INK_LAYERS, InkLayers, InkScene, landSize } from '../../shared/ink-map/ink-map-renderer';
+import { flightPath } from '../../shared/ink-map/map-flight';
 import { ModalFrameComponent } from '../../shared/modal-frame/modal-frame.component';
 
 export interface PlacedPin {
@@ -75,6 +81,32 @@ export interface RoadView {
   label?: string;
 }
 
+/** How a pin is drawn on a drawn map. */
+export interface PinLook {
+  hidden: boolean;
+  /** Lower goes first when marks or names compete for room. */
+  rank: number;
+  /** Large lettering written by the drawing: the pin is only its clickable area. */
+  text?: { width: number; height: number };
+  /** Outline and details of the mark this place has on the drawing. */
+  glyph?: readonly [string, string];
+  /** A settlement mark, by importance. */
+  dot?: InkMapPlace['kind'];
+}
+
+/** Where a pin's name goes, in px from the pin. */
+export interface PinLabel { x: number; y: number; anchor: 'start' | 'middle' | 'end'; }
+
+/** The most important place wins where pins would pile up. */
+const PLACE_RANK: Partial<Record<LocationType, number>> = {
+  plane: 0, continent: 0, country: 1, region: 2, settlement: 3, 'natural-feature': 4, district: 5, building: 6,
+};
+const DOT_RANK: InkMapPlace['kind'][] = ['capital', 'city', 'town', 'village', 'other', 'halt', 'pass'];
+const PIN_CROWD_PX = 26;
+/** Height that the view list covers at the top of the map. */
+const VIEW_BAR = 52;
+const INK_LAYERS_KEY = 'ensemble:ink-map-layers';
+
 type Drag =
   | { kind: 'pin'; id: string; pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean }
   | { kind: 'pan'; pointerId: number; startX: number; startY: number; originTx: number; originTy: number; moved: boolean };
@@ -88,7 +120,7 @@ const KEY_STEP = 10;
 
 @Component({
   selector: 'app-world-map',
-  imports: [PageTopDirective, ListMotionDirective, AsyncPipe, LocationDetailComponent, ProjectReadOnlyDirective, FormsModule, ModalFrameComponent, CdkMenuModule, OverlayModule],
+  imports: [PageTopDirective, ListMotionDirective, AsyncPipe, LocationDetailComponent, ProjectReadOnlyDirective, FormsModule, ModalFrameComponent, CdkMenuModule, OverlayModule, InkMapComponent],
   templateUrl: './world-map.component.html',
   styleUrls: ['./world-map.component.scss'],
 })
@@ -184,6 +216,8 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   }
   canLeave(discardAndClose = false): boolean | Promise<boolean> { return this.details?.canLeave(discardAndClose) ?? true; }
   private resizeObserver?: ResizeObserver;
+  /** Size at the last resize. The template must use this: measuring while it renders can give two answers in one pass. */
+  private canvasSize = { width: 0, height: 0 };
   private mapRouteInitialized = false;
   private locationClickTimer?: ReturnType<typeof setTimeout>;
   private pinMenuTrigger: CdkContextMenuTrigger | null = null;
@@ -193,7 +227,12 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!canvas) return;
     this.resizeObserver = new ResizeObserver(() => {
       if (this.destroyRef.destroyed) return;
-      if (this.viewInitialized) this.constrainView();
+      const { width, height } = canvas.getBoundingClientRect();
+      if (this.viewInitialized) {
+        this.keepSelectionInView(this.canvasSize, { width, height });
+        this.constrainView();
+      }
+      this.canvasSize = { width, height };
       this.cdr.markForCheck();
     });
     this.resizeObserver.observe(canvas);
@@ -201,6 +240,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.cancelLocationClick();
+    this.stopFlight();
     this.resizeObserver?.disconnect();
     this.closePinMenu();
     if (this.currentViewKey) WorldMapComponent.views.set(this.currentViewKey, { ...this.view });
@@ -311,7 +351,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.areaEditing || this.readOnly || this.areaSaving || !this.areaPoints[after]) return null;
     if (this.areaPoints.length >= 2000) { this.areaError = 'An area supports up to 2,000 points.'; return null; }
     const a = this.areaPoints[after], b = this.areaPoints[(after + 1) % this.areaPoints.length];
-    const point = { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2) };
+    const point = this.snap((a.x + b.x) / 2, (a.y + b.y) / 2);
     this.areaPoints = [...this.areaPoints.slice(0, after + 1), point, ...this.areaPoints.slice(after + 1)];
     this.selectedAreaPoint = after + 1;
     this.areaError = '';
@@ -359,7 +399,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
       this.areaError = 'The map changed while editing. Cancel and reopen the area to use the latest map.';
       return;
     }
-    if (!normalizeAreaPoints(this.areaPoints)) {
+    if (!normalizeAreaPoints(this.areaPoints, this.isDrawn)) {
       this.areaError = 'Choose at least three distinct points enclosing an area.';
       return;
     }
@@ -466,6 +506,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private restoreMapView(key: string | null): void {
     this.cancelLocationClick();
+    this.stopFlight();
     this.closePinMenu();
     if (this.currentViewKey) {
       WorldMapComponent.views.set(this.currentViewKey, { ...this.view });
@@ -786,7 +827,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
       const initialView = this.view;
       setTimeout(() => {
         if (this.destroyRef.destroyed || key !== this.currentViewKey || this.view !== initialView || this.pinMenuTrigger?.isOpen()) return;
-        if (this.state?.map.background) this.fitMap();
+        if (this.state?.map.background && !(this.isDrawn && this.placed.length > 1)) this.fitMap();
         else this.fitToView();
       }, 0);
     }
@@ -799,7 +840,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   private backgroundKey = '';
   private backgroundGeneration = 0;
   get background() { return this.state?.map.background; }
-  get backgroundVisible(): boolean { return !!this.background?.visible && !!this.backgroundUrl; }
+  get backgroundVisible(): boolean { return !!this.background?.visible && !!(this.backgroundUrl || this.ink); }
 
   private async loadBackground(): Promise<void> {
     const background = this.background;
@@ -809,8 +850,14 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     const generation = ++this.backgroundGeneration;
     this.backgroundUrl = null;
     this.backgroundError = null;
+    this.ink = null;
     if (!background) return;
     try {
+      if (this.isDrawn) {
+        const ink = await this.worldMapService.drawnMap(background);
+        if (generation === this.backgroundGeneration && !this.destroyRef.destroyed) this.ink = ink;
+        return;
+      }
       const url = await this.worldMapService.backgroundImage(background);
       if (generation === this.backgroundGeneration && !this.destroyRef.destroyed) this.backgroundUrl = url;
     } catch (error) {
@@ -844,7 +891,11 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
       if (this.destroyRef.destroyed || project !== this.projectService.getCurrentProject()?.path || mapId !== this.activeMapId) return;
       const saved = await this.worldMapService.importBackground(source, file.name);
       if (this.destroyRef.destroyed || project !== this.projectService.getCurrentProject()?.path || mapId !== this.activeMapId) return;
-      if (saved) this.fitMap();
+      if (saved) {
+        await this.loadBackground();
+        if (this.ink?.data.views.length) this.showView(this.ink.data.views[0], false);
+        else this.fitMap();
+      }
       else this.reportSaveFailure();
     } catch (error) {
       this.toasts.showError(`Could not upload background: ${error instanceof Error ? error.message : error}`);
@@ -881,27 +932,33 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     const rect = this.canvasRef?.nativeElement.getBoundingClientRect();
     if (!rect?.width || !rect.height) return;
     this.closePinMenu();
+    this.stopFlight();
     const k = this.backgroundFitScale;
     this.view = { k, tx: rect.width / 2 - (b.x + b.width / 2) * k, ty: rect.height / 2 - (b.y + b.height / 2) * k };
     this.cdr.markForCheck();
   }
 
   /** Fit the artwork rather than assuming its authored units match screen pixels. */
-  get backgroundFitScale(): number {
+  get backgroundFitScale(): number { return this.fitScale(this.canvasRef?.nativeElement.getBoundingClientRect()); }
+
+  private fitScale(rect?: { width: number; height: number }): number {
     const b = this.background;
-    const rect = this.canvasRef?.nativeElement.getBoundingClientRect();
     return b && rect?.width && rect.height
       ? Math.min(Math.max(1, rect.width - 96) / b.width, Math.max(1, rect.height - 96) / b.height) : 1;
   }
 
-  get zoomLimits(): { min: number; max: number } {
-    const fit = this.backgroundFitScale;
+  get canZoomIn(): boolean { return this.view.k < this.zoomLimits(this.canvasSize).max; }
+  get canZoomOut(): boolean { return this.view.k > this.zoomLimits(this.canvasSize).min; }
+
+  zoomLimits(rect: { width: number; height: number } | undefined = this.canvasRef?.nativeElement.getBoundingClientRect()): { min: number; max: number } {
+    const fit = this.fitScale(rect);
+    if (this.isDrawn) return { min: fit * MIN_MAP_OVERVIEW, max: INK_MAX_ZOOM };
     return this.background ? { min: fit * MIN_MAP_OVERVIEW, max: fit * MAX_MAP_DETAIL }
       : { min: MIN_EMPTY_ZOOM, max: MAX_EMPTY_ZOOM };
   }
 
   private clampZoom(k: number): number {
-    const { min, max } = this.zoomLimits;
+    const { min, max } = this.zoomLimits();
     return Math.max(min, Math.min(max, k));
   }
 
@@ -917,6 +974,16 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     const ty = Math.max(visibleHeight - (background.y + background.height) * view.k,
       Math.min(rect.height - visibleHeight - background.y * view.k, view.ty));
     return tx === view.tx && ty === view.ty ? view : { ...view, tx, ty };
+  }
+
+  /** The record panel narrows the map: a place that was in view when it opened stays in view. */
+  private keepSelectionInView(before: { width: number; height: number }, now: { width: number; height: number }): void {
+    const pin = this.selectedPin;
+    if (!pin || now.width >= before.width || now.width < 160) return;
+    const x = pin.x * this.view.k + this.view.tx, y = pin.y * this.view.k + this.view.ty;
+    if (x < 0 || y < 0 || x > before.width || y > before.height || x <= now.width - 80) return;
+    this.stopFlight();
+    this.view = { ...this.view, tx: this.view.tx + now.width - 80 - x };
   }
 
   /** Revalidate remembered cameras and changes in canvas/background dimensions. */
@@ -936,30 +1003,239 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  get detailZoom(): number { return this.view.k / (this.background ? this.backgroundFitScale : 1); }
+  get detailZoom(): number { return this.view.k / this.fitScale(this.canvasSize); }
   get markerSize(): number { return Math.max(0.65, Math.min(1, 0.8 + 0.2 * Math.log2(this.detailZoom))); }
   get markerTransform(): string { return `scale(${this.markerSize / this.view.k})`; }
   get labelTransform(): string { return `scale(${1 / this.view.k})`; }
   get labelY(): number { return 18 * this.markerSize + 16; }
 
   /** Greedy collision avoidance in screen space. Selection gets first priority. */
-  get visiblePinLabels(): Set<string> {
-    const visible = new Set<string>();
+  get visiblePinLabels(): Map<string, PinLabel> {
+    const visible = new Map<string, PinLabel>();
     if (this.detailZoom < 0.7) return visible;
     const boxes: { left: number; right: number; top: number; bottom: number }[] = [];
-    const pins = [...this.placed].sort((a, b) => Number(b.location.id === this.selectedLocationId) - Number(a.location.id === this.selectedLocationId));
+    const looks = this.pinLooks;
+    const rank = (pin: PlacedPin) => pin.location.id === this.selectedLocationId ? -1 : looks.get(pin.location.id)?.rank ?? 0;
+    const pins = this.placed.filter(pin => { const look = looks.get(pin.location.id); return !look?.hidden && !look?.text; }).sort((a, b) => rank(a) - rank(b));
+    const stageWidth = this.stageSize.width;
+    const below: PinLabel = { x: 0, y: this.labelY, anchor: 'middle' };
+    // On a drawing a name may go beside or above its mark, and never over another mark.
+    const sides: PinLabel[] = this.isDrawn ? [below, { x: 19, y: 5, anchor: 'start' }, { x: -19, y: 5, anchor: 'end' }, { x: 0, y: -24, anchor: 'middle' }] : [below];
+    if (this.isDrawn) {
+      for (const pin of pins) {
+        const x = pin.x * this.view.k + this.view.tx, y = pin.y * this.view.k + this.view.ty;
+        boxes.push({ left: x - 12, right: x + 12, top: y - 14, bottom: y + 11 });
+      }
+    }
     for (const pin of pins) {
-      const x = pin.x * this.view.k + this.view.tx;
-      const y = pin.y * this.view.k + this.view.ty + this.labelY;
       // Conservative text bounds, plus a gutter between neighbouring names.
       const half = Math.max(20, Array.from(pin.location.name).length * 4.5 + 8);
-      const box = { left: x - half, right: x + half, top: y - 15, bottom: y + 6 };
-      if (!boxes.some(b => box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top)) {
-        visible.add(pin.location.id);
+      for (const side of sides) {
+        const x = pin.x * this.view.k + this.view.tx + side.x + (side.anchor === 'start' ? half - 6 : side.anchor === 'end' ? 6 - half : 0);
+        const y = pin.y * this.view.k + this.view.ty + side.y;
+        const box = { left: x - half, right: x + half, top: y - 15, bottom: y + 6 };
+        if (this.isDrawn && (box.left < -6 || box.right > stageWidth + 6)) continue; // cut off at the edge
+        if (boxes.some(b => box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top)) continue;
+        visible.set(pin.location.id, side);
         boxes.push(box);
+        break;
       }
     }
     return visible;
+  }
+
+  // ---- Drawn maps ------------------------------------------------------------
+
+  /** Geometry of the active map when Ensemble draws it itself. */
+  ink: InkMap | null = null;
+  get isDrawn(): boolean { return isDrawnMap(this.state?.map); }
+  private snap(x: number, y: number): MapPoint { return { x: roundMapCoord(x, this.isDrawn), y: roundMapCoord(y, this.isDrawn) }; }
+
+  readonly inkLayerNames: readonly { id: keyof InkLayers; label: string }[] = [
+    { id: 'relief', label: 'Mountains and hills' }, { id: 'borders', label: 'Borders' }, { id: 'roads', label: 'Roads' },
+    { id: 'railways', label: 'Railways' }, { id: 'other', label: 'Places without a location' },
+  ];
+  inkLayers: InkLayers = readInkLayers();
+  toggleInkLayer(id: keyof InkLayers): void {
+    this.inkLayers = { ...this.inkLayers, [id]: !this.inkLayers[id] };
+    try { localStorage.setItem(INK_LAYERS_KEY, JSON.stringify(this.inkLayers)); } catch { /* Storage can be unavailable. */ }
+  }
+
+  private inkPlaces: { ink: InkMap; known: WeakMap<Location, { place?: InkPlaceRef }> } | null = null;
+  /** The drawn place with the name of this location. Asked several times per repaint, so remembered. */
+  private inkPlace(location: Location): InkPlaceRef | undefined {
+    if (!this.ink) return undefined;
+    if (this.inkPlaces?.ink !== this.ink) this.inkPlaces = { ink: this.ink, known: new WeakMap() };
+    let entry = this.inkPlaces.known.get(location);
+    if (!entry) {
+      entry = { place: this.ink.find([location.name, ...(location.aliases || [])]) };
+      this.inkPlaces.known.set(location, entry);
+    }
+    return entry.place;
+  }
+  private get stageSize(): { width: number; height: number } {
+    const rect = this.canvasRef?.nativeElement.getBoundingClientRect();
+    return { width: rect?.width || 1, height: rect?.height || 1 };
+  }
+
+  /** Per pin: its mark on the drawing, and whether this zoom has room for it. Empty on image maps. */
+  get pinLooks(): Map<string, PinLook> {
+    const looks = new Map<string, PinLook>();
+    const ink = this.ink;
+    if (!ink || !this.isDrawn) return looks;
+    const { width, height } = this.stageSize, { k } = this.view;
+    const rank = (pin: PlacedPin, place?: InkPlaceRef) => pin.location.id === this.selectedLocationId ? -1
+      : (PLACE_RANK[pin.location.type!] ?? 7) + (place?.place ? DOT_RANK.indexOf(place.place.kind) / 10 : 0.9);
+    const pins = this.placed.map(pin => {
+      const place = this.inkPlace(pin.location);
+      return { pin, place, rank: rank(pin, place) };
+    }).sort((a, b) => a.rank - b.rank);
+    const shown: { x: number; y: number }[] = [];
+    for (const { pin, place, rank: order } of pins) {
+      const kept = pin.location.id === this.selectedLocationId || this.dragPosition?.id === pin.location.id;
+      const visible = place ? ink.visibility(place, k, width, height) > 0.4 : true;
+      const x = pin.x * k + this.view.tx, y = pin.y * k + this.view.ty;
+      if (place?.text) {
+        const size = place.label?.kind === 'land' ? landSize(place.label.size, width) : place.label ? place.label.size : 24;
+        looks.set(pin.location.id, { hidden: !visible, rank: order, text: { width: Math.max(48, place.name.length * size * 0.72), height: size * 1.6 } });
+        continue;
+      }
+      const crowded = shown.some(other => Math.abs(other.x - x) < PIN_CROWD_PX && Math.abs(other.y - y) < PIN_CROWD_PX);
+      const hidden = !kept && (!visible || crowded);
+      if (!hidden) shown.push({ x, y });
+      const glyph = !pin.location.mapIcon && place?.glyph ? ink.data.glyphs[place.glyph] : undefined;
+      looks.set(pin.location.id, { hidden, rank: order, glyph, dot: pin.location.mapIcon ? undefined : place?.place?.kind });
+    }
+    return looks;
+  }
+  readonly cityOutline = `M${CITY_OUTLINE.map(([x, y]) => `${x} ${y}`).join('L')}Z`;
+
+  private lastScene: { key: string; scene: InkScene } | null = null;
+  /** What the canvas draws. The same object comes back until something in it changes. */
+  get inkScene(): InkScene {
+    const looks = this.pinLooks, labels = this.visiblePinLabels, { k, tx, ty } = this.view;
+    const pinned = new Set<string>(), moved = new Map<string, { x: number; y: number }>();
+    const reserved: [number, number, number, number][] = [];
+    let selected: string | null = null;
+    for (const pin of this.placed) {
+      const place = this.inkPlace(pin.location), look = looks.get(pin.location.id);
+      if (place) {
+        if (place.text) moved.set(place.key, { x: pin.x, y: pin.y });
+        else pinned.add(place.key);
+        if (pin.location.id === this.selectedLocationId) selected = place.key;
+      }
+      if (look?.hidden || look?.text) continue;
+      const x = pin.x * k + tx, y = pin.y * k + ty, half = pin.location.name.length * 4.5 + 6, label = labels.get(pin.location.id);
+      reserved.push([x - 14, y - 16, x + 14, y + 14]);
+      if (label) {
+        const middle = x + label.x + (label.anchor === 'start' ? half - 6 : label.anchor === 'end' ? 6 - half : 0);
+        reserved.push([middle - half, y + label.y - 14, middle + half, y + label.y + 6]);
+      }
+    }
+    for (const area of this.areas) {
+      const place = this.inkPlace(area.location);
+      if (place?.text && area.locationId === this.selectedLocationId) selected = place.key;
+    }
+    const scene: InkScene = { k, tx, ty, layers: this.inkLayers, pinned, moved, selected, reserved };
+    const key = JSON.stringify([k, tx, ty, this.inkLayers, [...pinned], [...moved], selected, reserved]);
+    if (this.lastScene?.key !== key) this.lastScene = { key, scene };
+    return this.lastScene!.scene;
+  }
+
+  /** The drawing writes this country's name itself; the area only needs a place to click. */
+  areaLettering(location: Location): { x: number; y: number; width: number; height: number; shown: boolean } | null {
+    const place = this.ink && this.isDrawn ? this.inkPlace(location) : undefined;
+    if (!place?.label || this.hasPin(location.id)) return null;
+    const { width, height } = this.stageSize, size = landSize(place.label.size, width);
+    return { x: place.x, y: place.y, width: place.name.length * size * 0.8, height: size * 1.6, shown: this.ink!.visibility(place, this.view.k, width, height) > 0.4 };
+  }
+  /** The tint of an area goes away once the view is well inside it. */
+  areaTint(points: MapPoint[]): number {
+    if (!this.isDrawn) return 1;
+    const xs = points.map(point => point.x), ys = points.map(point => point.y), { width, height } = this.stageSize;
+    const size = Math.max((Math.max(...xs) - Math.min(...xs)) * this.view.k / width, (Math.max(...ys) - Math.min(...ys)) * this.view.k / height);
+    return Math.max(0, Math.min(1, (2 - size) / 1.2));
+  }
+
+  /** Places of the project that the drawing knows by name, and that have no position here yet. */
+  get knownPlaces(): { location: Location; place: InkPlaceRef }[] {
+    if (!this.ink || !this.isDrawn) return [];
+    return this.locations.flatMap(location => {
+      const place = this.hasPosition(location.id) ? undefined : this.inkPlace(location);
+      return place ? [{ location, place }] : [];
+    });
+  }
+  private get knownPlacesKey(): string { return `ensemble:known-places:${this.projectService.getCurrentProject()?.path}:${this.activeMapId}`; }
+  private knownPlacesDismissed = new Set<string>();
+  get offerKnownPlaces(): boolean {
+    if (this.readOnly || this.placementLocation || this.areaLocation || !this.knownPlaces.length) return false;
+    const key = this.knownPlacesKey;
+    return !this.knownPlacesDismissed.has(key) && !storageHas(key);
+  }
+  dismissKnownPlaces(): void {
+    this.knownPlacesDismissed.add(this.knownPlacesKey);
+    try { localStorage.setItem(this.knownPlacesKey, '1'); } catch { /* Storage can be unavailable. */ }
+  }
+  /** One undo step for all of them. */
+  async placeKnownPlaces(): Promise<void> {
+    const known = this.knownPlaces;
+    if (this.readOnly || !known.length) return;
+    const saved = await this.applyEdit(map => known.reduce((next, { location, place }) =>
+      setPinPosition(isMapMember(next, location) ? next : includeMapLocation(next, location.id), location.id, place.x, place.y), map));
+    if (saved) this.dismissKnownPlaces();
+    this.cdr.markForCheck();
+  }
+
+  planView(location: Location): InkView | undefined {
+    const place = this.isDrawn ? this.inkPlace(location) : undefined;
+    if (!place?.plan) return undefined;
+    return this.ink!.data.views.find(view => this.ink!.find([view.name]) === place)
+      ?? { name: place.name, x: place.plan.x, y: place.plan.y, width: 4 / place.plan.scale, height: 4 / place.plan.scale };
+  }
+
+  private viewZoom(view: InkView): number {
+    const { width, height } = this.stageSize;
+    return this.clampZoom(Math.min(Math.max(1, width - 48) / view.width, Math.max(1, height - VIEW_BAR) / view.height));
+  }
+  /** The closest saved view that the camera is in, to mark it in the list. */
+  get currentInkView(): string | null {
+    if (!this.ink) return null;
+    const { width, height } = this.stageSize, [ox, oy] = this.ink.data.origin;
+    const x = (width / 2 - this.view.tx) / this.view.k + ox, y = (height / 2 - this.view.ty) / this.view.k + oy;
+    return this.ink.data.views.filter(view => this.view.k > this.viewZoom(view) * 0.75
+      && Math.abs(x - view.x) < view.width * 0.75 && Math.abs(y - view.y) < view.height * 0.75)
+      .sort((a, b) => a.width - b.width)[0]?.name ?? null;
+  }
+
+  private flight = 0;
+  private stopFlight(): void {
+    cancelAnimationFrame(this.flight);
+    this.flight = 0;
+  }
+  /** Flies there, or jumps with reduced motion. */
+  showView(view: InkView, animate = true): void {
+    if (!this.ink) return;
+    this.stopFlight();
+    this.closePinMenu();
+    const { width, height } = this.stageSize, [ox, oy] = this.ink.data.origin;
+    const camera = (x: number, y: number, k: number) => this.clampPan({ k, tx: width / 2 - x * k, ty: (height + VIEW_BAR) / 2 - y * k });
+    const target = { x: view.x - ox, y: view.y - oy, k: this.viewZoom(view) };
+    const from = { x: (width / 2 - this.view.tx) / this.view.k, y: ((height + VIEW_BAR) / 2 - this.view.ty) / this.view.k, k: this.view.k };
+    const path = flightPath(from, target, width);
+    if (!animate || !path || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.view = camera(target.x, target.y, target.k);
+      this.cdr.markForCheck();
+      return;
+    }
+    const started = performance.now();
+    const step = (now: number) => {
+      const t = Math.max(0, Math.min(1, (now - started) / path.duration));
+      const at = t >= 1 ? target : path.at(t);
+      this.view = camera(at.x, at.y, at.k);
+      this.cdr.markForCheck();
+      this.flight = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    this.flight = requestAnimationFrame(step);
   }
 
   // ---- Edits ---------------------------------------------------------------
@@ -1059,7 +1335,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
   onLocationClick(location: Location): void {
     if (this.areaLocation || this.roadMode) return;
     this.cancelLocationClick();
-    if (!this.destinationMap(location) || location.destinationMapId === this.activeMapId) {
+    if (!this.planView(location) && (!this.destinationMap(location) || location.destinationMapId === this.activeMapId)) {
       void this.openLocation(location);
       return;
     }
@@ -1072,7 +1348,11 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     event.preventDefault();
     event.stopPropagation();
     this.cancelLocationClick();
-    if (this.areaLocation || this.roadMode || !location.destinationMapId) return;
+    if (this.areaLocation || this.roadMode) return;
+    // On a drawing the city itself is there: go closer instead of changing maps.
+    const view = this.planView(location);
+    if (view) { this.showView(view); return; }
+    if (!location.destinationMapId) return;
     await this.openDestinationMap(location.destinationMapId);
   }
   async openDestinationMap(id: string): Promise<void> {
@@ -1198,7 +1478,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.canAddHere()) return;
     this.canvasMenu = null;
     const position = clientX === undefined || clientY === undefined ? { left: 12, top: 12 } : this.stagePoint(clientX, clientY, 300, mode === 'add' ? 420 : 200);
-    this.quickAdd = { mode, world: world && { x: Math.round(world.x), y: Math.round(world.y) }, ...position };
+    this.quickAdd = { mode, world: world && this.snap(world.x, world.y), ...position };
     this.quickAddSearch = '';
     this.quickAddType = '';
     this.quickAddIndex = -1;
@@ -1410,7 +1690,8 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
       await this.unpin(pin.location.id);
       return;
     }
-    const step = event.shiftKey ? KEY_STEP * 5 : KEY_STEP;
+    // Steps are map units on an image, and screen pixels on a drawing (whose units are kilometres wide).
+    const step = (event.shiftKey ? KEY_STEP * 5 : KEY_STEP) / (this.isDrawn ? this.view.k : 1);
     const delta: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],
       ArrowRight: [step, 0],
@@ -1456,6 +1737,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onCanvasPointerDown(event: PointerEvent): void {
     this.canvasMenu = null;
+    this.stopFlight();
     if (event.button === 0 && this.quickAdd && !this.quickAddBusy) this.quickAdd = null;
     if (event.button !== 0 && event.button !== 1) return;
     this.cancelLocationClick();
@@ -1482,10 +1764,10 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     const pointDrag = this.areaPointDrag;
     if (pointDrag?.pointerId === event.pointerId) {
       if (this.readOnly || this.areaSaving) return;
-      this.areaPoints = this.areaPoints.map((point, index) => index === pointDrag.index ? {
-        x: Math.round(pointDrag.start.x + (event.clientX - pointDrag.clientX) / this.view.k),
-        y: Math.round(pointDrag.start.y + (event.clientY - pointDrag.clientY) / this.view.k),
-      } : point);
+      this.areaPoints = this.areaPoints.map((point, index) => index === pointDrag.index ? this.snap(
+        pointDrag.start.x + (event.clientX - pointDrag.clientX) / this.view.k,
+        pointDrag.start.y + (event.clientY - pointDrag.clientY) / this.view.k,
+      ) : point);
       this.areaError = '';
       return;
     }
@@ -1525,7 +1807,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
       if (this.areaLocation && !this.areaEditing && point?.id === event.pointerId && !drag.moved && !this.readOnly && !this.areaSaving) {
         if (this.areaPoints.length >= 2000) { this.areaError = 'An area supports up to 2,000 points.'; return; }
         const position = this.toWorld(event.clientX, event.clientY);
-        this.areaPoints = [...this.areaPoints, { x: Math.round(position.x), y: Math.round(position.y) }];
+        this.areaPoints = [...this.areaPoints, this.snap(position.x, position.y)];
         this.areaError = '';
         return;
       }
@@ -1581,11 +1863,13 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onWheel(event: WheelEvent): void {
     event.preventDefault();
-    const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0015));
+    this.stopFlight();
+    const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : this.isDrawn ? 0.0026 : 0.0015));
     this.zoomAt(event.clientX, event.clientY, factor);
   }
 
   zoomBy(factor: number): void {
+    this.stopFlight();
     const rect = this.canvasRef?.nativeElement.getBoundingClientRect();
     if (!rect) return;
     this.zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor);
@@ -1606,6 +1890,7 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
     const rect = this.canvasRef?.nativeElement.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
     this.closePinMenu();
+    this.stopFlight();
     if (this.placed.length === 0 && this.areas.length === 0) {
       if (this.background) { this.fitMap(); return; }
       this.view = { k: 1, tx: rect.width / 2, ty: rect.height / 2 };
@@ -1696,4 +1981,12 @@ export class WorldMapComponent implements OnInit, AfterViewInit, OnDestroy {
       void this.deleteSelectedRoad();
     }
   }
+}
+
+function readInkLayers(): InkLayers {
+  try { return { ...DEFAULT_INK_LAYERS, ...JSON.parse(localStorage.getItem(INK_LAYERS_KEY) || '{}') }; }
+  catch { return DEFAULT_INK_LAYERS; }
+}
+function storageHas(key: string): boolean {
+  try { return !!localStorage.getItem(key); } catch { return false; }
 }

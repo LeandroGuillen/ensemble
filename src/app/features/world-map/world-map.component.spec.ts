@@ -16,6 +16,8 @@ import { NavigationLayoutService } from '../../core/services/navigation-layout.s
 import { NotificationService } from '../../core/services/notification.service';
 import { ProjectService } from '../../core/services/project.service';
 import { WorldMapService, WorldMapState } from '../../core/services/world-map.service';
+import { INK_MAP_FIXTURE } from '../../core/utils/ink-map.fixture';
+import { InkMap, INK_MAX_ZOOM, parseInkMap } from '../../core/utils/ink-map.utils';
 import { emptyWorldMap, parseWorldMap, parseWorldMaps, serializeWorldMap, setLocationArea, WorldMap } from '../../core/utils/world-map.utils';
 import { PlaceFilterService } from '../../shared/scope-filter/place-filter.service';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
@@ -50,7 +52,7 @@ describe('WorldMapComponent', () => {
     locations$ = new BehaviorSubject<Location[]>([]);
     matchingLocations$ = new BehaviorSubject<ReadonlySet<string> | null>(null);
     state$ = new BehaviorSubject<WorldMapState | null>(null);
-    worldMap = jasmine.createSpyObj('WorldMapService', ['load', 'apply', 'undo', 'redo', 'backgroundImage', 'importBackground', 'duplicateMap', 'deleteMap', 'selectMap']) as any;
+    worldMap = jasmine.createSpyObj('WorldMapService', ['load', 'apply', 'undo', 'redo', 'backgroundImage', 'drawnMap', 'importBackground', 'duplicateMap', 'deleteMap', 'selectMap']) as any;
     Object.defineProperty(worldMap, 'state$', { value: state$.asObservable() });
     Object.defineProperty(worldMap, 'snapshot', { get: () => state$.value });
     worldMap.load.and.resolveTo();
@@ -202,6 +204,21 @@ describe('WorldMapComponent', () => {
     expect(worldMap.apply).not.toHaveBeenCalled();
   });
 
+  it('shows the map picker only when there are several maps, and creates maps from the gear menu', async () => {
+    const world = { id: 'world', name: 'World', map: emptyWorldMap() };
+    setState(world.map, { activeMapId: 'world', maps: [world] });
+    await render();
+    expect(query('#active-map')).toBeNull();
+    const create = Array.from(fixture.nativeElement.querySelectorAll('.map-options-panel button') as NodeListOf<HTMLButtonElement>).find(b => b.textContent!.includes('New map'))!;
+    create.click();
+    await render();
+    expect(component.mapForm).toBe('create');
+    component.mapForm = null;
+    setState(world.map, { activeMapId: 'world', maps: [world, { id: 'city', name: 'City', map: emptyWorldMap() }] });
+    await render();
+    expect(Array.from(query('#active-map')!.querySelectorAll('option')).map(o => o.textContent)).toEqual(['World', 'City']);
+  });
+
   it('opens linked destination maps and handles pin/area context menus and read-only rules', async () => {
     const a = { ...loc('a', 'Harbor', 'settlement'), destinationMapId: 'city' };
     locations$.next([a, loc('b', 'Castle', 'building')]);
@@ -303,12 +320,12 @@ describe('WorldMapComponent', () => {
     expect(bg.x * component.view.k + component.view.tx).toBeCloseTo(800 - Math.min(bg.width * component.view.k, 800) / 2, 6);
     width = 1600;
     component.rebuild();
-    expect(component.view.k).toBeGreaterThanOrEqual(component.zoomLimits.min);
+    expect(component.view.k).toBeGreaterThanOrEqual(component.zoomLimits().min);
 
     setState({ ...emptyWorldMap(), pins: [{ locationId: 'a', x: 0, y: 0 }, { locationId: 'b', x: 5, y: 0 }, { locationId: 'c', x: 300, y: 0 }] });
     await render();
     component.view = { tx: 0, ty: 0, k: 1 };
-    expect(component.visiblePinLabels).toEqual(new Set(['a', 'c']));
+    expect([...component.visiblePinLabels.keys()]).toEqual(['a', 'c']);
     component.view.k = 0.2;
     expect(component.visiblePinLabels.size).toBe(0);
   });
@@ -385,6 +402,86 @@ describe('WorldMapComponent', () => {
     await render();
     expect(query('[data-testid="read-only-banner"]')).not.toBeNull();
     expect((query('.new-location-btn') as HTMLButtonElement).disabled).toBeTrue();
+  });
+
+  describe('on a drawn map', () => {
+    const drawn = { file: 'assets/maps/isle.inkmap.json', name: 'isle.inkmap.json', x: -100, y: -50, width: 200, height: 100, opacity: 1, visible: true };
+    const port = loc('port', 'Port', 'settlement'), hamlet = loc('hamlet', 'Hamlet', 'settlement'), realm = loc('realm', 'Realm', 'country');
+    const academy = { ...loc('academy', 'The Old School', 'building'), aliases: ['Academia'] };
+    const inn = loc('inn', 'Lonely Inn', 'building');
+    const show = (name: string) => { component.showView(component.ink!.data.views.find(view => view.name === name)!, false); return render(); };
+    beforeEach(async () => {
+      fixture.nativeElement.style.cssText = 'display:block;width:1200px;height:800px';
+      document.body.appendChild(fixture.nativeElement);
+      localStorage.removeItem('ensemble:known-places:/vault:world');
+      localStorage.removeItem('ensemble:ink-map-layers');
+      worldMap.drawnMap.and.resolveTo(new InkMap(parseInkMap(JSON.stringify(INK_MAP_FIXTURE))));
+      locations$.next([port, hamlet, realm, academy, inn]);
+      setState({ ...emptyWorldMap(), background: drawn });
+      await render();
+    });
+    afterEach(() => fixture.nativeElement.remove());
+
+    it('draws on a canvas and places the locations it knows by name in one edit', async () => {
+      expect(query('app-ink-map canvas')).not.toBeNull();
+      expect(query('.map-canvas image')).toBeNull();
+      expect(query('.known-places')?.textContent).toContain('4 of your locations');
+      (query('.known-places .btn') as HTMLButtonElement).click();
+      await render();
+      expect(worldMap.apply).toHaveBeenCalledTimes(1);
+      expect(state$.value!.map.pins).toEqual([
+        { locationId: 'port', x: 0, y: 0 }, { locationId: 'hamlet', x: 10, y: 10 }, { locationId: 'realm', x: 0, y: -15 }, { locationId: 'academy', x: 1, y: 0 },
+      ]);
+      expect(query('.known-places')).toBeNull();
+    });
+
+    it('remembers that the offer was dismissed, and keeps it in Map options', async () => {
+      (query('.known-places .icon-btn') as HTMLButtonElement).click();
+      await render();
+      expect(query('.known-places')).toBeNull();
+      expect(component.knownPlaces.length).toBe(4);
+    });
+
+    it('shows pins where the drawing has room for them, and always the selected one', async () => {
+      await component.placeKnownPlaces();
+      await show('Isle');
+      expect([...component.pinLooks].filter(([, look]) => !look.hidden).map(([id]) => id).sort()).toEqual(['hamlet', 'port', 'realm']);
+      expect(component.pinLooks.get('realm')!.text).toBeDefined();
+      expect(component.inkScene.pinned).toEqual(new Set(['port', 'hamlet', 'academia']));
+      expect(component.inkScene).toBe(component.inkScene);
+      await show('Port');
+      expect(component.currentInkView).toBe('Port');
+      expect(['port', 'academy', 'realm'].map(id => component.pinLooks.get(id)!.hidden)).toEqual([true, false, true]);
+      expect(component.pinLooks.get('academy')!.glyph).toEqual(['M-5 0V-20H5V0Z', 'M-5 -10H5']);
+      (TestBed.inject(ActivatedRoute).snapshot as any).paramMap = convertToParamMap({ id: 'port' });
+      expect(component.pinLooks.get('port')!.hidden).toBeFalse();
+    });
+
+    it('zooms much closer than an image, stores fine positions and steps by pixels', async () => {
+      for (let i = 0; i < 40; i++) component.zoomBy(1.8);
+      expect(component.view.k).toBe(INK_MAX_ZOOM);
+      setState({ ...emptyWorldMap(), background: drawn, pins: [{ locationId: 'inn', x: 1.2345, y: 2 }] });
+      component.view = { k: 1000, tx: 0, ty: 0 };
+      await component.onPinKeydown(component.placed[0], new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      await render();
+      expect(state$.value!.map.pins[0].x).toBeCloseTo(1.2445, 4);
+    });
+
+    it('goes to the plan of a city on double click instead of changing maps', async () => {
+      await component.placeKnownPlaces();
+      await show('Isle');
+      const showView = spyOn(component, 'showView');
+      await component.onLocationDoubleClick(port, new MouseEvent('dblclick'));
+      expect(showView).toHaveBeenCalledOnceWith(jasmine.objectContaining({ name: 'Port' }));
+    });
+
+    it('reports a drawn map that cannot be read', async () => {
+      worldMap.drawnMap.and.rejectWith(new Error('This drawn map has an invalid "coast".'));
+      setState({ ...emptyWorldMap(), background: { ...drawn, file: 'assets/maps/other.inkmap.json' } });
+      await render();
+      expect(component.backgroundVisible).toBeFalse();
+      expect(component.backgroundError).toContain('coast');
+    });
   });
 
   it('drags pins, draws/deletes roads, and commits road labels on switch, delete and Backspace', async () => {
