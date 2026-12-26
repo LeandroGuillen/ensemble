@@ -10,6 +10,7 @@ import { NavigationScopeService } from '../../core/services/navigation-scope.ser
 import { BookEditDialogService } from '../../core/services/book-edit-dialog.service';
 import { BookProgress, CurrentBookService } from '../../core/services/current-book.service';
 import { ProjectService } from '../../core/services/project.service';
+import { TimelineViewService } from '../../core/services/timeline-view.service';
 import { getBookDisplayName, getBookLabel, getBookSpineLabel } from '../../core/utils/book-display.utils';
 import { pathJoin } from '../../core/utils/path.utils';
 import { groupShelfBooks, ShelfBook, ShelfGroup, visibleShelfBooks } from '../../core/utils/shelf-nav.utils';
@@ -49,6 +50,7 @@ export class ShelfNavComponent {
   private readonly projects = inject(ProjectService);
   private readonly scopeService = inject(NavigationScopeService);
   private readonly currentBooks = inject(CurrentBookService);
+  private readonly timelineView = inject(TimelineViewService);
   readonly bookEditDialog = inject(BookEditDialogService);
   private readonly electron = inject(ElectronService);
   private readonly watcher = inject(FileWatcherService);
@@ -172,7 +174,7 @@ export class ShelfNavComponent {
   }
 
   private updateLinks(): void {
-    this.worldLink = targetWorldTab(this.url, this.lastWorldTab);
+    this.worldLink = targetWorldTab(this.url, this.lastWorldTab, this.timelineView.state.lifelines);
     this.bookLinks = new Map(this.books.map(book => [book.id, this.bookLink(book)]));
   }
 

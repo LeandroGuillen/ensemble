@@ -6,6 +6,7 @@ import { Book, Project } from '../../core/interfaces/project.interface';
 import { getBookDisplayName, getBookLabel } from '../../core/utils/book-display.utils';
 import { NavigationScopeService } from '../../core/services/navigation-scope.service';
 import { ProjectService } from '../../core/services/project.service';
+import { TimelineViewService } from '../../core/services/timeline-view.service';
 import { NavigationScope, WORLD_SCOPE } from '../../core/utils/navigation-scope.utils';
 import { CommandPaletteService } from '../command-palette/command-palette.service';
 import { ScopeFilterComponent } from '../scope-filter/scope-filter.component';
@@ -42,6 +43,7 @@ export class ScopeTabsComponent {
   private readonly router = inject(Router);
   readonly navigation = inject(NavigationScopeService);
   private readonly projects = inject(ProjectService);
+  private readonly timelineView = inject(TimelineViewService);
   readonly palette = inject(CommandPaletteService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -140,7 +142,7 @@ export class ScopeTabsComponent {
   }
 
   selectWorld(): void {
-    this.navigate(targetWorldTab(this.url, this.lastWorldTab));
+    this.navigate(targetWorldTab(this.url, this.lastWorldTab, this.timelineView.state.lifelines));
   }
 
   onMenuKeydown(event: KeyboardEvent, menu: ScopeMenu): void {
@@ -227,7 +229,7 @@ export class ScopeTabsComponent {
   private updateState(url: string, scope: NavigationScope, project: Project | null): void {
     this.scope = scope;
     this.active = activeScopeTab(url);
-    this.tabs = scopeTabs(scope);
+    this.tabs = scopeTabs(scope, this.timelineView.state.lifelines);
     const metadata = project?.metadata;
     this.books = metadata?.books ?? [];
     this.groups = groupShelfBooks(this.books, metadata?.series ?? [], metadata?.sagas ?? []);

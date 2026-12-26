@@ -40,11 +40,14 @@
   <div class="body">
     <div class="chart-col">
       <div class="chart-host" #chartHost [style.scroll-padding-top.px]="headerHeight">
-        @if (!lines.length) {
+        @if (!ctx) {
+          <!-- Blank until the chronicle and plans are read. -->
+        } @else if (!lines.length) {
           <div class="empty">
             <svg class="ui-icon ui-icon-lg" aria-hidden="true"><use href="assets/ui-icons.svg#timeline" /></svg>
-            <h2>No lifelines yet</h2>
+            <h2>{{ bookId ? 'No lifelines in ' + bookName : 'No lifelines yet' }}</h2>
             <p>
+              @if (bookId) { This shows the characters assigned to the book. }
               Give characters a <b>Born</b> date (and <b>Died</b>, if they did) in their page’s
               <i>Life &amp; timeline</i> section. Add where they lived to colour the line by place;
               House reigns with <b>From</b>/<b>To</b> dates show who ruled.
@@ -227,11 +230,29 @@
 
       @if (lines.length) {
         <div class="overview-wrap" (wheel)="onOverviewWheel($event)">
-          <div class="overview-head"><span>Overview · scroll to zoom · drag the window to pan or its edges to resize</span><span>{{ rangeLabel }}</span></div>
+          <div class="overview-head"><span>Overview · {{ books.length ? 'click a book to zoom to it · ' : '' }}scroll to zoom · drag the window to pan or its edges to resize</span><span>{{ rangeLabel }}</span></div>
+          @if (overviewBooks.length) {
+            <div class="ov-books" role="group" aria-label="Zoom to a book">
+              @for (item of overviewBooks; track item.book.id) {
+                <button
+                  type="button"
+                  class="ov-book"
+                  [class.current]="item.book.id === bookId"
+                  [style.left.px]="item.chipX"
+                  [style.width.px]="item.chipW"
+                  [style.--book-color]="item.book.color"
+                  [title]="item.book.name + ' · ' + bookYears(item.book)"
+                  [attr.aria-label]="'Zoom to ' + item.book.name"
+                  (click)="zoomToBook(item.book)"
+                >{{ item.label }}</button>
+              }
+            </div>
+          }
           <svg
             #overview
             class="overview"
-            [attr.viewBox]="'0 0 ' + overviewWidth + ' 56'"
+            [style.height.px]="56 + overviewTop"
+            [attr.viewBox]="'0 ' + -overviewTop + ' ' + overviewWidth + ' ' + (56 + overviewTop)"
             preserveAspectRatio="none"
             aria-label="Visible range"
             (pointerdown)="onOverviewDown($event, 'jump')"
@@ -240,11 +261,18 @@
             (pointercancel)="onOverviewUp()"
           >
             <rect class="ov-bg" x="0" y="0" [attr.width]="overviewWidth" height="56" rx="6" />
+            @for (item of overviewBooks; track item.book.id) {
+              <rect class="ov-book-band" [attr.x]="item.x" y="1" [attr.width]="item.w" height="54" [attr.fill]="item.book.color" />
+            }
             @for (tick of overviewTicks; track tick.x) { <text class="ov-tick" [attr.x]="tick.x" y="52">{{ tick.label }}</text> }
             @for (line of overviewLines; track $index) { <line [attr.x1]="line.x1" [attr.x2]="line.x2" [attr.y1]="line.y" [attr.y2]="line.y" [attr.stroke]="line.color" class="ov-line" /> }
             @for (x of overviewEvents; track $index) { <line class="ov-event" [attr.x1]="x" [attr.x2]="x" y1="4" y2="42" /> }
             <rect class="ov-shade" x="0" y="0" [attr.width]="windowX" height="56" />
             <rect class="ov-shade" [attr.x]="windowX + windowW" y="0" [attr.width]="overviewWidth - windowX - windowW" height="56" />
+            @for (item of overviewBooks; track item.book.id) {
+              <path class="ov-book-link" [attr.d]="'M' + (item.chipX + item.chipW / 2) + ' ' + -overviewTop + ' L' + (item.x + item.w / 2) + ' 0'" [attr.stroke]="item.book.color" />
+              <rect class="ov-book-bar" [attr.x]="item.x" y="0" [attr.width]="item.w" height="3" [attr.fill]="item.book.color" />
+            }
             <rect class="ov-window" [attr.x]="windowX" y="1" [attr.width]="windowW" height="54" rx="5" (pointerdown)="onOverviewDown($event, 'move')" />
             <rect class="ov-handle" [attr.x]="windowX - 4" y="12" width="8" height="32" rx="3" (pointerdown)="onOverviewDown($event, 'left')" />
             <rect class="ov-handle" [attr.x]="windowX + windowW - 4" y="12" width="8" height="32" rx="3" (pointerdown)="onOverviewDown($event, 'right')" />

@@ -13,9 +13,9 @@ export const NAVIGATION_SCOPE_PARAM = 'book';
 export const WORLD_SCOPE: NavigationScope = { kind: 'world' };
 
 /** Collections that exist both for the world and for a book: no `?book=` means the world. */
-const SCOPED_COLLECTIONS = new Set(['characters', 'locations', 'houses', 'knowledge']);
+const SCOPED_COLLECTIONS = new Set(['characters', 'locations', 'houses', 'knowledge', 'timeline']);
 /** Pages that only make sense for the whole world. */
-const WORLD_PAGES = new Set(['timeline', 'hierarchies', 'world-map', 'library']);
+const WORLD_PAGES = new Set(['hierarchies', 'world-map', 'library']);
 
 /**
  * Scope after navigating to `url` (router form, e.g. `/characters?book=b1`).

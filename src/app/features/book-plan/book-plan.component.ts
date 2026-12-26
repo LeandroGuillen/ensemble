@@ -47,6 +47,7 @@ import {
   WikiLinkSuggestion,
 } from '../../shared/markdown-editor/markdown-editor.component';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { BookTimelineTabsComponent } from '../timeline/book-timeline-tabs.component';
 import { PovChipComponent } from './pov-chip.component';
 import { StoryTimeComponent } from './story-time/story-time.component';
 import { OverscrollDirection, OverscrollState, OverscrollTracker } from './overscroll';
@@ -67,6 +68,7 @@ const SLIDE_IN_MS = 340;
 @Component({
   selector: 'app-book-plan',
   imports: [ViewTabsComponent, ViewTabDirective,
+    BookTimelineTabsComponent,
     AsyncPipe,
     ChapterPeopleComponent,
     ProjectReadOnlyDirective,

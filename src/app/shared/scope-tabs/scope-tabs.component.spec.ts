@@ -87,4 +87,29 @@ describe('ScopeTabsComponent', () => {
     expect(whereMenu.matches(':popover-open')).toBeFalse();
     expect(document.activeElement).toBe(where);
   });
+
+  it('points the Timeline tab at Lifelines while that was the last timeline seen', async () => {
+    const path = '/fake/scope-tabs-timeline';
+    localStorage.removeItem(`ensemble:timeline-view:${path}`);
+    const project = { path, metadata: { projectName: 'Rook', books: [{ id: 'b1', name: 'Tidebreak' }], settings: {} } } as unknown as Project;
+    await TestBed.configureTestingModule({ imports: [ScopeTabsComponent], providers: [
+      provideRouter([{ path: '**', component: BlankPageComponent }]),
+      { provide: ProjectService, useValue: { currentProject$: of(project), getCurrentProject: () => project } },
+      { provide: CharacterFilterService, useValue: { filters$: () => of(EMPTY_CHARACTER_FILTERS), options$: of(undefined), presets$: of([]) } },
+    ] }).compileComponents();
+    const fixture = TestBed.createComponent(ScopeTabsComponent);
+    const tabAfter = async (url: string) => {
+      await TestBed.inject(Router).navigateByUrl(url);
+      fixture.detectChanges();
+      return Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll('a.scope-tab'))
+        .find(tab => tab.textContent === 'Timeline')!.getAttribute('href');
+    };
+    expect(await tabAfter('/characters')).toBe('/timeline');
+    expect(await tabAfter('/timeline?view=lifelines')).toBe('/timeline?view=lifelines');
+    expect(await tabAfter('/characters')).toBe('/timeline?view=lifelines');
+    expect(await tabAfter('/characters?book=b1')).toBe('/timeline?book=b1&view=lifelines');
+    expect(await tabAfter('/book/b1?view=timeline')).toBe('/book/b1?view=timeline');
+    expect(await tabAfter('/characters')).toBe('/timeline');
+    localStorage.removeItem(`ensemble:timeline-view:${path}`);
+  });
 });

@@ -1,9 +1,10 @@
-import { Input, AfterViewInit, Component, DestroyRef, ElementRef, NgZone, OnInit, ViewChild, inject } from '@angular/core';
+import { Input, AfterViewInit, Component, DestroyRef, ElementRef, NgZone, OnChanges, OnInit, SimpleChanges, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Character } from '../../../core/interfaces/character.interface';
 import { CharacterService } from '../../../core/services/character.service';
 import { TimelineContext, TimelineService } from '../../../core/services/timeline.service';
+import { LifelinesColorBy, LifelinesGroupBy, LifelinesPreset, TimelineViewService } from '../../../core/services/timeline-view.service';
 import { povColor } from '../../../core/utils/book-plan.utils';
 import { eraStarts } from '../../../core/utils/chronicle-file.utils';
 import { Lifeline, TimelineItem, bookSpans, buildLifelines, chronicleItem } from '../../../core/utils/timeline.utils';
@@ -19,11 +20,7 @@ import {
 } from '../../../core/utils/world-date.utils';
 import { PovChipComponent } from '../../book-plan/pov-chip.component';
 import { TimelinePortraits } from '../timeline-shared';
-import { getBookSpineLabel } from '../../../core/utils/book-display.utils';
-
-type ColorBy = 'house' | 'place';
-type GroupBy = 'house' | 'age';
-type Preset = 'all' | 'living' | 'books';
+import { getBookLabel, getBookSpineLabel } from '../../../core/utils/book-display.utils';
 
 interface LaneSegment { x1: number; x2: number; color: string; lost: boolean; title: string }
 interface LaneReign { x: number; w: number; title: string }
@@ -47,6 +44,9 @@ interface EventMark { index: number; x: number; ys: number[]; minY: number; maxY
 interface Tick { x: number; label: string; major: boolean }
 interface Band { x: number; w: number; label: string; color?: string; showLabel: boolean }
 interface BookBand { id: string; name: string; label: string; color: string; x: number; w: number; labelX: number; y: number }
+interface LifelineBook { id: string; name: string; label: string; color: string; from: number; to: number }
+/** A book on the overview: its span (`x`, `w`) and its button (`chipX`, `chipW`), moved aside where buttons would overlap. */
+interface OverviewBook { book: LifelineBook; x: number; w: number; chipX: number; chipW: number; label: string }
 interface Pill { y: number; x: number; w: number; text: string; muted: boolean }
 
 const LEFT = 180;
@@ -56,11 +56,15 @@ const AXIS = 60;
 const BOOK_ROW = 20;
 const LANE = 34;
 const GROUP = 26;
+/** Room above the overview for the lines joining book buttons to their dates. */
+const OVERVIEW_BOOKS = 8;
+const CHIP_GAP = 3;
 
 /**
  * Lifelines: one line per character from birth to death, grouped by House, coloured by
  * residence or House, with House reigns, chronicle events joining the people involved, and
  * book bands. Hover reads everyone's age; a pinned year lists who is alive and where.
+ * With `bookId`, only that book's characters and the events they take part in.
  */
 @Component({
   selector: 'app-lifelines-view',
@@ -68,11 +72,12 @@ const GROUP = 26;
   templateUrl: './lifelines-view.component.html',
   styleUrl: './lifelines-view.component.scss',
 })
-export class LifelinesViewComponent implements OnInit, AfterViewInit {
+export class LifelinesViewComponent implements OnInit, OnChanges, AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly timeline = inject(TimelineService);
   private readonly characterService = inject(CharacterService);
   private readonly zone = inject(NgZone);
+  private readonly saved = inject(TimelineViewService);
 
   @ViewChild('chartHost') chartHost?: ElementRef<HTMLElement>;
   @ViewChild('overview') overview?: ElementRef<SVGSVGElement>;
@@ -82,15 +87,15 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
   lines: Lifeline[] = [];
   undated: Character[] = [];
   events: TimelineItem[] = [];
-  books: { id: string; name: string; label: string; color: string; from: number; to: number }[] = [];
+  books: LifelineBook[] = [];
   eras: { title: string; from: number; to: number }[] = [];
   now = 0;
   full: [number, number] = [0, 1];
   range: [number, number] = [0, 1];
 
-  colorBy: ColorBy = 'place';
-  groupBy: GroupBy = 'house';
-  preset: Preset | null = 'living';
+  colorBy: LifelinesColorBy = this.saved.state.colorBy;
+  groupBy: LifelinesGroupBy = this.saved.state.groupBy;
+  preset: LifelinesPreset | null = 'living';
   pin: number | null = null;
   hover: number | null = null;
   focusId: string | null = null;
@@ -117,6 +122,8 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
   overviewLines: { x1: number; x2: number; y: number; color: string }[] = [];
   overviewEvents: number[] = [];
   overviewTicks: { x: number; label: string }[] = [];
+  overviewBooks: OverviewBook[] = [];
+  overviewTop = 0;
   windowX = 0;
   windowW = 0;
 
@@ -125,21 +132,46 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
   private drag: { mode: 'move' | 'left' | 'right'; startYear: number; range: [number, number] } | null = null;
 
   @Input() matchingPeople: ReadonlySet<string> | null = null;
+  /** Show only this book's characters. */
+  @Input() bookId: string | null = null;
 
   isEventDimmed(people: readonly string[]): boolean {
     return !!this.matchingPeople && !people.some(id => this.matchingPeople!.has(id));
   }
 
   ngOnInit(): void {
-    void this.timeline.ensureLoaded();
-    this.timeline.context$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((ctx) => {
-      this.ctx = ctx;
-      this.calendar = ctx.calendar;
-      this.prepare();
-      void this.portraits.load(ctx.characters.filter((c) => this.lines.some((l) => l.id === c.id))).then((changed) => {
-        if (changed) this.layout();
+    void this.timeline.ensureLoaded().then(() => {
+      if (this.destroyRef.destroyed) return;
+      // The first range and pin come from the books' dates, so wait for the plans.
+      this.timeline.context$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((ctx) => {
+        this.ctx = ctx;
+        this.calendar = ctx.calendar;
+        this.prepare();
       });
     });
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['bookId'] || !this.ctx) return;
+    this.eventIndex = null;
+    this.tooltip = null;
+    this.prepare();
+    const book = this.scopedBook;
+    if (book) {
+      this.pinBook(book);
+      this.revealPin();
+      this.layout();
+    }
+  }
+
+  /** The open book, when its plan has dated chapters. */
+  private get scopedBook(): LifelineBook | undefined {
+    return this.books.find((book) => book.id === this.bookId);
+  }
+
+  get bookName(): string {
+    const book = this.ctx?.books.find((b) => b.id === this.bookId);
+    return book ? getBookLabel(book) : '';
   }
 
   ngAfterViewInit(): void {
@@ -155,16 +187,19 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
   private prepare(): void {
     const ctx = this.ctx!;
     const cal = ctx.calendar;
-    this.events = (ctx.chronicle?.parsed.entries ?? [])
+    const inScope = (character: Character | undefined) => !this.bookId || !!character?.books?.includes(this.bookId);
+    const events = (ctx.chronicle?.parsed.entries ?? [])
       .map((entry) => chronicleItem(entry, cal, ctx.resolve))
       .filter((item) => item.range && item.people.length);
+    this.events = events.filter((item) => item.people.some((id) => inScope(ctx.charactersById.get(id))));
     const spans = bookSpans({ books: ctx.books, plans: ctx.plans, calendar: cal });
     this.books = ctx.books
       .filter((b) => spans.has(b.id))
       .map((b) => ({ id: b.id, name: b.name, label: getBookSpineLabel(b), color: b.color, from: dayToYear(spans.get(b.id)!.start, cal), to: dayToYear(spans.get(b.id)!.end + 1, cal) }));
 
+    // The axis covers the whole world in a book too, so the overview stays put when the scope changes.
     const marks = [
-      ...this.events.map((e) => dayToYear(e.range!.end + 1, cal)),
+      ...events.map((e) => dayToYear(e.range!.end + 1, cal)),
       ...this.books.map((b) => b.to),
     ];
     const provisional = buildLifelines(ctx.characters, ctx.houses, cal, 0);
@@ -173,11 +208,12 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     const latest = Math.max(...marks, ...borns, ...deaths, ...provisional.lines.flatMap((l) => l.reigns.map((r) => r.from)));
     this.now = Number.isFinite(latest) ? Math.floor(latest) + 1 : 1;
     const built = buildLifelines(ctx.characters, ctx.houses, cal, this.now);
-    this.lines = built.lines;
-    this.undated = built.undated;
-    this.assignPlaceColors();
+    this.assignPlaceColors(built.lines);
+    this.lines = built.lines.filter((line) => inScope(ctx.charactersById.get(line.id)));
+    this.undated = built.undated.filter(inScope);
+    if (this.focusId && !this.lines.some((line) => line.id === this.focusId)) this.focusId = null;
 
-    const earliest = Math.min(...borns, ...this.events.map((e) => dayToYear(e.range!.start, cal)), ...this.books.map((b) => b.from));
+    const earliest = Math.min(...borns, ...events.map((e) => dayToYear(e.range!.start, cal)), ...this.books.map((b) => b.from));
     this.full = Number.isFinite(earliest) ? [Math.floor(earliest) - 2, this.now + 1] : [this.now - 50, this.now + 1];
 
     const chronicle = ctx.chronicle?.parsed;
@@ -194,29 +230,97 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
 
     if (!this.initialized && this.lines.length) {
       this.initialized = true;
-      this.applyPreset(this.books.length ? 'living' : 'all', false);
-      this.pin = this.books[0] ? (this.books[0].from + this.books[0].to) / 2 : this.lines[0].born! + 20;
+      if (!this.restoreWindow()) this.openWindow();
     } else if (this.preset) {
       this.applyPreset(this.preset, false);
     }
     this.layout();
+    void this.portraits.load(ctx.characters.filter((c) => this.lines.some((l) => l.id === c.id))).then((changed) => {
+      if (changed) this.layout();
+    });
   }
 
-  presetRange(preset: Preset): [number, number] {
-    if (preset === 'all') return [...this.full];
-    if (preset === 'books' && this.books.length) {
-      const from = Math.min(...this.books.map((b) => b.from));
-      const to = Math.max(...this.books.map((b) => b.to));
-      const pad = Math.max(7 / daysInYear(this.calendar!), (to - from) * 0.08);
-      return [Math.max(this.full[0], from - pad), Math.min(this.full[1], to + pad)];
+  /** Range and pin of a first visit. */
+  private openWindow(): void {
+    this.applyPreset(this.books.length ? 'living' : 'all', false);
+    const book = this.scopedBook ?? this.books[0];
+    if (book) {
+      this.pinBook(book);
+      if (this.bookId) this.revealPin();
+    } else {
+      this.pin = this.lines[0].born! + 20;
     }
+  }
+
+  /** Range and pin as they were left. Opening another book moves the pin into it, as switching books here does. */
+  private restoreWindow(): boolean {
+    const saved = this.saved.state.window;
+    if (!saved) return false;
+    const [f0, f1] = this.full;
+    if (saved.preset) {
+      this.applyPreset(saved.preset, false);
+    } else {
+      const span = Math.min(f1 - f0, Math.max(this.minSpan, saved.range[1] - saved.range[0]));
+      const start = Math.max(f0, Math.min(f1 - span, saved.range[0]));
+      this.preset = null;
+      this.range = [start, start + span];
+    }
+    this.pin = saved.pin === null ? null : Math.max(f0, Math.min(f1, saved.pin));
+    const book = this.scopedBook;
+    if (book && saved.bookId !== this.bookId) {
+      this.pinBook(book);
+      this.revealPin();
+    }
+    return true;
+  }
+
+  private remember(): void {
+    const { colorBy, groupBy, preset, range, pin, bookId } = this;
+    // Without anyone to show, the range is not set up yet: keep the saved one.
+    this.saved.update({ colorBy, groupBy, ...(this.initialized ? { window: { preset, range, pin, bookId } } : {}) });
+  }
+
+  private pinBook(book: LifelineBook): void {
+    if (this.pin === null || this.pin < book.from || this.pin > book.to) this.pin = (book.from + book.to) / 2;
+  }
+
+  /** Move the visible range, keeping its length, when the pin is outside it. */
+  private revealPin(): void {
+    const [from, to] = this.range;
+    if (this.pin === null || (this.pin >= from && this.pin <= to)) return;
+    const w = to - from;
+    const a = Math.max(this.full[0], Math.min(this.full[1] - w, this.pin - w / 2));
+    this.range = [a, a + w];
+    this.preset = null;
+  }
+
+  /** The dates of one or more books with a little room at both sides. */
+  private booksRange(books: LifelineBook[]): [number, number] {
+    const from = Math.min(...books.map((b) => b.from));
+    const to = Math.max(...books.map((b) => b.to));
+    const pad = Math.max(7 / daysInYear(this.calendar!), (to - from) * 0.08);
+    return [Math.max(this.full[0], from - pad), Math.min(this.full[1], to + pad)];
+  }
+
+  zoomToBook(book: LifelineBook): void {
+    this.range = this.booksRange([book]);
+    this.preset = null;
+    this.hover = null;
+    this.eventIndex = null;
+    this.pinBook(book);
+    this.layout();
+  }
+
+  presetRange(preset: LifelinesPreset): [number, number] {
+    if (preset === 'all') return [...this.full];
+    if (preset === 'books' && this.books.length) return this.booksRange(this.books);
     // Living memory: from the earliest birth among people alive at the end.
     const alive = this.lines.filter((l) => l.died === null || l.died >= this.now - 1);
     const from = alive.length ? Math.min(...alive.map((l) => l.born!)) : this.full[0];
     return [Math.max(this.full[0], Math.floor(from) - 3), this.full[1]];
   }
 
-  applyPreset(preset: Preset, relayout = true): void {
+  applyPreset(preset: LifelinesPreset, relayout = true): void {
     this.preset = preset;
     this.range = this.presetRange(preset);
     if (relayout) this.layout();
@@ -251,12 +355,12 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     this.layout();
   }
 
-  setColorBy(value: ColorBy): void {
+  setColorBy(value: LifelinesColorBy): void {
     this.colorBy = value;
     this.layout();
   }
 
-  setGroupBy(value: GroupBy): void {
+  setGroupBy(value: LifelinesGroupBy): void {
     this.groupBy = value;
     this.layout();
   }
@@ -280,9 +384,9 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     return id ? this.placeColors.get(id) ?? povColor(id) : 'var(--color-text-muted)';
   }
 
-  private assignPlaceColors(): void {
+  private assignPlaceColors(lines: Lifeline[]): void {
     const ctx = this.ctx!;
-    const ids = [...new Set(this.lines.flatMap((l) => l.segments.map((s) => s.place)).filter((p): p is string => !!p))]
+    const ids = [...new Set(lines.flatMap((l) => l.segments.map((s) => s.place)).filter((p): p is string => !!p))]
       .sort((a, b) => (ctx.locationsById.get(a)?.name ?? a).localeCompare(ctx.locationsById.get(b)?.name ?? b));
     this.placeColors = new Map(ids.map((id, i) => [id, PLACE_PALETTE[i % PLACE_PALETTE.length]]));
   }
@@ -378,6 +482,7 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
 
     this.updateCursor();
     this.layoutOverview();
+    this.remember();
   }
 
   private layoutTickLabels(): void {
@@ -573,12 +678,7 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     this.pin = Math.max(this.full[0], Math.min(this.now, next));
     this.eventIndex = null;
     this.focusId = null;
-    if (this.pin < this.range[0] || this.pin > this.range[1]) {
-      const w = this.range[1] - this.range[0];
-      const a = Math.max(this.full[0], Math.min(this.full[1] - w, this.pin - w / 2));
-      this.range = [a, a + w];
-      this.preset = null;
-    }
+    this.revealPin();
     this.layout();
   }
 
@@ -594,12 +694,7 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     this.eventIndex = index;
     this.focusId = null;
     this.pin = dayToYear(item.range!.start, this.calendar!);
-    if (this.pin < this.range[0] || this.pin > this.range[1]) {
-      const w = this.range[1] - this.range[0];
-      const a = Math.max(this.full[0], Math.min(this.full[1] - w, this.pin - w / 2));
-      this.range = [a, a + w];
-      this.preset = null;
-    }
+    this.revealPin();
     this.layout();
   }
 
@@ -622,10 +717,40 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     const step = span > 400 ? 100 : span > 150 ? 50 : span > 60 ? 20 : span > 20 ? 5 : 1;
     this.overviewTicks = [];
     for (let t = Math.ceil(f0 / step) * step; t <= f1; t += step) this.overviewTicks.push({ x: ox(t), label: formatYear(t) });
+    this.layoutOverviewBooks(ox);
     const start = ox(this.range[0]);
     const end = ox(this.range[1]);
     this.windowW = Math.max(18, end - start);
     this.windowX = Math.max(0, Math.min(this.overviewWidth - this.windowW, (start + end - this.windowW) / 2));
+  }
+
+  /** One button per book above its dates. Books often share a few years, so buttons that would overlap sit side by side. */
+  private layoutOverviewBooks(ox: (year: number) => number): void {
+    this.overviewTop = this.books.length ? OVERVIEW_BOOKS : 0;
+    const books = this.books
+      .map((book) => {
+        const label = book.label.length > 10 ? `${book.label.slice(0, 9)}…` : book.label;
+        const x = ox(book.from);
+        return { book, label, x, w: Math.max(3, ox(book.to) - x), chipX: 0, chipW: label.length * 7 + 12 };
+      })
+      .sort((a, b) => a.x + a.w / 2 - (b.x + b.w / 2));
+    const total = books.reduce((sum, b) => sum + b.chipW + CHIP_GAP, 0);
+    const scale = Math.min(1, this.overviewWidth / total);
+    let end = 0;
+    for (const b of books) {
+      if (scale < 1) {
+        b.chipW = Math.max(4, (b.chipW + CHIP_GAP) * scale - CHIP_GAP);
+        b.label = '';
+      }
+      b.chipX = Math.max(end, b.x + (b.w - b.chipW) / 2);
+      end = b.chipX + b.chipW + CHIP_GAP;
+    }
+    let limit = this.overviewWidth;
+    for (const b of [...books].reverse()) {
+      b.chipX = Math.max(0, Math.min(b.chipX, limit - b.chipW));
+      limit = b.chipX - CHIP_GAP;
+    }
+    this.overviewBooks = books;
   }
 
   private overviewYear(event: MouseEvent): number {
@@ -680,6 +805,12 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
 
   onOverviewUp(): void {
     this.drag = null;
+  }
+
+  bookYears(book: LifelineBook): string {
+    const from = formatYear(Math.floor(book.from + 1e-9));
+    const to = formatYear(Math.floor(book.to - 1e-6));
+    return from === to ? from : `${from}–${to}`;
   }
 
   get rangeLabel(): string {
@@ -755,7 +886,7 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
     const ctx = this.ctx;
     const events = this.events.map((e, index) => ({ e, index })).filter(({ e }) => e.people.includes(line.id));
     const met = [...(this.focusSet() ?? [])].filter((id) => id !== line.id);
-    const lastBook = this.books[this.books.length - 1];
+    const ageBook = this.scopedBook ?? this.books[this.books.length - 1];
     return {
       line,
       houses: line.houses.map((id) => ctx.houses.find((h) => h.id === id)?.name ?? id).join(', '),
@@ -765,7 +896,7 @@ export class LifelinesViewComponent implements OnInit, AfterViewInit {
       reigns: line.reigns.map((r) => ({ house: ctx.houses.find((h) => h.id === r.houseId)?.name ?? r.houseId, label: r.label, from: formatYear(Math.floor(r.from)), to: r.to === null ? 'now' : formatYear(Math.floor(r.to)) })),
       ageNote: line.died !== null
         ? `lived ${Math.floor(line.died - line.born!)} years`
-        : lastBook ? `age ${Math.floor(lastBook.from - line.born!)} in ${lastBook.name}` : `age ${Math.floor(this.now - line.born!)} at the latest date`,
+        : ageBook ? `age ${Math.floor(ageBook.from - line.born!)} in ${ageBook.name}` : `age ${Math.floor(this.now - line.born!)} at the latest date`,
     };
   }
 

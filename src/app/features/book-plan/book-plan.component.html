@@ -9,6 +9,9 @@
     @if (navigationLayout.layout === 'classic' && book?.code) {
       <span pageHeaderPrefix class="book-code">{{ book?.code }}</span>
     }
+    @if (book && view === 'timeline' && navigationLayout.layout === 'shelf') {
+      <app-book-timeline-tabs pageHeaderTabs [bookId]="book.id" active="chapters" />
+    }
     @if (state && navigationLayout.layout === 'classic') {
       <app-view-tabs pageHeaderCenter label="Book view">
         <button type="button" [appViewTab]="view === 'plan'" (click)="setView('plan')">Plan</button>

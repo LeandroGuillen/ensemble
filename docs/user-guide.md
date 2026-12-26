@@ -242,8 +242,14 @@ a name and a year suffix such as *CR*). Dates are written `322`, `322-03` (a mon
   coloured by where they lived (the character's **Lived at** list), with House reigns,
   chronicle events joining the people involved, and book bands. Hover to read
   everyone's age; click to pin a year and see who was alive, where, and who ruled.
+  The overview at the bottom marks when each book happens: click a book to zoom to it.
+  Open a book from here to keep only its characters and their events.
 
-On a book's page, the **Timeline** tab lays out the chapters by their `When:` dates,
+Timeline reopens on the view you last used, and Lifelines keeps its range, zoom,
+pinned date, color and grouping.
+
+In a book, **Timeline** has two views: **Chapters** and **Lifelines** (that book's
+characters only). **Chapters** lays out the chapters by their `When:` dates,
 in PoV or place lanes. Switch to **Reading order** to see flashbacks. Continuity
 checks flag anyone who is in two places at once (from the chapters' `Lugar:` lines
 and linked characters), a PoV who isn't born yet or has died, chapters that step

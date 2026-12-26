@@ -89,6 +89,19 @@
 .overview-wrap { flex: none; padding: 8px 20px 10px; border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-primary); }
 .overview-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 0.6875rem; color: var(--color-text-muted); margin-bottom: 4px; }
 .overview { display: block; width: 100%; height: 56px; touch-action: none; cursor: pointer; }
+.ov-books { position: relative; height: 18px; }
+.ov-book {
+  position: absolute; top: 0; height: 18px; padding: 0; overflow: hidden; box-sizing: border-box;
+  border: 1px solid var(--book-color); border-radius: var(--radius-sm); cursor: pointer;
+  background: color-mix(in srgb, var(--book-color) 14%, var(--color-bg-primary));
+  color: var(--color-text-primary); font-family: var(--font-mono); font-size: 10px; line-height: 1; white-space: nowrap;
+  transition: background var(--transition-fast);
+  &:hover, &.current { background: color-mix(in srgb, var(--book-color) 38%, var(--color-bg-primary)); }
+  &:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
+}
+.ov-book-band { opacity: 0.2; }
+.ov-book-link { fill: none; stroke-width: 1; }
+.ov-book-bar, .ov-book-link { pointer-events: none; }
 .ov-bg { fill: var(--color-bg-secondary); stroke: var(--color-border-subtle); }
 .ov-tick { fill: var(--color-text-muted); font-family: var(--font-mono); font-size: 9px; text-anchor: middle; }
 .ov-line { stroke-width: 2; opacity: 0.8; }

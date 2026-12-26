@@ -2,27 +2,38 @@ import { ViewTabDirective, ViewTabsComponent } from '../../shared/view-tabs/view
 import { AsyncPipe } from '@angular/common';
 import { ScopeFilterMatchesService } from '../../shared/scope-filter/scope-filter-matches.service';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { combineLatest } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ProjectService } from '../../core/services/project.service';
 import { TimelineService } from '../../core/services/timeline.service';
+import { validCharacterFilterBook } from '../../core/utils/character-filter.utils';
+import { NAVIGATION_SCOPE_PARAM } from '../../core/utils/navigation-scope.utils';
 import { WorldCalendar } from '../../core/utils/world-date.utils';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+import { BookTimelineTabsComponent } from './book-timeline-tabs.component';
 import { ChronicleViewComponent } from './chronicle-view/chronicle-view.component';
 import { LifelinesViewComponent } from './lifelines-view/lifelines-view.component';
 
 export type TimelineView = 'chronicle' | 'lifelines';
 
-/** Timeline page: the Chronicle (world history) and Lifelines (everyone's life on one chart). */
+/** Timeline page: the Chronicle (world history) and Lifelines (everyone's life on one chart, or one book's characters with `?book=`). */
 @Component({
   selector: 'app-timeline',
-  imports: [ViewTabsComponent, ViewTabDirective, AsyncPipe, RouterLink, PageHeaderComponent, ChronicleViewComponent, LifelinesViewComponent],
+  imports: [ViewTabsComponent, ViewTabDirective, AsyncPipe, RouterLink, PageHeaderComponent, BookTimelineTabsComponent, ChronicleViewComponent, LifelinesViewComponent],
   template: `
     <div class="timeline-page">
       <app-page-header title="Timeline">
-        <app-view-tabs pageHeaderTabs label="Timeline view">
-          <button type="button" [appViewTab]="view === 'chronicle'" (click)="setView('chronicle')">Chronicle</button>
-          <button type="button" [appViewTab]="view === 'lifelines'" (click)="setView('lifelines')">Lifelines</button>
-        </app-view-tabs>
+        <ng-container ngProjectAs="[pageHeaderTabs]">
+          @if (bookId) {
+            <app-book-timeline-tabs [bookId]="bookId" active="lifelines" />
+          } @else {
+            <app-view-tabs label="Timeline view">
+              <button type="button" [appViewTab]="view === 'chronicle'" (click)="setView('chronicle')">Chronicle</button>
+              <button type="button" [appViewTab]="view === 'lifelines'" (click)="setView('lifelines')">Lifelines</button>
+            </app-view-tabs>
+          }
+        </ng-container>
         <div class="page-actions">
           <a class="calendar-link" routerLink="/settings" [queryParams]="{ section: 'timeline' }" title="Calendar and chronicle file settings">
             <svg class="ui-icon" aria-hidden="true"><use href="assets/ui-icons.svg#settings" /></svg>
@@ -36,7 +47,7 @@ export type TimelineView = 'chronicle' | 'lifelines';
       @if (view === 'chronicle') {
         <app-chronicle-view [matchingPeople]="chroniclePeople$ | async" />
       } @else {
-        <app-lifelines-view [matchingPeople]="matchingPeople$ | async" />
+        <app-lifelines-view [bookId]="bookId" [matchingPeople]="matchingPeople$ | async" />
       }
     </div>
   `,
@@ -78,6 +89,7 @@ export type TimelineView = 'chronicle' | 'lifelines';
 export class TimelineComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly projects = inject(ProjectService);
   private readonly timeline = inject(TimelineService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -86,12 +98,17 @@ export class TimelineComponent implements OnInit {
   readonly chroniclePeople$ = this.filterMatches.peopleWithoutTerm$;
 
   view: TimelineView = 'chronicle';
+  /** Lifelines of one book's characters; null for everyone. The Chronicle is always the whole world's. */
+  bookId: string | null = null;
   refreshing = false;
   private calendar: WorldCalendar | null = null;
 
   ngOnInit(): void {
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((query) => {
+    combineLatest([this.route.queryParamMap, this.projects.currentProject$]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([query, project]) => {
       this.view = query.get('view') === 'lifelines' ? 'lifelines' : 'chronicle';
+      this.bookId = this.view === 'lifelines'
+        ? validCharacterFilterBook(query.get(NAVIGATION_SCOPE_PARAM), project?.metadata.books ?? []) || null
+        : null;
     });
     this.timeline.calendar$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((calendar) => (this.calendar = calendar));
   }

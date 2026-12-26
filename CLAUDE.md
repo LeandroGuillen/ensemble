@@ -50,6 +50,7 @@ Located in `src/app/core/services/`:
 - **SkinService**: Applies the UI skin (`settings.skin`, per project) by setting `html[data-skin]`. Skins change shape/type/motion independently of the color theme; registry in `src/app/core/skins/`, styles in `src/styles/skins/_<id>.scss` scoped to `html[data-skin='<id>']`
 - **PendingEditsService**: Debounced autosaves that must survive leaving. Pages `register()` a flusher while open and `track()` the save they start on destroy; `AppComponent` (quit/reload/close) and `ProjectService` (project switch) call `flushAll()` first. Used by Settings (Project Name and the settings form)
 - **TimelineService**: Data for the Timeline page and the book page's story time: loads and watches the chronicle file (`settings.chronicleFile`, default `chronicle.md`) and every book's plan (the open plan comes live from `BookPlanService`), exposes the project calendar (`settings.calendar`) and a combined `context$`. Chronicle edits rewrite only the touched entry and refuse when the file changed on disk; `setChapterWhen()` writes a chapter's `When:` line
+- **TimelineViewService**: Per project (localStorage): whether Lifelines was the last timeline seen, so the Timeline tab reopens it, and its range, pin, color and grouping
 - **SagaZoomService**: Holds the shelf’s whole-saga view state and records which Escape presses belong to open controls.
 - **ScopeFilterStateService** / **FilterDockService** (`src/app/shared/scope-filter/`): The one filter's state, and whether it is pinned as a panel at the right (`filterPinned` in localStorage; `canDockFilter()` lists the pages). `FilterPanelComponent` is the filter itself, shown by the top bar's popover or by the dock; the record panel slides over the dock and leaves a shaded strip
 - **PageTopService** (`src/app/shared/page-header/page-top.directive.ts`): Height of the open page's toolbar (`appPageTop`, on the page header and the map toolbar). The side panels start below it, so the toolbar keeps the full width and none of its controls move when one opens; `app.component.scss` pads the rest of the page
@@ -305,7 +306,7 @@ The default sidebar shelf and the scope tabs use `NavigationScopeService` (URL-d
 - `/ai-settings` - AI provider configuration
 - `/library` - Books page (series, sagas and books; clicking a book opens `/book/:id`)
 - `/book/:id` - Book page: the book's plan (outline + focused Markdown editor, `?line=` jumps); `?view=timeline` shows its chapters in story time (`StoryTimeComponent`) with continuity checks
-- `/timeline` - Timeline: Chronicle (default) and Lifelines (`?view=lifelines`)
+- `/timeline` - Timeline: Chronicle (default) and Lifelines (`?view=lifelines`; add `&book=<id>` for one book's characters). In the shelf, `BookTimelineTabsComponent` switches a book between its chapters and its Lifelines
 - `/hierarchies` - Tiered charts for Characters and Lore figures (`?id=` opens a named hierarchy)
 - `/concepts` - Concepts (titled notes in `concepts.md`)
 - `/names` - Name lists

@@ -9,6 +9,8 @@ import { ProjectIconService, ProjectService } from '../../core/services';
 import { BookProgress, CurrentBookService } from '../../core/services/current-book.service';
 import { Book } from '../../core/interfaces/project.interface';
 import { getBookDisplayName, getBookSpineLabel, getBookTitle } from '../../core/utils/book-display.utils';
+import { TimelineViewService } from '../../core/services/timeline-view.service';
+import { lifelinesLink } from '../../core/utils/scope-tabs.utils';
 import { ElectronService } from '../../core/services/electron.service';
 import { UpdateService, UpdateStatus } from '../../core/services/update.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -46,6 +48,7 @@ export class SidebarComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly projectIconService = inject(ProjectIconService);
   private readonly currentBooks = inject(CurrentBookService);
+  private readonly timelineView = inject(TimelineViewService);
   /** The open or last opened book: the classic sidebar's card just above the Story section. */
   currentBook: Book | null = null;
   bookProgress: BookProgress | null = null;
@@ -272,7 +275,8 @@ export class SidebarComponent implements OnInit {
   }
 
   navigateTo(route: string): void {
-    this.router.navigate([route]);
+    const link = route === '/timeline' && this.timelineView.state.lifelines ? lifelinesLink() : null;
+    void this.router.navigate([route], link ? { queryParams: link.queryParams } : {});
   }
 
   get isInSettings(): boolean {
